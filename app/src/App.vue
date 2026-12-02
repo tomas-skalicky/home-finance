@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConnectionTest from "./components/ConnectionTest.vue";
 import { googleConfigEntries, isSet } from "./config";
 
 const missing = googleConfigEntries.filter((entry) => !isSet(entry));
@@ -25,5 +26,7 @@ const missing = googleConfigEntries.filter((entry) => !isSet(entry));
         GitHub Actions (nasazení): {{ missing.map((entry) => entry.envName).join(", ") }}.
       </p>
     </section>
+
+    <ConnectionTest />
   </main>
 </template>

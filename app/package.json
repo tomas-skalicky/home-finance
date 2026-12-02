@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "build:android": "vue-tsc --noEmit && vite build --mode android && cap sync android",
     "open:android": "cap open android",
-    "test": "vitest run"
+    "test": "vitest run",
+    "build:e2e": "vite build --outDir dist-e2e --emptyOutDir",
+    "preview:e2e": "vite preview --outDir dist-e2e --port 5174"
   },
   "devDependencies": {
     "@capacitor/cli": "~8.6.3",

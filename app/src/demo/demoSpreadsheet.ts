@@ -1,10 +1,17 @@
 // The demo spreadsheet (ADR-0001, section 6): the structure the app and Apps Script rely on, with
 // made-up data only. Required headers and named ranges come from @home-finance/rules, so the demo
 // always matches the rules. The other columns (date, amount, …) are an assumed layout for testing.
-import { INCOME_EXPENSES, RECEIVABLES_PAYABLES } from "@home-finance/rules";
+import { INCOME_EXPENSES, RECEIVABLES_PAYABLES, TENANT_EMAILS } from "@home-finance/rules";
 
 export const DEMO_TITLE = "Domácí finance – demo (vymyšlená data)";
-export const LISTS_SHEET = "Číselníky";
+// Same name as in the real spreadsheet; tenant e-mails are in its column K (ADR-0006).
+export const LISTS_SHEET = TENANT_EMAILS.sheetName;
+export const EMAIL_HEADER = "E-mail odběratele";
+// Made-up addresses on the reserved example.com domain.
+export const DEMO_TENANT_EMAILS: Record<string, string> = {
+  "Nájemce A (demo)": "najemce.a@example.com",
+  "Nájemce B (demo)": "najemce.b@example.com",
+};
 
 // Values of every named range the rules use, plus the two top-level type lists.
 export const DEMO_LISTS: Record<string, string[]> = {
@@ -40,11 +47,22 @@ export const DEMO_INCOME_ROWS: (string | number)[][] = [
 ];
 
 export const DEMO_RECEIVABLES_HEADERS = ["Datum vzniku", R.itemType, R.itemSubtype, R.counterparty, R.itemKind, "Částka", "Splatnost", "Uhrazeno"];
+// Monthly rent of two tenants (A due on the 15th, B on the 10th), with the latest of A's unpaid, so
+// the alerts have something to find; plus one-off items.
+const rent = (tenant: string, month: string, day: number, amount: number, paid: string): (string | number)[] => [
+  `${month}-01`, "Pohledávka", "Nájemné", tenant, "Krátkodobá", amount, `${month}-${String(day).padStart(2, "0")}`, paid,
+];
 export const DEMO_RECEIVABLES_ROWS: (string | number)[][] = [
-  ["2026-03-01", "Pohledávka", "Nájemné", "Nájemce A (demo)", "Krátkodobá", 15000, "2026-03-15", "ano"],
-  ["2026-04-01", "Pohledávka", "Nájemné", "Nájemce A (demo)", "Krátkodobá", 15000, "2026-04-15", "ne"],
-  ["2026-04-10", "Závazek", "Energie", "Energie Demo s.r.o.", "Krátkodobý", 1800, "2026-04-30", "ne"],
-  ["2026-05-01", "Pohledávka", "Vyúčtování", "Nájemce B (demo)", "Krátkodobá", 2200, "2026-05-31", "ne"],
+  rent("Nájemce A (demo)", "2026-01", 15, 15000, "ano"),
+  rent("Nájemce B (demo)", "2026-01", 10, 12000, "ano"),
+  rent("Nájemce A (demo)", "2026-02", 15, 15000, "ano"),
+  rent("Nájemce B (demo)", "2026-02", 10, 12000, "ano"),
+  rent("Nájemce A (demo)", "2026-03", 15, 15000, "ano"),
+  rent("Nájemce B (demo)", "2026-03", 10, 12000, "ano"),
+  ["2026-03-20", "Závazek", "Energie", "Energie Demo s.r.o.", "Krátkodobý", 1800, "2026-04-10", "ano"],
+  rent("Nájemce A (demo)", "2026-04", 15, 15000, "ne"),
+  rent("Nájemce B (demo)", "2026-04", 10, 12000, "ano"),
+  ["2026-04-20", "Pohledávka", "Vyúčtování", "Nájemce B (demo)", "Krátkodobá", 2200, "2026-05-31", "ne"],
 ];
 
 const INCOME_ID = 1;
@@ -77,14 +95,21 @@ function withTitle(title: string, headerRowNumber: number, headers: string[], da
   return [[title], ...blank, headers, ...data];
 }
 
+// Columns of the lists sheet: every list in its own column, with the tenants in J and their e-mails
+// in K, like the real spreadsheet.
+export function listColumns(): { header: string; values: string[]; rangeName: string | null }[] {
+  const tenants = TENANT_EMAILS.namesRangeName;
+  const others = Object.keys(DEMO_LISTS).filter((name) => name !== tenants);
+  const column = (name: string) => ({ header: name, values: DEMO_LISTS[name]!, rangeName: name });
+  const emails = { header: EMAIL_HEADER, values: DEMO_LISTS[tenants]!.map((t) => DEMO_TENANT_EMAILS[t] ?? ""), rangeName: null };
+  return [...others.slice(0, 9).map(column), column(tenants), emails, ...others.slice(9).map(column)];
+}
+
 // Body of spreadsheets.create.
 export function demoSpreadsheetBody() {
-  const listNames = Object.keys(DEMO_LISTS);
-  const longest = Math.max(...Object.values(DEMO_LISTS).map((l) => l.length));
-  const listRows: CellValue[][] = [
-    listNames,
-    ...Array.from({ length: longest }, (_, i) => listNames.map((name) => DEMO_LISTS[name]![i] ?? "")),
-  ];
+  const columns = listColumns();
+  const longest = Math.max(...columns.map((c) => c.values.length));
+  const listRows: CellValue[][] = [columns.map((c) => c.header), ...Array.from({ length: longest }, (_, i) => columns.map((c) => c.values[i] ?? ""))];
   return {
     properties: { title: DEMO_TITLE, locale: "cs_CZ" },
     sheets: [
@@ -107,15 +132,20 @@ export function demoSpreadsheetBody() {
 // Requests for spreadsheets.batchUpdate after creation: named ranges for every list, and dropdowns
 // on the type columns that start each dependent chain.
 export function demoSetupRequests() {
-  const names = Object.keys(DEMO_LISTS);
-  const namedRanges = names.map((name, column) => ({
-    addNamedRange: {
-      namedRange: {
-        name,
-        range: { sheetId: LISTS_ID, startRowIndex: 1, endRowIndex: 1 + DEMO_LISTS[name]!.length, startColumnIndex: column, endColumnIndex: column + 1 },
-      },
-    },
-  }));
+  const namedRanges = listColumns().flatMap(({ rangeName, values }, column) =>
+    rangeName
+      ? [
+          {
+            addNamedRange: {
+              namedRange: {
+                name: rangeName,
+                range: { sheetId: LISTS_ID, startRowIndex: 1, endRowIndex: 1 + values.length, startColumnIndex: column, endColumnIndex: column + 1 },
+              },
+            },
+          },
+        ]
+      : [],
+  );
   const dropdown = (sheetId: number, headerRowNumber: number, columnIndex: number, rangeName: string) => ({
     setDataValidation: {
       range: { sheetId, startRowIndex: headerRowNumber, endRowIndex: headerRowNumber + 500, startColumnIndex: columnIndex, endColumnIndex: columnIndex + 1 },

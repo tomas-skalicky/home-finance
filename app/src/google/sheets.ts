@@ -60,6 +60,35 @@ export async function getValues(accessToken: string, spreadsheetId: string, rang
   return data.values ?? [];
 }
 
+// Values as stored: numbers as numbers and dates as Sheets serial numbers, not as formatted text.
+// Also returns the range's address, e.g. "Seznamy!J2:J9".
+export async function getRawValues(
+  accessToken: string,
+  spreadsheetId: string,
+  range: string,
+): Promise<{ range: string; values: (string | number | boolean)[][] }> {
+  const query = new URLSearchParams({ valueRenderOption: "UNFORMATTED_VALUE", dateTimeRenderOption: "SERIAL_NUMBER" });
+  const data = await getJson<{ range?: string; values?: (string | number | boolean)[][] }>(
+    accessToken,
+    `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?${query}`,
+  );
+  return { range: data.range ?? "", values: data.values ?? [] };
+}
+
+// Writes values to a range as stored values (no parsing), e.g. a header row.
+export async function setValues(accessToken: string, spreadsheetId: string, range: string, values: unknown[][]): Promise<void> {
+  const query = new URLSearchParams({ valueInputOption: "RAW" });
+  await requestJson(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?${query}`, {
+    method: "PUT",
+    body: { values },
+  });
+}
+
+// Titles of the spreadsheet's sheets.
+export async function getSheetTitles(accessToken: string, spreadsheetId: string): Promise<string[]> {
+  return (await getSpreadsheetSummary(accessToken, spreadsheetId)).sheetTitles;
+}
+
 // Creates a spreadsheet. With the drive.file scope the app keeps access to files it created.
 export async function createSpreadsheet(accessToken: string, body: unknown): Promise<{ spreadsheetId: string; properties: { title: string } }> {
   return requestJson(accessToken, BASE_URL, { method: "POST", body });
@@ -118,7 +147,7 @@ export async function appendRow(
   spreadsheetId: string,
   sheetTitle: string,
   headerRowNumber: number,
-  values: string[],
+  values: (string | number)[],
 ): Promise<number> {
   const range = a1Range(sheetTitle, `A${headerRowNumber}`);
   const query = new URLSearchParams({ valueInputOption: "USER_ENTERED", insertDataOption: "OVERWRITE" });

@@ -6,6 +6,7 @@ import { PICK_FOR_APP_PARAM } from "./appLink";
 import PickForApp from "./components/PickForApp.vue";
 import { takeRedirectResult } from "./google/auth";
 import { startSession, useSession } from "./session";
+import AlertsView from "./views/AlertsView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import SheetListView from "./views/SheetListView.vue";
 
@@ -18,11 +19,12 @@ const native = Capacitor.isNativePlatform();
 const redirect = native ? null : takeRedirectResult();
 const pickForApp = !native && (redirect !== null || new URLSearchParams(location.search).has(PICK_FOR_APP_PARAM));
 
-const VIEWS = ["prijmy-vydaje", "pohledavky-zavazky", "nastaveni"] as const;
+const VIEWS = ["prijmy-vydaje", "pohledavky-zavazky", "upozorneni", "nastaveni"] as const;
 type View = (typeof VIEWS)[number];
 const NAV_KEYS: Record<View, string> = {
   "prijmy-vydaje": "nav.incomeExpenses",
   "pohledavky-zavazky": "nav.receivablesPayables",
+  upozorneni: "nav.alerts",
   nastaveni: "nav.settings",
 };
 
@@ -67,7 +69,8 @@ onUnmounted(() => window.removeEventListener("hashchange", onHashChange));
     <main>
       <SettingsView v-if="view === 'nastaveni'" />
       <SheetListView v-else-if="view === 'prijmy-vydaje'" :title="title" sheet="incomeExpenses" />
-      <SheetListView v-else :title="title" sheet="receivablesPayables" />
+      <SheetListView v-else-if="view === 'pohledavky-zavazky'" :title="title" sheet="receivablesPayables" />
+      <AlertsView v-else :title="title" />
     </main>
   </template>
 </template>

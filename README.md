@@ -2,7 +2,7 @@
 
 An Android and web app for keeping tax records of rented properties (Czech, later Slovak) **alongside Google Sheets**. The sheets stay the only data store: the app reads and writes them directly and keeps no copy of any record.
 
-> **Status:** early. The app (web on GitHub Pages, and a debug APK for Android) signs in to Google, selects or creates a demo spreadsheet, lists "Příjmy a výdaje" and "Pohledávky a závazky", and adds rows with the same dependent dropdowns as the Apps Script. UI in Czech and Slovak. The daily Apps Script jobs are not built yet.
+> **Status:** early. The app (web on GitHub Pages, and a debug APK for Android) signs in to Google, selects or creates a demo spreadsheet, lists "Příjmy a výdaje" and "Pohledávky a závazky", adds rows with the same dependent dropdowns as the Apps Script, and proposes alerts for recurring receivables. Apps Script checks them daily and e-mails overdue payments, with a draft reminder to the tenant. UI in Czech and Slovak. Cross-checks with the personal accounting workbook and document numbering are not built yet.
 
 ## Contents
 
@@ -12,7 +12,8 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 | [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Builds the app on every pull request and deploys it to GitHub Pages from `main` (see [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | [`packages/rules/`](packages/rules/) | Rules shared by the app and Apps Script: sheet definitions, columns found by header text, dependent dropdowns. Pure TypeScript with unit tests |
 | [`apps-script/`](apps-script/) | Apps Script bound to the tax-records spreadsheet: keeps dependent dropdowns consistent when a row's type changes. `generated-rules.js` is built from `packages/rules` |
-| [`test/apps-script/`](test/apps-script/) | Tests that run the Apps Script files against fake spreadsheet objects |
+| [`test/apps-script/`](test/apps-script/) | Tests that run the Apps Script files against fake Apps Script services |
+| [`e2e/`](e2e/) | Playwright end-to-end tests of the web app against a fake Google (no real account) |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 | [`docs/google-credentials.md`](docs/google-credentials.md) | Where the Google client ID, client secret, API key and project number are used: sequence diagram and setup checklist |
 | [`scripts/check-secrets.mjs`](scripts/check-secrets.mjs) | Blocks commits that contain real document IDs, secrets or personal data |
@@ -24,6 +25,7 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 - [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md): GitHub Pages hosting and Google sign-in without a server
 - [ADR-0004](docs/adr/0004-vue-instead-of-react.md): Vue instead of React
 - [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md): the Android app picks spreadsheets in the phone's browser
+- [ADR-0006](docs/adr/0006-overdue-receivable-alerts.md): alerts for overdue receivables
 
 ## Setup after cloning
 
@@ -73,7 +75,9 @@ An Android and web app for keeping tax records of rented properties (Czech, late
    clasp push
    ```
 
-7. **Checks:** `npm run typecheck` and `npm test`. CI runs both and fails if `apps-script/generated-rules.js` is out of date.
+   Then, once, in the Apps Script editor: run `installDailyOverdueCheck` and allow the access it asks for. It creates the daily check of overdue receivables ([ADR-0006](docs/adr/0006-overdue-receivable-alerts.md)).
+
+7. **Checks:** `npm run typecheck` and `npm test`. End-to-end tests: `npm run e2e`. Locally they use the installed Google Chrome; otherwise run `npx playwright install chromium` first. CI runs all of them and fails if `apps-script/generated-rules.js` is out of date.
 
 ## Privacy
 

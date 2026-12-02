@@ -28,7 +28,7 @@ body {
 }
 
 main {
-  max-width: 40rem;
+  max-width: 48rem;
   margin: 0 auto;
   padding: 2rem 1rem;
 }
@@ -122,4 +122,43 @@ td {
   border: 1px solid var(--border);
   padding: 0.25rem 0.5rem;
   white-space: nowrap;
+}
+
+.app-header {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1rem 1rem 0;
+}
+
+.app-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+}
+
+.app-title .hint {
+  margin: 0.25rem 0 0.75rem;
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border);
+}
+
+nav a {
+  padding: 0.5rem 0.75rem;
+  color: var(--muted);
+  text-decoration: none;
+  border-bottom: 2px solid transparent;
+}
+
+nav a[aria-current="page"] {
+  color: var(--text);
+  border-bottom-color: var(--ok);
+}
+
+.choices {
+  display: flex;
+  gap: 1rem;
 }

@@ -2,7 +2,8 @@
   "name": "home-finance",
   "private": true,
   "workspaces": [
-    "app"
+    "app",
+    "packages/*"
   ],
   "engines": {
     "node": ">=22.12"
@@ -10,8 +11,13 @@
   "scripts": {
     "dev": "npm run dev -w app",
     "build": "npm run build -w app",
-    "typecheck": "npm run typecheck -w app",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "preview": "npm run preview -w app",
-    "build:android": "npm run build:android -w app"
+    "build:android": "npm run build:android -w app",
+    "test": "npm test --workspaces --if-present && vitest run --root test",
+    "build:apps-script": "node scripts/build-apps-script-rules.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

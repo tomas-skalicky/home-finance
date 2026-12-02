@@ -10,7 +10,9 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 |---|---|
 | [`app/`](app/) | The web app: Vue + TypeScript, built with Vite (see [ADR-0002](docs/adr/0002-react-typescript-capacitor.md) and [ADR-0004](docs/adr/0004-vue-instead-of-react.md)) |
 | [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Builds the app on every pull request and deploys it to GitHub Pages from `main` (see [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md)) |
-| [`apps-script/`](apps-script/) | Apps Script bound to the tax-records spreadsheet: keeps dependent dropdowns consistent when a row's type changes |
+| [`packages/rules/`](packages/rules/) | Rules shared by the app and Apps Script: sheet definitions, columns found by header text, dependent dropdowns. Pure TypeScript with unit tests |
+| [`apps-script/`](apps-script/) | Apps Script bound to the tax-records spreadsheet: keeps dependent dropdowns consistent when a row's type changes. `generated-rules.js` is built from `packages/rules` |
+| [`test/apps-script/`](test/apps-script/) | Tests that run the Apps Script files against fake spreadsheet objects |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 | [`docs/google-credentials.md`](docs/google-credentials.md) | Where the Google client ID, client secret, API key and project number are used: sequence diagram and setup checklist |
 | [`scripts/check-secrets.mjs`](scripts/check-secrets.mjs) | Blocks commits that contain real document IDs, secrets or personal data |
@@ -61,7 +63,17 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 
    The Google setup for Android (OAuth client with the signing key's SHA-1, API key referrer `https://localhost/*`) is in [Google credentials](docs/google-credentials.md).
 
-6. **Apps Script (optional):** install [clasp](https://github.com/google/clasp), copy `.clasp.json.example` to `.clasp.json` and fill in your Script ID. `.clasp.json` is ignored by Git.
+6. **Apps Script (optional):** install [clasp](https://github.com/google/clasp), copy `.clasp.json.example` to `.clasp.json` and fill in your Script ID. `.clasp.json` is ignored by Git. After changing `packages/rules`, rebuild the bundle Apps Script uses, then push:
+
+   ```bash
+   npm run build:apps-script
+   ```
+
+   ```bash
+   clasp push
+   ```
+
+7. **Checks:** `npm run typecheck` and `npm test`. CI runs both and fails if `apps-script/generated-rules.js` is out of date.
 
 ## Privacy
 

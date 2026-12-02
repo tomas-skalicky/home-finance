@@ -1,0 +1,35 @@
+# Typecheck and tests for every push and pull request. Also checks that the Apps Script rules
+# bundle was rebuilt after changes in packages/rules.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm test
+
+      - name: Apps Script rules bundle is up to date
+        run: |
+          npm run build:apps-script
+          git diff --exit-code apps-script/generated-rules.js || {
+            echo "::error::apps-script/generated-rules.js is out of date. Run npm run build:apps-script and commit it."
+            exit 1
+          }

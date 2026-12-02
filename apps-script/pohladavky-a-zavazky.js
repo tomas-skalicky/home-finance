@@ -1,92 +1,44 @@
+// onEdit rules for the sheet "Pohledávky a závazky". The sheet definition and the rules come from
+// HomeFinanceRules (generated-rules.js, built from packages/rules), which the app uses too.
+// They are read when an edit happens, not when this file loads: Apps Script loads files in no
+// guaranteed order.
 const PohladavkyAZavazkyHandlers = (() => {
-  const CONFIG = {
-    sheetName: "Pohledávky a závazky",
-    // Data starts in the row below the header row.
-    headerRowNumber: 6,
-    // Columns are found by their header text, so they keep working when columns are inserted or moved.
-    headers: {
-      itemType: "Pohledávka / Závazek",
-      itemSubtype: "Typ pohledávky / závazku",
-      counterparty: "Odběratel / Dodavatel",
-      itemKind: "Druh pohledávky / závazku",
-    },
-    // When the item type changes, each of these columns gets the dropdown list for that item type and is cleared.
-    dependentColumns: [
-      {
-        columnKey: "itemSubtype",
-        rangeNameByItemType: {
-          "Pohledávka": "bereich__typy_pohladavok",
-          "Závazek": "bereich__typy_zavazkov",
-        },
-      },
-      {
-        columnKey: "counterparty",
-        rangeNameByItemType: {
-          "Pohledávka": "bereich__odberatelia",
-          "Závazek": "bereich__dodavatelia",
-        },
-      },
-      {
-        columnKey: "itemKind",
-        rangeNameByItemType: {
-          "Pohledávka": "bereich__druhy_pohladavok",
-          "Závazek": "bereich__druhy_zavazkov",
-        },
-      },
-    ],
-  };
-
   function handleEdit(editContext) {
-    const source = editContext.source;
+    const { RECEIVABLES_PAYABLES, receivablesPayablesChanges } = HomeFinanceRules;
     const sheet = editContext.sheet;
-    const editedColumnNumber = editContext.columnNumber;
     const editedRowNumber = editContext.rowNumber;
 
-    Logger.log(`Edited cell: row ${editedRowNumber}, column ${editedColumnNumber}`);
-    if (editedRowNumber <= CONFIG.headerRowNumber) {
-      Logger.log(`Edited row is <= header row ${CONFIG.headerRowNumber} => Abort ❌`);
+    Logger.log(`Edited cell: row ${editedRowNumber}, column ${editContext.columnNumber}`);
+    if (editedRowNumber <= RECEIVABLES_PAYABLES.headerRowNumber) {
+      Logger.log(`Edited row is <= header row ${RECEIVABLES_PAYABLES.headerRowNumber} => Abort ❌`);
       return;
     }
 
-    const columns = OnEditUtils.findColumnsByHeaderOrNull(sheet, CONFIG.headerRowNumber, CONFIG.headers);
+    const columns = OnEditUtils.findColumnsOrNull(sheet, RECEIVABLES_PAYABLES.headerRowNumber, RECEIVABLES_PAYABLES.headers);
     if (!columns) {
       return;
     }
 
-    if (editedColumnNumber !== columns.itemType.number) {
-      Logger.log(
-        `Edited column is not "${CONFIG.headers.itemType}" (${columns.itemType.letter}) => No action needed`,
-      );
+    const editedKey = OnEditUtils.findEditedColumnKey(columns, editContext.columnNumber);
+    if (!editedKey) {
+      Logger.log("Edited column has no rule => No action needed");
       return;
     }
 
-    onItemTypeEdit(source, sheet, editedRowNumber, columns);
-  }
-
-  function onItemTypeEdit(source, sheet, editedRowNumber, columns) {
-    const itemType = sheet.getRange(editedRowNumber, columns.itemType.number).getValue();
-    Logger.log(`Item type (column ${columns.itemType.letter}): ${itemType}`);
-
-    if (itemType == null || itemType === "") {
-      Logger.log("Item type is `null` => Abort ❌");
-      return;
-    }
-
-    for (const dependentColumn of CONFIG.dependentColumns) {
-      const column = columns[dependentColumn.columnKey];
-      OnEditUtils.setValidationAndClearCell(
-        source,
-        sheet.getRange(editedRowNumber, column.number),
-        dependentColumn.rangeNameByItemType[itemType],
-        editedRowNumber,
-        column.letter,
-        `Item type has been changed to "${itemType}"`,
-      );
-    }
+    const value = sheet.getRange(editedRowNumber, editContext.columnNumber).getValue();
+    Logger.log(`${RECEIVABLES_PAYABLES.headers[editedKey]} (column ${columns[editedKey].letter}): ${value}`);
+    OnEditUtils.applyChanges(
+      editContext,
+      columns,
+      receivablesPayablesChanges(editedKey, value),
+      `${RECEIVABLES_PAYABLES.headers[editedKey]} has been changed to "${value}"`,
+    );
   }
 
   return {
-    sheetName: CONFIG.sheetName,
+    get sheetName() {
+      return HomeFinanceRules.RECEIVABLES_PAYABLES.sheetName;
+    },
     handleEdit,
   };
 })();

@@ -1,0 +1,36 @@
+# home-finance
+
+An Android and web app for keeping tax records of rented properties (Czech, later Slovak) **alongside Google Sheets**. The sheets stay the only data store: the app reads and writes them directly and keeps no copy of any record.
+
+> **Status:** early setup. The architecture decisions are recorded; the app itself is not built yet.
+
+## Contents
+
+| Path | What it is |
+|---|---|
+| [`apps-script/`](apps-script/) | Apps Script bound to the tax-records spreadsheet: keeps dependent dropdowns consistent when a row's type changes |
+| [`docs/adr/`](docs/adr/) | Architecture Decision Records |
+| [`scripts/check-secrets.mjs`](scripts/check-secrets.mjs) | Blocks commits that contain real document IDs, secrets or personal data |
+
+## Decisions
+
+- [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md): public repository, data only in Google Sheets
+- [ADR-0002](docs/adr/0002-react-typescript-capacitor.md): React + TypeScript + Capacitor
+
+## Setup after cloning
+
+1. **Turn on the commit checks:**
+
+   ```bash
+   git config core.hooksPath .githooks
+   ```
+
+2. **Create `.denylist`** in the repository root, with one real ID or personal string per line: spreadsheet IDs, the Apps Script Script ID, tenant names, street names, email addresses, account numbers. Matching ignores case and diacritics. Git ignores the file, and the pre-commit hook refuses to run without it.
+
+3. **Use a GitHub noreply email address** for commits in this repository. The pre-commit hook enforces it.
+
+4. **Apps Script (optional):** install [clasp](https://github.com/google/clasp), copy `.clasp.json.example` to `.clasp.json` and fill in your Script ID. `.clasp.json` is ignored by Git.
+
+## Privacy
+
+See [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md). In short: no document IDs and no personal data in any file or commit. A pre-commit hook and a commit-message hook check every commit; GitHub Actions repeats the generic checks and runs gitleaks over the full history.

@@ -1,0 +1,26 @@
+# clasp project file: contains the Apps Script Script ID (see ADR-0001)
+.clasp.json
+# clasp credentials
+.clasprc.json
+
+# Local denylist of real IDs and personal strings: never commit (see ADR-0001)
+.denylist
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+build/
+coverage/
+
+# Android build output (Capacitor)
+android/app/build/
+android/.gradle/
+*.apk
+*.aab
+*.keystore
+*.jks

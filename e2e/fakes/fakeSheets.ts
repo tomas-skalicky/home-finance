@@ -1,0 +1,290 @@
+// An in-memory stand-in for the parts of the Google Sheets API the app uses, so end-to-end tests
+// run without a Google account. It keeps cells, named ranges and dropdowns per spreadsheet, and
+// answers like Sheets: formatted or raw values, A1 ranges, appends below the table, 401 without
+// the test token and 400 for a sheet that does not exist.
+import type { Route } from "@playwright/test";
+
+export const TEST_TOKEN = "e2e-token";
+
+type CellValue = string | number | boolean;
+type Cell = { value: CellValue; format?: "date" | "number" };
+type Rule = { condition: { type: string; values?: { userEnteredValue?: string }[] }; strict?: boolean };
+type Grid = { r1: number; c1: number; r2: number; c2: number };
+
+type CreateBody = {
+  properties: { title: string };
+  sheets: {
+    properties: { sheetId?: number; title: string };
+    data?: {
+      rowData: {
+        values: {
+          userEnteredValue?: { numberValue?: number; stringValue?: string; boolValue?: boolean };
+          userEnteredFormat?: { numberFormat?: { type: string } };
+        }[];
+      }[];
+    }[];
+  }[];
+};
+
+export type FakeSheet = { sheetId: number; title: string; cells: Map<string, Cell>; validations: Map<string, Rule> };
+export type FakeSpreadsheet = { id: string; title: string; sheets: FakeSheet[]; namedRanges: Map<string, { sheet: string } & Grid> };
+
+const key = (row: number, column: number) => `${row},${column}`;
+
+function letterToColumn(letters: string): number {
+  return [...letters.toUpperCase()].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+}
+
+function columnToLetter(column: number): string {
+  let s = "";
+  for (let n = column; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + ((n - 1) % 26)) + s;
+  return s;
+}
+
+function serialToParts(serial: number) {
+  const date = new Date(Date.UTC(1899, 11, 30) + serial * 86_400_000);
+  return { y: date.getUTCFullYear(), m: date.getUTCMonth() + 1, d: date.getUTCDate() };
+}
+
+function partsToSerial(y: number, m: number, d: number) {
+  return (Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 86_400_000;
+}
+
+// How Sheets reads typed text with valueInputOption=USER_ENTERED (Czech locale).
+function parseUserEntered(value: unknown): Cell {
+  if (typeof value === "number" || typeof value === "boolean") return { value };
+  const text = String(value ?? "").trim();
+  const local = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(text);
+  if (local) return { value: partsToSerial(Number(local[3]), Number(local[2]), Number(local[1])), format: "date" };
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (iso) return { value: partsToSerial(Number(iso[1]), Number(iso[2]), Number(iso[3])), format: "date" };
+  const number = text.replace(/[\s ]/g, "");
+  if (/^-?\d+(,\d+)?$/.test(number) || /^-?\d+(\.\d+)?$/.test(number)) return { value: Number(number.replace(",", ".")) };
+  return { value: String(value ?? "") };
+}
+
+function formatted(cell: Cell | undefined): CellValue {
+  if (!cell) return "";
+  if (cell.format === "date" && typeof cell.value === "number") {
+    const { y, m, d } = serialToParts(cell.value);
+    return `${d}. ${m}. ${y}`;
+  }
+  if (cell.format === "number" && typeof cell.value === "number") {
+    return cell.value.toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/ /g, " ");
+  }
+  if (typeof cell.value === "boolean") return cell.value ? "TRUE" : "FALSE";
+  return String(cell.value);
+}
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+export class FakeSheets {
+  readonly spreadsheets = new Map<string, FakeSpreadsheet>();
+  // Set to make every call answer 401, like an expired token.
+  expired = false;
+  private nextId = 1;
+
+  // Creates a spreadsheet from a spreadsheets.create body (as the app sends it).
+  create(body: CreateBody): FakeSpreadsheet {
+    const id = `e2e-spreadsheet-${this.nextId++}`;
+    const spreadsheet: FakeSpreadsheet = { id, title: body.properties.title, sheets: [], namedRanges: new Map() };
+    body.sheets.forEach((s, index) => {
+      const sheet: FakeSheet = { sheetId: s.properties.sheetId ?? index, title: s.properties.title, cells: new Map(), validations: new Map() };
+      (s.data?.[0]?.rowData ?? []).forEach((row, r) =>
+        row.values.forEach((v, c) => {
+          const entered = v.userEnteredValue ?? {};
+          const value = entered.numberValue ?? entered.stringValue ?? entered.boolValue;
+          if (value === undefined || value === "") return;
+          const type = v.userEnteredFormat?.numberFormat?.type;
+          sheet.cells.set(key(r + 1, c + 1), { value, format: type === "DATE" ? "date" : type === "NUMBER" ? "number" : undefined });
+        }),
+      );
+      spreadsheet.sheets.push(sheet);
+    });
+    this.spreadsheets.set(id, spreadsheet);
+    return spreadsheet;
+  }
+
+  batchUpdate(spreadsheet: FakeSpreadsheet, requests: Record<string, any>[]) {
+    for (const request of requests) {
+      if (request.addNamedRange) {
+        const { name, range } = request.addNamedRange.namedRange;
+        const sheet = this.sheetById(spreadsheet, range.sheetId);
+        spreadsheet.namedRanges.set(name, { sheet: sheet.title, ...gridFrom(range) });
+      } else if (request.setDataValidation) {
+        const { range, rule } = request.setDataValidation;
+        const sheet = this.sheetById(spreadsheet, range.sheetId);
+        const grid = gridFrom(range);
+        for (let r = grid.r1; r <= Math.min(grid.r2, grid.r1 + 600); r++)
+          for (let c = grid.c1; c <= grid.c2; c++) sheet.validations.set(key(r, c), rule);
+      } else if (request.addSheet) {
+        const title = request.addSheet.properties.title;
+        spreadsheet.sheets.push({ sheetId: 1000 + spreadsheet.sheets.length, title, cells: new Map(), validations: new Map() });
+      } else {
+        throw new HttpError(400, `Unsupported batchUpdate request: ${Object.keys(request).join(", ")}`);
+      }
+    }
+  }
+
+  private sheetById(spreadsheet: FakeSpreadsheet, sheetId: number): FakeSheet {
+    const sheet = spreadsheet.sheets.find((s) => s.sheetId === sheetId);
+    if (!sheet) throw new HttpError(400, `No sheet with id ${sheetId}`);
+    return sheet;
+  }
+
+  // Resolves "'Sheet'!A3:ZZ", "Sheet!A1", "A1:B2" or a named range.
+  resolve(spreadsheet: FakeSpreadsheet, range: string): { sheet: FakeSheet; grid: Grid } {
+    const named = spreadsheet.namedRanges.get(range);
+    if (named) return { sheet: this.sheetByTitle(spreadsheet, named.sheet), grid: named };
+    const match = /^(?:'((?:[^']|'')+)'|([^!]+))?!?([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/.exec(range);
+    if (!match) throw new HttpError(400, `Unable to parse range: ${range}`);
+    const title = match[1]?.replace(/''/g, "'") ?? match[2] ?? spreadsheet.sheets[0]!.title;
+    const sheet = this.sheetByTitle(spreadsheet, title);
+    const c1 = letterToColumn(match[3]!);
+    const r1 = match[4] ? Number(match[4]) : 1;
+    const c2 = match[5] ? letterToColumn(match[5]) : c1;
+    const r2 = match[6] ? Number(match[6]) : match[5] ? Number.POSITIVE_INFINITY : r1;
+    return { sheet, grid: { r1, c1, r2, c2 } };
+  }
+
+  private sheetByTitle(spreadsheet: FakeSpreadsheet, title: string): FakeSheet {
+    const sheet = spreadsheet.sheets.find((s) => s.title === title);
+    if (!sheet) throw new HttpError(400, `Unable to parse range: ${title}`);
+    return sheet;
+  }
+
+  // Values of a range, with trailing empty rows and cells removed, like Sheets.
+  read(spreadsheet: FakeSpreadsheet, range: string, raw: boolean): { range: string; values: CellValue[][] } {
+    const { sheet, grid } = this.resolve(spreadsheet, range);
+    const used = [...sheet.cells.keys()].map((k) => k.split(",").map(Number) as [number, number]);
+    const lastRow = Math.min(grid.r2, Math.max(grid.r1, ...used.map(([r]) => r)));
+    const lastColumn = Math.min(grid.c2, Math.max(grid.c1, ...used.map(([, c]) => c)));
+    const values: CellValue[][] = [];
+    for (let r = grid.r1; r <= lastRow; r++) {
+      const row: CellValue[] = [];
+      for (let c = grid.c1; c <= lastColumn; c++) {
+        const cell = sheet.cells.get(key(r, c));
+        row.push(raw ? (cell?.value ?? "") : formatted(cell));
+      }
+      while (row.length > 0 && row[row.length - 1] === "") row.pop();
+      values.push(row);
+    }
+    while (values.length > 0 && values[values.length - 1]!.length === 0) values.pop();
+    const address = `${quote(sheet.title)}!${columnToLetter(grid.c1)}${grid.r1}:${columnToLetter(lastColumn)}${Math.max(grid.r1, grid.r1 + values.length - 1)}`;
+    return { range: address, values };
+  }
+
+  write(spreadsheet: FakeSpreadsheet, range: string, values: unknown[][], userEntered: boolean) {
+    const { sheet, grid } = this.resolve(spreadsheet, range);
+    values.forEach((row, r) =>
+      row.forEach((v, c) => {
+        const cell = userEntered ? parseUserEntered(v) : { value: v as CellValue };
+        if (cell.value === "") sheet.cells.delete(key(grid.r1 + r, grid.c1 + c));
+        else sheet.cells.set(key(grid.r1 + r, grid.c1 + c), cell);
+      }),
+    );
+  }
+
+  // Appends below the last used row at or after the range's first row.
+  append(spreadsheet: FakeSpreadsheet, range: string, values: unknown[][], userEntered: boolean): string {
+    const { sheet, grid } = this.resolve(spreadsheet, range);
+    const usedRows = [...sheet.cells.keys()].map((k) => Number(k.split(",")[0])).filter((r) => r >= grid.r1);
+    const row = Math.max(grid.r1, ...usedRows) + 1;
+    this.write(spreadsheet, `${quote(sheet.title)}!A${row}`, values, userEntered);
+    return `${quote(sheet.title)}!A${row}:${columnToLetter(values[0]!.length)}${row}`;
+  }
+
+  // Raw values of a sheet's row, for assertions.
+  row(spreadsheetId: string, title: string, rowNumber: number): CellValue[] {
+    const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
+    return this.read(spreadsheet, `${quote(title)}!A${rowNumber}:ZZ${rowNumber}`, true).values[0] ?? [];
+  }
+
+  validation(spreadsheetId: string, title: string, a1: string): string | null {
+    const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
+    const { sheet, grid } = this.resolve(spreadsheet, `${quote(title)}!${a1}`);
+    const rule = sheet.validations.get(key(grid.r1, grid.c1));
+    return rule ? `${rule.condition.type} ${(rule.condition.values ?? []).map((v) => v.userEnteredValue).join(",")}` : null;
+  }
+
+  // Handles one intercepted request to sheets.googleapis.com.
+  async handle(route: Route) {
+    const request = route.request();
+    try {
+      if (this.expired || request.headers().authorization !== `Bearer ${TEST_TOKEN}`) throw new HttpError(401, "Request had invalid authentication credentials.");
+      const url = new URL(request.url());
+      const path = decodeURIComponent(url.pathname).replace(/^\/v4\/spreadsheets\/?/, "");
+      const method = request.method();
+      const body = request.postData() ? JSON.parse(request.postData()!) : undefined;
+      const respond = (json: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(json) });
+
+      if (method === "POST" && path === "") {
+        const created = this.create(body);
+        return respond({ spreadsheetId: created.id, properties: { title: created.title } });
+      }
+      const [id, rest = ""] = splitOnce(path, "/");
+      const [spreadsheetId, action] = splitOnce(id!, ":");
+      const spreadsheet = this.spreadsheets.get(spreadsheetId!);
+      if (!spreadsheet) throw new HttpError(404, "Requested entity was not found.");
+
+      if (method === "POST" && action === "batchUpdate") {
+        this.batchUpdate(spreadsheet, body.requests);
+        return respond({ spreadsheetId, replies: [] });
+      }
+      if (method === "GET" && rest === "" && !action) {
+        const ranges = url.searchParams.getAll("ranges");
+        if (ranges.length === 0) {
+          return respond({ properties: { title: spreadsheet.title }, sheets: spreadsheet.sheets.map((s) => ({ properties: { sheetId: s.sheetId, title: s.title } })) });
+        }
+        const { sheet, grid } = this.resolve(spreadsheet, ranges[0]!);
+        const values = [];
+        for (let c = 1; c <= Math.min(grid.c2, 60); c++) {
+          const rule = sheet.validations.get(key(grid.r1, c));
+          values.push(rule ? { dataValidation: rule } : {});
+        }
+        return respond({ sheets: [{ properties: { sheetId: sheet.sheetId, title: sheet.title }, data: [{ rowData: [{ values }] }] }] });
+      }
+      if (method === "GET" && rest === "values:batchGet") {
+        const valueRanges = url.searchParams.getAll("ranges").map((r) => this.read(spreadsheet, r, false));
+        return respond({ valueRanges });
+      }
+      if (rest.startsWith("values/")) {
+        const target = rest.slice("values/".length);
+        const valuesAction = target.endsWith(":append") ? "append" : undefined;
+        const range = valuesAction ? target.slice(0, -":append".length) : target;
+        const userEntered = url.searchParams.get("valueInputOption") === "USER_ENTERED";
+        if (method === "GET") {
+          return respond(this.read(spreadsheet, range!, url.searchParams.get("valueRenderOption") === "UNFORMATTED_VALUE"));
+        }
+        if (method === "POST" && valuesAction === "append") {
+          return respond({ updates: { updatedRange: this.append(spreadsheet, range!, body.values, userEntered) } });
+        }
+        if (method === "PUT") {
+          this.write(spreadsheet, range!, body.values, userEntered);
+          return respond({ updatedRange: range });
+        }
+      }
+      throw new HttpError(400, `Unsupported request: ${method} ${url.pathname}`);
+    } catch (e) {
+      const status = e instanceof HttpError ? e.status : 500;
+      return route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { code: status, message: (e as Error).message } }) });
+    }
+  }
+}
+
+function gridFrom(range: { startRowIndex: number; endRowIndex: number; startColumnIndex: number; endColumnIndex: number }): Grid {
+  return { r1: range.startRowIndex + 1, r2: range.endRowIndex, c1: range.startColumnIndex + 1, c2: range.endColumnIndex };
+}
+
+function quote(title: string): string {
+  return `'${title.replace(/'/g, "''")}'`;
+}
+
+function splitOnce(text: string, separator: string): [string, string | undefined] {
+  const index = text.indexOf(separator);
+  return index === -1 ? [text, undefined] : [text.slice(0, index), text.slice(index + 1)];
+}

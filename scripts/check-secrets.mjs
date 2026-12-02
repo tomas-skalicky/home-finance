@@ -6,6 +6,8 @@
 //   node scripts/check-secrets.mjs --staged         pre-commit: staged files, generic checks + local denylist
 //   node scripts/check-secrets.mjs --message <file> commit-msg: the commit message, generic checks + local denylist
 //   node scripts/check-secrets.mjs --all            CI: all tracked files, generic checks (+ denylist if present)
+//   node scripts/check-secrets.mjs --commits        CI and pre-push: every commit's author, committer and
+//                                                   co-author emails must be noreply addresses
 //
 // Findings are printed masked, because CI logs of a public repository are public too.
 
@@ -15,6 +17,10 @@ import { existsSync, readFileSync } from "node:fs";
 const DENYLIST_FILE = ".denylist";
 const ALLOWLIST_FILE = ".secret-scan-allowlist";
 const NOREPLY_EMAIL_SUFFIX = "@users.noreply.github.com";
+// GitHub commits web merges as "GitHub <noreply@github.com>"; Claude Code adds a co-author trailer.
+const OTHER_ALLOWED_EMAILS = ["noreply@github.com", "noreply@anthropic.com"];
+const isAllowedEmail = (email) =>
+  email.toLowerCase().endsWith(NOREPLY_EMAIL_SUFFIX) || OTHER_ALLOWED_EMAILS.includes(email.toLowerCase());
 
 // Files that must never be committed, whatever they contain.
 const FORBIDDEN_PATHS = [".clasp.json", ".clasprc.json", DENYLIST_FILE];
@@ -152,6 +158,27 @@ function checkCommitEmail() {
   return [];
 }
 
+// Commits created on GitHub (for example a squash merge in the web UI) take the account's primary
+// email as author, bypassing the local pre-commit check. This catches them in the history.
+function checkCommitEmails() {
+  const findings = [];
+  const log = git("log", "--all", "--format=%h%x00%ae%x00%ce%x00%B%x1e");
+  for (const record of log.split("\x1e").map((r) => r.trim()).filter(Boolean)) {
+    const [hash, authorEmail, committerEmail, message] = record.split("\0");
+    const coAuthorEmails = [...message.matchAll(/^co-authored-by:.*<([^>]+)>/gim)].map((m) => m[1]);
+    for (const [role, email] of [
+      ["author", authorEmail],
+      ["committer", committerEmail],
+      ...coAuthorEmails.map((e) => ["co-author", e]),
+    ]) {
+      if (!isAllowedEmail(email)) {
+        findings.push(`commit ${hash}: ${role} email ${mask(email)} is not a noreply address`);
+      }
+    }
+  }
+  return findings;
+}
+
 function main() {
   const [mode, argument] = process.argv.slice(2);
   const allowlist = loadAllowlist();
@@ -182,8 +209,12 @@ function main() {
       findings = scanFiles(paths, (path) => readFileSync(path), { allowlist, denylist });
       break;
     }
+    case "--commits": {
+      findings = checkCommitEmails();
+      break;
+    }
     default:
-      console.error("Usage: check-secrets.mjs --staged | --message <file> | --all");
+      console.error("Usage: check-secrets.mjs --staged | --message <file> | --all | --commits");
       process.exit(2);
   }
 

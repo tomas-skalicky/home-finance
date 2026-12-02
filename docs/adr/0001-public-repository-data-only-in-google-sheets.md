@@ -31,7 +31,7 @@ No tenant names, addresses, account numbers or amounts from real records. Tests,
 
 ### 4. Enforcement before every commit and on every push
 
-The pre-commit hook (local) and CI (GitHub) block a commit or push that contains:
+The pre-commit and commit-message hooks (local) and CI (GitHub) block a commit or push that contains:
 
 | Check | Catches | Runs in |
 |---|---|---|
@@ -43,6 +43,12 @@ Known safe strings that match a generic pattern (for example the ID of the publi
 ### 5. Commits use the GitHub noreply email address
 
 The author's personal email address does not appear in the public history.
+
+- **Local commits:** the pre-commit hook enforces the noreply address.
+- **Commits created on GitHub:** a squash merge or merge commit made on GitHub takes the account's *primary* email as author, bypassing the local check. This happened once (2026-12-02) and the repository was recreated to remove it. Therefore:
+  - Pull requests are merged with **"Rebase and merge"** (keeps the original authors) or merged locally and pushed.
+  - The GitHub account has **"Keep my email addresses private"** and **"Block command line pushes that expose my email"** turned on.
+  - The pre-push hook and CI check every commit's author, committer and co-author emails (`check-secrets.mjs --commits`).
 
 ### 6. A demo spreadsheet with made-up data
 

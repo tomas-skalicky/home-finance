@@ -27,10 +27,10 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 
 2. **Create `.denylist`** in the repository root, with one real ID or personal string per line: spreadsheet IDs, the Apps Script Script ID, tenant names, street names, email addresses, account numbers. Matching ignores case and diacritics. Git ignores the file, and the pre-commit hook refuses to run without it.
 
-3. **Use a GitHub noreply email address** for commits in this repository. The pre-commit hook enforces it.
+3. **Use a GitHub noreply email address** for commits in this repository. The pre-commit hook enforces it, and the pre-push hook and CI check the whole history. Merge pull requests with **"Rebase and merge"**: a squash merge on GitHub uses the account's primary email.
 
 4. **Apps Script (optional):** install [clasp](https://github.com/google/clasp), copy `.clasp.json.example` to `.clasp.json` and fill in your Script ID. `.clasp.json` is ignored by Git.
 
 ## Privacy
 
-See [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md). In short: no document IDs and no personal data in any file or commit. A pre-commit hook and a commit-message hook check every commit; GitHub Actions repeats the generic checks and runs gitleaks over the full history.
+See [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md). In short: no document IDs and no personal data in any file or commit. Pre-commit, commit-message and pre-push hooks check every commit; GitHub Actions repeats the generic checks, checks every commit's email addresses and runs gitleaks over the full history.

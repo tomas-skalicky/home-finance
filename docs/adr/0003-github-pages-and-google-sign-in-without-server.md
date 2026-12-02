@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-02
 - **Amends:** [ADR-0001](0001-public-repository-data-only-in-google-sheets.md), section 2 (no more pasting of spreadsheet IDs)
+- **Amended by:** [ADR-0005](0005-android-picks-spreadsheets-in-the-browser.md): on Android, Google Picker runs in the phone's browser
 
 ## Context
 
@@ -48,7 +49,9 @@ As a result, spreadsheet IDs can no longer be pasted, because a pasted ID grants
 ### 5. Restrictions protect the public values
 
 - **OAuth client, authorized JavaScript origins:** `https://<user>.github.io` (an origin has no path) and `http://localhost:5173` for development.
-- **API key:** application restriction to the HTTP referrers `https://<user>.github.io/home-finance/*` and `http://localhost:5173/*`, and API restriction to the Google Picker API.
+- **API key:** application restriction to the HTTP referrers `https://<user>.github.io/*`, `http://localhost:5173/*` and `https://localhost/*` (the Android app), and API restriction to the Google Picker API.
+  - The entries name origins only, without a path. Browsers send Google Picker only the page's origin as the referrer (default policy `strict-origin-when-cross-origin`), so an entry such as `https://<user>.github.io/home-finance/*` never matches and Picker reports the key as invalid.
+  - `https://<user>.github.io/*` also allows the owner's other GitHub Pages sites. Only the owner can publish there.
 - **Consent screen:** user type External, publishing status "Testing", with the owner as the only test user.
 
 [Google credentials](../google-credentials.md) has the sequence diagram, every step in detail, and the setup checklist.
@@ -60,7 +63,7 @@ As a result, spreadsheet IDs can no longer be pasted, because a pasted ID grants
 - ✅ Hosting, CI and the code live in one place on GitHub.
 - ❌ Spreadsheet IDs cannot be pasted. On each new device or browser, you select the spreadsheets again in Google Picker. Access you already granted carries over.
 - ❌ The token lasts about an hour. Getting a new one can briefly show a Google popup.
-- ❌ Google Picker inside the Capacitor web view is not verified yet. It must be tested early on Android. If it does not work, this decision has to be revisited for Android.
+- ❌ Google Picker does not work inside the Capacitor web view: it needs a Google session in the browser. Tested on 2026-12-02; on Android the app picks in the phone's browser instead ([ADR-0005](0005-android-picks-spreadsheets-in-the-browser.md)).
 - ❌ The client ID, API key and project number are visible in the deployed JS. A referrer can be faked outside a browser, so someone could spend the API key's Picker quota. They would get no access to data: that always needs your Google sign-in.
 
 ## Alternatives considered

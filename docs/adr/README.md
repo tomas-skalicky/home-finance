@@ -4,5 +4,6 @@
 |---|---|---|
 | [0001](0001-public-repository-data-only-in-google-sheets.md) | Public repository, data only in Google Sheets | Accepted |
 | [0002](0002-react-typescript-capacitor.md) | React + TypeScript + Capacitor for the application | Accepted; React superseded by 0004 |
-| [0003](0003-github-pages-and-google-sign-in-without-server.md) | GitHub Pages hosting and Google sign-in without a server | Accepted |
+| [0003](0003-github-pages-and-google-sign-in-without-server.md) | GitHub Pages hosting and Google sign-in without a server | Accepted; Android picking amended by 0005 |
 | [0004](0004-vue-instead-of-react.md) | Vue instead of React | Accepted |
+| [0005](0005-android-picks-spreadsheets-in-the-browser.md) | The Android app picks spreadsheets in the phone's browser | Accepted |

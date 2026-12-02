@@ -11,6 +11,7 @@
     "dev": "npm run dev -w app",
     "build": "npm run build -w app",
     "typecheck": "npm run typecheck -w app",
-    "preview": "npm run preview -w app"
+    "preview": "npm run preview -w app",
+    "build:android": "npm run build:android -w app"
   }
 }

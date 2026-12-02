@@ -2,7 +2,7 @@
 
 An Android and web app for keeping tax records of rented properties (Czech, later Slovak) **alongside Google Sheets**. The sheets stay the only data store: the app reads and writes them directly and keeps no copy of any record.
 
-> **Status:** early setup. The app is a skeleton that GitHub Pages deploys from `main`, and a debug APK for Android. Both can sign in to Google, select a spreadsheet in Google Picker and read it; there are no real screens yet.
+> **Status:** early. The app (web on GitHub Pages, and a debug APK for Android) signs in to Google, selects or creates a demo spreadsheet, lists "Příjmy a výdaje" and "Pohledávky a závazky", and adds rows with the same dependent dropdowns as the Apps Script. UI in Czech and Slovak. The daily Apps Script jobs are not built yet.
 
 ## Contents
 

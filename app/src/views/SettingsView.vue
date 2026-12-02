@@ -7,7 +7,7 @@ import { LOCALES, LOCALE_NAMES, LOCALE_TAGS, type Locale, currentLocale, setLoca
 import { useSession } from "../session";
 
 const { t } = useI18n();
-const { config, isNative, token, spreadsheet, busy, error, signIn, signOut, pick } = useSession();
+const { config, isNative, token, spreadsheet, busy, error, signIn, signOut, pick, createDemo } = useSession();
 
 const missing = googleConfigEntries.filter((entry) => !isSet(entry));
 const locale = computed({
@@ -37,9 +37,11 @@ const tokenExpiry = computed(() =>
     <p v-if="spreadsheet">{{ t("spreadsheet.selected", { name: spreadsheet.name || spreadsheet.id }) }}</p>
     <p v-else class="hint">{{ t("spreadsheet.none") }}</p>
     <p v-if="isNative" class="hint">{{ t("spreadsheet.nativeHint") }}</p>
-    <p>
+    <p class="actions">
       <button type="button" :disabled="busy || !token" @click="pick">{{ t("spreadsheet.pick") }}</button>
+      <button type="button" :disabled="busy || !token" @click="createDemo">{{ t("spreadsheet.createDemo") }}</button>
     </p>
+    <p class="hint">{{ t("spreadsheet.demoHint") }}</p>
   </section>
 
   <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>

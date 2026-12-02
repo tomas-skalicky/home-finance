@@ -39,11 +39,22 @@ export default {
     selected: "Vybraná tabulka: {name}",
     none: "Zatím není vybraná žádná tabulka.",
     nativeHint: "Tabulka se vybírá v prohlížeči telefonu, kde jste přihlášeni ke Google. Po výběru se vrátíte sem.",
+    createDemo: "Vytvořit demo tabulku",
+    demoHint: "Vytvoří ve vašem Disku Google novou tabulku s vymyšlenými daty a vybere ji. Hodí se k vyzkoušení aplikace.",
   },
   language: {
     title: "Jazyk",
   },
-  placeholder: "Tento přehled se připravuje.",
+  list: {
+    filter: "Hledat",
+    filterPlaceholder: "Hledat v řádcích",
+    count: "žádný řádek | {n} řádek | {n} řádky | {n} řádků",
+    shown: "Zobrazeno {shown} z {total}",
+    empty: "List nemá žádné řádky.",
+    noMatch: "Hledání neodpovídá žádný řádek.",
+    missingSheet: "Tabulka nemá list „{sheet}“.",
+    missingHeaders: "V listu „{sheet}“ chybí sloupce: {headers}.",
+  },
   pickForApp: {
     title: "Výběr tabulky pro aplikaci",
     hint: "Vyberte tabulku zde v prohlížeči. Aplikace pak dostane jen její identifikátor a název.",

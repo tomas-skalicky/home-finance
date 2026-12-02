@@ -12,7 +12,18 @@ export class SheetsApiError extends Error {
 }
 
 async function getJson<T>(accessToken: string, url: string): Promise<T> {
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  return requestJson<T>(accessToken, url);
+}
+
+async function requestJson<T>(accessToken: string, url: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const response = await fetch(url, {
+    method: init.method ?? "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
     throw new SheetsApiError(response.status, `Sheets API ${response.status}: ${body?.error?.message ?? response.statusText}`);
@@ -47,4 +58,16 @@ export async function getValues(accessToken: string, spreadsheetId: string, rang
     `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`,
   );
   return data.values ?? [];
+}
+
+// Creates a spreadsheet. With the drive.file scope the app keeps access to files it created.
+export async function createSpreadsheet(accessToken: string, body: unknown): Promise<{ spreadsheetId: string; properties: { title: string } }> {
+  return requestJson(accessToken, BASE_URL, { method: "POST", body });
+}
+
+export async function batchUpdate(accessToken: string, spreadsheetId: string, requests: unknown[]): Promise<void> {
+  await requestJson(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, {
+    method: "POST",
+    body: { requests },
+  });
 }

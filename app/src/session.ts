@@ -93,6 +93,18 @@ function pick() {
   });
 }
 
+// Creates the demo spreadsheet with made-up data in the user's Drive and selects it (ADR-0001).
+function createDemo() {
+  if (!token.value) return;
+  return run(async () => {
+    const { demoSpreadsheetBody, demoSetupRequests } = await import("./demo/demoSpreadsheet");
+    const { createSpreadsheet, batchUpdate } = await import("./google/sheets");
+    const created = await withToken((t) => createSpreadsheet(t, demoSpreadsheetBody()));
+    await withToken((t) => batchUpdate(t, created.spreadsheetId, demoSetupRequests()));
+    setSpreadsheet({ id: created.spreadsheetId, name: created.properties.title });
+  });
+}
+
 let started = false;
 
 // Call once at start-up.
@@ -124,5 +136,6 @@ export function useSession() {
     signIn,
     signOut,
     pick,
+    createDemo,
   };
 }

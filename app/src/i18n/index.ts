@@ -1,6 +1,7 @@
 // Czech and Slovak UI (see ADR-0002). The chosen language is a per-device preference.
 import { createI18n } from "vue-i18n";
 import cs from "./cs";
+import { slavicPlural } from "./plural";
 import sk from "./sk";
 
 export const LOCALES = ["cs", "sk"] as const;
@@ -31,6 +32,7 @@ export const i18n = createI18n({
   locale: initialLocale(),
   fallbackLocale: "cs",
   messages: { cs, sk },
+  pluralRules: { cs: slavicPlural, sk: slavicPlural },
 });
 
 document.documentElement.lang = i18n.global.locale.value;

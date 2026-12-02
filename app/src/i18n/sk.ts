@@ -41,11 +41,22 @@ const sk: typeof cs = {
     selected: "Vybraná tabuľka: {name}",
     none: "Zatiaľ nie je vybraná žiadna tabuľka.",
     nativeHint: "Tabuľka sa vyberá v prehliadači telefónu, kde ste prihlásení do Google. Po výbere sa vrátite sem.",
+    createDemo: "Vytvoriť demo tabuľku",
+    demoHint: "Vytvorí vo vašom Disku Google novú tabuľku s vymyslenými údajmi a vyberie ju. Hodí sa na vyskúšanie aplikácie.",
   },
   language: {
     title: "Jazyk",
   },
-  placeholder: "Tento prehľad sa pripravuje.",
+  list: {
+    filter: "Hľadať",
+    filterPlaceholder: "Hľadať v riadkoch",
+    count: "žiadny riadok | {n} riadok | {n} riadky | {n} riadkov",
+    shown: "Zobrazené {shown} z {total}",
+    empty: "Hárok nemá žiadne riadky.",
+    noMatch: "Hľadaniu nezodpovedá žiadny riadok.",
+    missingSheet: "Tabuľka nemá hárok „{sheet}“.",
+    missingHeaders: "V hárku „{sheet}“ chýbajú stĺpce: {headers}.",
+  },
   pickForApp: {
     title: "Výber tabuľky pre aplikáciu",
     hint: "Vyberte tabuľku tu v prehliadači. Aplikácia potom dostane len jej identifikátor a názov.",

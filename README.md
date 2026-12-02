@@ -2,12 +2,14 @@
 
 An Android and web app for keeping tax records of rented properties (Czech, later Slovak) **alongside Google Sheets**. The sheets stay the only data store: the app reads and writes them directly and keeps no copy of any record.
 
-> **Status:** early setup. The architecture decisions are recorded; the app itself is not built yet.
+> **Status:** early setup. The app is a skeleton that GitHub Pages deploys from `main`; it does not sign in to Google yet.
 
 ## Contents
 
 | Path | What it is |
 |---|---|
+| [`app/`](app/) | The web app: React + TypeScript, built with Vite (see [ADR-0002](docs/adr/0002-react-typescript-capacitor.md)) |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Builds the app on every pull request and deploys it to GitHub Pages from `main` (see [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | [`apps-script/`](apps-script/) | Apps Script bound to the tax-records spreadsheet: keeps dependent dropdowns consistent when a row's type changes |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 | [`docs/google-credentials.md`](docs/google-credentials.md) | Where the Google client ID, client secret, API key and project number are used: sequence diagram and setup checklist |
@@ -31,7 +33,17 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 
 3. **Use a GitHub noreply email address** for commits in this repository. The pre-commit hook enforces it, and the pre-push hook and CI check the whole history. Merge pull requests with a **merge commit** (preferred) or **"Rebase and merge"**; squash merging is turned off (see [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md)).
 
-4. **Apps Script (optional):** install [clasp](https://github.com/google/clasp), copy `.clasp.json.example` to `.clasp.json` and fill in your Script ID. `.clasp.json` is ignored by Git.
+4. **Run the app locally** (Node.js 22.12 or newer):
+
+   ```bash
+   npm install
+   cp app/.env.example app/.env
+   npm run dev
+   ```
+
+   Then open `http://localhost:5173/home-finance/`. Fill in `app/.env` as described in [Google credentials](docs/google-credentials.md).
+
+5. **Apps Script (optional):** install [clasp](https://github.com/google/clasp), copy `.clasp.json.example` to `.clasp.json` and fill in your Script ID. `.clasp.json` is ignored by Git.
 
 ## Privacy
 

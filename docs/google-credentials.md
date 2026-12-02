@@ -121,4 +121,4 @@ The project number is also used outside the app: you enter it to link the Apps S
 
 ### Local development
 
-Copy `.env.example` to `.env` and fill in the same three values. Git ignores `.env`.
+Copy `app/.env.example` to `app/.env` and fill in the same three values. Git ignores `.env`. Then run `npm run dev` and open `http://localhost:5173/home-finance/`. The dev server refuses to start on any other port, because only `http://localhost:5173` is an authorized origin.

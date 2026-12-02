@@ -6,7 +6,7 @@
 
 ## Context
 
-ADR-0002 picked React mainly for its portfolio value: React + TypeScript is the most widely used and recognised of the options it compared. The owner prefers to build the application with Vue.
+ADR-0002 picked React mainly for its portfolio value: React + TypeScript is the most widely used and recognised of the options it compared. However, the owner has more experience with Vue than with React. In a framework they know better, they build faster, make fewer mistakes, and can show deeper skill in the portfolio.
 
 The app was a one-page skeleton when this was decided, so switching cost almost nothing.
 
@@ -26,7 +26,7 @@ Nothing else in the architecture depends on the UI framework:
 
 ## Consequences
 
-- ✅ The owner works in the framework they prefer.
+- ✅ The owner works in the framework they know best, so features arrive faster and the code shows experienced Vue rather than beginner React.
 - ✅ Template expressions are type-checked, not only the script code.
 - ✅ A smaller bundle: the skeleton's JavaScript went from about 220 kB to about 65 kB (25 kB gzipped).
 - ❌ Less portfolio reach than React, which was ADR-0002's main reason. This is accepted.
@@ -36,5 +36,5 @@ Nothing else in the architecture depends on the UI framework:
 
 | Alternative | Why it was rejected |
 |---|---|
-| Keep React (ADR-0002) | The owner prefers Vue, and the switch was cheapest now, before any real features existed. |
+| Keep React (ADR-0002) | The owner has more experience with Vue, and the switch was cheapest now, before any real features existed. |
 | Vue with TypeScript 7 and no template type checking (`tsc` only) | `tsc` ignores `.vue` files, so most UI code would go unchecked. |

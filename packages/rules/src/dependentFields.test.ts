@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { incomeExpensesChanges, receivablesPayablesChanges } from "./dependentFields";
+import { DEPENDENT_SHEETS, finalDependentRanges, incomeExpensesChanges, receivablesPayablesChanges } from "./dependentFields";
 
 // These mirror apps-script/prijmy-a-vydavky.js and apps-script/pohladavky-a-zavazky.js.
 describe("incomeExpensesChanges", () => {
@@ -66,5 +66,36 @@ describe("receivablesPayablesChanges", () => {
     expect(receivablesPayablesChanges("counterparty", "Někdo")).toEqual([]);
     expect(receivablesPayablesChanges("itemType", "")).toEqual([]);
     expect(receivablesPayablesChanges("itemType", "Jiné").every((c) => c.kind === "unknown")).toBe(true);
+  });
+});
+
+describe("finalDependentRanges", () => {
+  const income = DEPENDENT_SHEETS.incomeExpenses;
+  const changes = income.changes as (key: string, value: unknown) => ReturnType<typeof incomeExpensesChanges>;
+
+  it("follows the whole chain of a finished row", () => {
+    expect(finalDependentRanges(changes, income.rootKey, { documentType: "Výdaj", taxCategoryCode: "VD", transactionType: "Opravy" })).toEqual({
+      taxCategoryCode: "bereich__danovy_alebo_nedanovy_vydaj",
+      transactionType: "bereich__druhy_danovych_vydavkov",
+    });
+  });
+
+  it("leaves the transaction type without a list until a tax category is chosen", () => {
+    expect(finalDependentRanges(changes, income.rootKey, { documentType: "Příjem" })).toEqual({
+      taxCategoryCode: "bereich__danovy_alebo_nedanovy_prijem",
+    });
+  });
+
+  it("gives nothing for an empty root", () => {
+    expect(finalDependentRanges(changes, income.rootKey, {})).toEqual({});
+  });
+
+  it("covers the receivables chain", () => {
+    const receivables = DEPENDENT_SHEETS.receivablesPayables;
+    expect(
+      finalDependentRanges(receivables.changes as (key: string, value: unknown) => ReturnType<typeof receivablesPayablesChanges>, receivables.rootKey, {
+        itemType: "Závazek",
+      }),
+    ).toEqual({ itemSubtype: "bereich__typy_zavazkov", counterparty: "bereich__dodavatelia", itemKind: "bereich__druhy_zavazkov" });
   });
 });

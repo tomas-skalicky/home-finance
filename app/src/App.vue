@@ -6,7 +6,6 @@ import { PICK_FOR_APP_PARAM } from "./appLink";
 import PickForApp from "./components/PickForApp.vue";
 import { takeRedirectResult } from "./google/auth";
 import { startSession, useSession } from "./session";
-import { INCOME_EXPENSES, RECEIVABLES_PAYABLES } from "@home-finance/rules";
 import SettingsView from "./views/SettingsView.vue";
 import SheetListView from "./views/SheetListView.vue";
 
@@ -67,8 +66,8 @@ onUnmounted(() => window.removeEventListener("hashchange", onHashChange));
     </header>
     <main>
       <SettingsView v-if="view === 'nastaveni'" />
-      <SheetListView v-else-if="view === 'prijmy-vydaje'" :title="title" :definition="INCOME_EXPENSES" />
-      <SheetListView v-else :title="title" :definition="RECEIVABLES_PAYABLES" />
+      <SheetListView v-else-if="view === 'prijmy-vydaje'" :title="title" sheet="incomeExpenses" />
+      <SheetListView v-else :title="title" sheet="receivablesPayables" />
     </main>
   </template>
 </template>

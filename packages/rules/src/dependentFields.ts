@@ -58,3 +58,35 @@ export function receivablesPayablesChanges(
       : { columnKey, kind: "unknown" as const, value: text };
   });
 }
+
+// The sheets with dependent dropdowns, and the column that starts each chain.
+export const DEPENDENT_SHEETS = {
+  incomeExpenses: { definition: INCOME_EXPENSES, rootKey: "documentType", changes: incomeExpensesChanges },
+  receivablesPayables: { definition: RECEIVABLES_PAYABLES, rootKey: "itemType", changes: receivablesPayablesChanges },
+} as const;
+
+export type DependentSheet = keyof typeof DEPENDENT_SHEETS;
+
+// The dropdown each dependent column of a finished row should have, given the values chosen in it.
+// Applies the chain in order (root first), the same way edits in the sheet would. A column without
+// a list in the result keeps no dropdown.
+export function finalDependentRanges(
+  changesFor: (key: string, value: unknown) => DependentChange<string>[],
+  rootKey: string,
+  values: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const ranges: Record<string, string> = {};
+  const queue = [rootKey];
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const key = queue.shift()!;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const change of changesFor(key, values[key] ?? "")) {
+      if (change.kind === "range") ranges[change.columnKey] = change.rangeName;
+      else delete ranges[change.columnKey];
+      queue.push(change.columnKey);
+    }
+  }
+  return ranges;
+}

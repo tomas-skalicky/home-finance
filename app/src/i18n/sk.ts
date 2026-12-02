@@ -47,6 +47,15 @@ const sk: typeof cs = {
   language: {
     title: "Jazyk",
   },
+  form: {
+    add: "Pridať riadok",
+    title: "Nový riadok",
+    choose: "Vyberte…",
+    blocked: "Najprv vyplňte predchádzajúce pole",
+    required: "Vyberte hodnotu.",
+    saved: "Riadok {row} bol uložený.",
+    hint: "Dátumy a sumy píšte tak, ako by ste ich písali priamo do tabuľky.",
+  },
   list: {
     filter: "Hľadať",
     filterPlaceholder: "Hľadať v riadkoch",

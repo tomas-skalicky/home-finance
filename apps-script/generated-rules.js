@@ -23,9 +23,11 @@ var HomeFinanceRules = (() => {
   // packages/rules/src/index.ts
   var index_exports = {};
   __export(index_exports, {
+    DEPENDENT_SHEETS: () => DEPENDENT_SHEETS,
     INCOME_EXPENSES: () => INCOME_EXPENSES,
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
     columnNumberToLetter: () => columnNumberToLetter,
+    finalDependentRanges: () => finalDependentRanges,
     findColumns: () => findColumns,
     incomeExpensesChanges: () => incomeExpensesChanges,
     normalizeHeader: () => normalizeHeader,
@@ -148,6 +150,26 @@ var HomeFinanceRules = (() => {
       const rangeName = lookup(rangeNameByItemType, text);
       return rangeName ? { columnKey, kind: "range", rangeName } : { columnKey, kind: "unknown", value: text };
     });
+  }
+  var DEPENDENT_SHEETS = {
+    incomeExpenses: { definition: INCOME_EXPENSES, rootKey: "documentType", changes: incomeExpensesChanges },
+    receivablesPayables: { definition: RECEIVABLES_PAYABLES, rootKey: "itemType", changes: receivablesPayablesChanges }
+  };
+  function finalDependentRanges(changesFor, rootKey, values) {
+    const ranges = {};
+    const queue = [rootKey];
+    const seen = /* @__PURE__ */ new Set();
+    while (queue.length > 0) {
+      const key = queue.shift();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      for (const change of changesFor(key, values[key] ?? "")) {
+        if (change.kind === "range") ranges[change.columnKey] = change.rangeName;
+        else delete ranges[change.columnKey];
+        queue.push(change.columnKey);
+      }
+    }
+    return ranges;
   }
   return __toCommonJS(index_exports);
 })();

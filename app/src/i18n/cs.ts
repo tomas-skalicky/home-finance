@@ -45,6 +45,15 @@ export default {
   language: {
     title: "Jazyk",
   },
+  form: {
+    add: "Přidat řádek",
+    title: "Nový řádek",
+    choose: "Vyberte…",
+    blocked: "Nejdřív vyplňte předchozí pole",
+    required: "Vyberte hodnotu.",
+    saved: "Řádek {row} byl uložen.",
+    hint: "Data a částky pište tak, jak byste je psali přímo do tabulky.",
+  },
   list: {
     filter: "Hledat",
     filterPlaceholder: "Hledat v řádcích",

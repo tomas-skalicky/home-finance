@@ -2,17 +2,16 @@
 // Read-only list of one sheet: every column the sheet has, from the header row down.
 // The required columns are checked by header text (@home-finance/rules), so the list works with
 // any column order and with extra columns. Nothing is cached (ADR-0001).
-import { columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
+import { DEPENDENT_SHEETS, type DependentSheet, columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import AddRowForm from "../components/AddRowForm.vue";
 import SessionError from "../components/SessionError.vue";
 import { SheetsApiError, a1Range, getValues } from "../google/sheets";
 import { useSession } from "../session";
 
-const props = defineProps<{
-  title: string;
-  definition: { sheetName: string; headerRowNumber: number; headers: Readonly<Record<string, string>> };
-}>();
+const props = defineProps<{ title: string; sheet: DependentSheet }>();
+const definition = computed(() => DEPENDENT_SHEETS[props.sheet].definition);
 
 const { t } = useI18n();
 const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
@@ -22,6 +21,14 @@ const rows = ref<string[][]>([]);
 const loaded = ref(false);
 const problem = ref<string | null>(null);
 const filter = ref("");
+const adding = ref(false);
+const savedRow = ref<number | null>(null);
+
+function onSaved(rowNumber: number) {
+  adding.value = false;
+  savedRow.value = rowNumber;
+  void load();
+}
 
 const filtered = computed(() => {
   const needle = filter.value.trim().toLocaleLowerCase();
@@ -32,7 +39,7 @@ const filtered = computed(() => {
 function load() {
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
-  const { sheetName, headerRowNumber } = props.definition;
+  const { sheetName, headerRowNumber } = definition.value;
   return run(async () => {
     loaded.value = false;
     problem.value = null;
@@ -48,7 +55,7 @@ function load() {
       throw e;
     }
     const [headerRow = [], ...dataRows] = values;
-    const lookup = findColumns(headerRow, props.definition.headers);
+    const lookup = findColumns(headerRow, definition.value.headers as Readonly<Record<string, string>>);
     if (!lookup.ok) {
       problem.value = t("list.missingHeaders", { sheet: sheetName, headers: lookup.missingHeaders.join(", ") });
       return;
@@ -63,7 +70,15 @@ function load() {
 }
 
 // Load when signed in with a spreadsheet, and again whenever the spreadsheet changes.
-watch([() => token.value !== null, spreadsheetVersion, () => props.definition.sheetName], () => void load(), { immediate: true });
+watch(
+  [() => token.value !== null, spreadsheetVersion, () => props.sheet],
+  () => {
+    adding.value = false;
+    savedRow.value = null;
+    void load();
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -77,7 +92,11 @@ watch([() => token.value !== null, spreadsheetVersion, () => props.definition.sh
     <div class="toolbar">
       <input v-model="filter" type="search" :placeholder="t('list.filterPlaceholder')" :aria-label="t('list.filter')" />
       <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
+      <button type="button" :disabled="busy || !loaded || adding" @click="(adding = true), (savedRow = null)">{{ t("form.add") }}</button>
     </div>
+
+    <AddRowForm v-if="adding && loaded" :sheet="sheet" :headers="headers" @saved="onSaved" @cancel="adding = false" />
+    <p v-if="savedRow !== null" class="ok" role="status">{{ t("form.saved", { row: savedRow }) }}</p>
 
     <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
     <SessionError :error="error" />

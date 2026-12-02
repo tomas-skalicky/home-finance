@@ -2,7 +2,7 @@
 
 Where the **project number**, **client ID**, **client secret** and **API key** of the Google Cloud project are used, step by step. The decision behind this is [ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md).
 
-> **Status:** planned. The application is not built yet, so this describes the intended flow.
+> **Status:** the web flow for reading (steps 1–5 and 12–17) is implemented in [`app/src/google/`](../app/src/google/) and verified with a real sign-in. The page's connection test runs it. Writing (steps 18–19) and Android (steps 6–11) are still planned.
 
 In this document, `<user>` is the GitHub account that owns the repository, in lower case. The web app runs at `https://<user>.github.io/home-finance/`.
 

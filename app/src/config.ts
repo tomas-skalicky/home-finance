@@ -35,3 +35,11 @@ export const googleConfigEntries: readonly GoogleConfigEntry[] = [
 export function isSet(entry: GoogleConfigEntry): boolean {
   return entry.value !== undefined && entry.value.trim() !== "";
 }
+
+export type GoogleConfig = Record<GoogleConfigKey, string>;
+
+// All three values, or null when any of them is missing.
+export function getGoogleConfig(): GoogleConfig | null {
+  if (!googleConfigEntries.every(isSet)) return null;
+  return Object.fromEntries(googleConfigEntries.map((entry) => [entry.key, entry.value!.trim()])) as GoogleConfig;
+}

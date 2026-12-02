@@ -10,6 +10,9 @@
     "preview": "vite preview"
   },
   "devDependencies": {
+    "@types/gapi": "^0.0.47",
+    "@types/google.accounts": "^0.0.18",
+    "@types/google.picker": "^0.0.52",
     "@vitejs/plugin-vue": "^6.1.1",
     "typescript": "~6.0.3",
     "vite": "^8.4.1",

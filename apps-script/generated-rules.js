@@ -23,15 +23,42 @@ var HomeFinanceRules = (() => {
   // packages/rules/src/index.ts
   var index_exports = {};
   __export(index_exports, {
+    ALERTS: () => ALERTS,
+    ALERT_COLUMN_ORDER: () => ALERT_COLUMN_ORDER,
+    ALERT_HEADER_ROW: () => ALERT_HEADER_ROW,
+    DEFAULT_GRACE_DAYS: () => DEFAULT_GRACE_DAYS,
     DEPENDENT_SHEETS: () => DEPENDENT_SHEETS,
     INCOME_EXPENSES: () => INCOME_EXPENSES,
+    PERIODS: () => PERIODS,
+    RECEIVABLE: () => RECEIVABLE,
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
+    TENANT_EMAILS: () => TENANT_EMAILS,
+    addDays: () => addDays,
+    checkOverdue: () => checkOverdue,
     columnNumberToLetter: () => columnNumberToLetter,
+    daysBetween: () => daysBetween,
+    daysInMonth: () => daysInMonth,
+    definitionToRow: () => definitionToRow,
+    detectExtraColumns: () => detectExtraColumns,
+    dueDateInPeriod: () => dueDateInPeriod,
     finalDependentRanges: () => finalDependentRanges,
     findColumns: () => findColumns,
+    fromSheetsSerial: () => fromSheetsSerial,
     incomeExpensesChanges: () => incomeExpensesChanges,
+    isIsoDate: () => isIsoDate,
+    monthIndex: () => monthIndex,
     normalizeHeader: () => normalizeHeader,
-    receivablesPayablesChanges: () => receivablesPayablesChanges
+    parseAmount: () => parseAmount,
+    parseDate: () => parseDate,
+    parsePaid: () => parsePaid,
+    parts: () => parts,
+    periodFromText: () => periodFromText,
+    periodKey: () => periodKey,
+    proposeRecurring: () => proposeRecurring,
+    readDefinitions: () => readDefinitions,
+    readReceivables: () => readReceivables,
+    receivablesPayablesChanges: () => receivablesPayablesChanges,
+    toIso: () => toIso
   });
 
   // packages/rules/src/columns.ts
@@ -64,6 +91,66 @@ var HomeFinanceRules = (() => {
       columns[key] = { index, number: index + 1, letter: columnNumberToLetter(index + 1) };
     }
     return missingHeaders.length > 0 ? { ok: false, missingHeaders } : { ok: true, columns };
+  }
+
+  // packages/rules/src/dates.ts
+  var ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+  function isIsoDate(value) {
+    if (typeof value !== "string") return false;
+    const match = ISO.exec(value);
+    if (!match) return false;
+    const [, y, m, d] = match.map(Number);
+    return m >= 1 && m <= 12 && d >= 1 && d <= daysInMonth(y, m);
+  }
+  function daysInMonth(year, month) {
+    return new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+  function toIso(year, month, day) {
+    return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  }
+  function parts(date) {
+    const [y, m, d] = date.split("-").map(Number);
+    return { year: y, month: m, day: d };
+  }
+  function fromSheetsSerial(serial) {
+    const date = new Date(Date.UTC(1899, 11, 30) + Math.round(serial) * 864e5);
+    return toIso(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+  }
+  function addDays(date, days) {
+    const { year, month, day } = parts(date);
+    const result = new Date(Date.UTC(year, month - 1, day + days));
+    return toIso(result.getUTCFullYear(), result.getUTCMonth() + 1, result.getUTCDate());
+  }
+  function daysBetween(from, to) {
+    const a = parts(from);
+    const b = parts(to);
+    return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 864e5);
+  }
+  function monthIndex(date) {
+    const { year, month } = parts(date);
+    return year * 12 + (month - 1);
+  }
+  function parseDate(value) {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return toIso(value.getFullYear(), value.getMonth() + 1, value.getDate());
+    }
+    if (typeof value === "number" && value > 0 && value < 2e5) return fromSheetsSerial(value);
+    if (typeof value !== "string") return null;
+    const text = value.trim();
+    if (isIsoDate(text)) return text;
+    const local = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(text);
+    if (local) {
+      const iso = toIso(Number(local[3]), Number(local[2]), Number(local[1]));
+      return isIsoDate(iso) ? iso : null;
+    }
+    return null;
+  }
+  function parseAmount(value) {
+    if (typeof value === "number" && Number.isFinite(value)) return value;
+    if (typeof value !== "string") return null;
+    const text = value.replace(/[\s ]/g, "").replace(/(Kč|CZK|EUR|€)$/i, "");
+    if (!/^-?\d+([.,]\d+)?$/.test(text)) return null;
+    return Number(text.replace(",", "."));
   }
 
   // packages/rules/src/sheets.ts
@@ -116,6 +203,212 @@ var HomeFinanceRules = (() => {
       }
     ]
   };
+
+  // packages/rules/src/alerts.ts
+  var RECEIVABLE = "Pohledávka";
+  var ALERTS = {
+    sheetName: "Upozornění",
+    headerRowNumber: 1,
+    headers: {
+      active: "Aktivní",
+      counterparty: "Odběratel",
+      itemSubtype: "Typ pohledávky",
+      amount: "Částka",
+      period: "Opakování",
+      dueDay: "Den splatnosti",
+      dueMonth: "Měsíc splatnosti",
+      graceDays: "Tolerance (dny)",
+      lastAlertedPeriod: "Upozorněno za období",
+      note: "Poznámka"
+    }
+  };
+  var ALERT_COLUMN_ORDER = ["active", "counterparty", "itemSubtype", "amount", "period", "dueDay", "dueMonth", "graceDays", "lastAlertedPeriod", "note"];
+  var TENANT_EMAILS = { sheetName: "Seznamy", column: "K", namesRangeName: "bereich__odberatelia" };
+  var PERIODS = { monthly: "měsíčně", quarterly: "čtvrtletně", yearly: "ročně" };
+  var MONTHS_PER_PERIOD = { monthly: 1, quarterly: 3, yearly: 12 };
+  function periodFromText(text) {
+    const value = normalizeHeader(text).toLowerCase();
+    const found = Object.keys(PERIODS).find((p) => PERIODS[p] === value || p === value);
+    return found ?? null;
+  }
+  var EXTRA_PATTERNS = {
+    dueDate: /splatn/i,
+    amount: /částk|castk|suma|kč/i,
+    paid: /uhrazen|zaplacen|úhrad|uhrad|platba/i
+  };
+  function detectExtraColumns(headerRow) {
+    const headers = headerRow.map(normalizeHeader);
+    const find = (pattern) => {
+      const index = headers.findIndex((h) => pattern.test(h));
+      return index === -1 ? null : index;
+    };
+    return { dueDate: find(EXTRA_PATTERNS.dueDate), amount: find(EXTRA_PATTERNS.amount), paid: find(EXTRA_PATTERNS.paid) };
+  }
+  function parsePaid(value) {
+    if (value === true) return true;
+    if (value === false || value === null || value === void 0) return false;
+    if (value instanceof Date || typeof value === "number") return true;
+    const text = String(value).trim().toLowerCase();
+    if (text === "" || ["ne", "no", "false", "nie", "0", "-"].includes(text)) return false;
+    return true;
+  }
+  function readReceivables(headerRow, dataRows, extra, firstDataRowNumber) {
+    const lookup2 = findColumns(headerRow, RECEIVABLES_PAYABLES.headers);
+    if (!lookup2.ok) return lookup2;
+    const c = lookup2.columns;
+    const at = (row, index) => index === null ? null : row[index];
+    const rows = [];
+    dataRows.forEach((row, i) => {
+      if (normalizeHeader(row[c.itemType.index]) !== RECEIVABLE) return;
+      rows.push({
+        rowNumber: firstDataRowNumber + i,
+        counterparty: normalizeHeader(row[c.counterparty.index]),
+        itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
+        amount: parseAmount(at(row, extra.amount)),
+        dueDate: parseDate(at(row, extra.dueDate)),
+        paid: parsePaid(at(row, extra.paid))
+      });
+    });
+    return { ok: true, rows };
+  }
+  var DEFAULT_GRACE_DAYS = 5;
+  var MIN_OCCURRENCES = 3;
+  function mode(values) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+    let best;
+    let bestCount = 0;
+    for (const [value, count] of counts) if (count >= bestCount) [best, bestCount] = [value, count];
+    return best;
+  }
+  function proposeRecurring(rows) {
+    const groups = /* @__PURE__ */ new Map();
+    for (const row of rows) {
+      if (!row.dueDate || !row.counterparty) continue;
+      const key = `${row.counterparty}\0${row.itemSubtype}`;
+      groups.set(key, [...groups.get(key) ?? [], row]);
+    }
+    const proposals = [];
+    for (const group of groups.values()) {
+      const sorted = [...group].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      const months = [...new Set(sorted.map((r) => monthIndex(r.dueDate)))];
+      if (months.length < MIN_OCCURRENCES) continue;
+      const gaps = months.slice(1).map((m, i) => m - months[i]);
+      const period = Object.keys(MONTHS_PER_PERIOD).find((p) => {
+        const step = MONTHS_PER_PERIOD[p];
+        const irregular = gaps.filter((g) => g !== step);
+        return irregular.length <= 1 && irregular.every((g) => g === 2 * step);
+      });
+      if (!period) continue;
+      const recent = sorted.slice(-6);
+      const amounts = recent.map((r) => r.amount).filter((a) => a !== null);
+      const amount = mode(amounts) ?? null;
+      const dueDay = mode(recent.map((r) => parts(r.dueDate).day));
+      const first = sorted[0];
+      const last = sorted[sorted.length - 1];
+      proposals.push({
+        active: true,
+        counterparty: first.counterparty,
+        itemSubtype: first.itemSubtype,
+        amount,
+        period,
+        dueDay,
+        dueMonth: period === "monthly" ? null : parts(last.dueDate).month,
+        graceDays: DEFAULT_GRACE_DAYS,
+        lastAlertedPeriod: "",
+        note: "",
+        occurrences: months.length,
+        firstDueDate: first.dueDate,
+        lastDueDate: last.dueDate,
+        unpaidCount: sorted.filter((r) => !r.paid).length,
+        confidence: months.length >= 6 && new Set(amounts).size <= 1 && gaps.every((g) => g === MONTHS_PER_PERIOD[period]) ? "high" : "medium"
+      });
+    }
+    return proposals.sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+  }
+  function periodKey(period, date) {
+    const { year, month } = parts(date);
+    if (period === "monthly") return `${year}-${String(month).padStart(2, "0")}`;
+    if (period === "quarterly") return `${year}-Q${Math.floor((month - 1) / 3) + 1}`;
+    return String(year);
+  }
+  function dueDateInPeriod(definition, date) {
+    const { year, month } = parts(date);
+    let dueMonth = month;
+    if (definition.period === "quarterly") {
+      const quarterStart = Math.floor((month - 1) / 3) * 3 + 1;
+      dueMonth = definition.dueMonth ? quarterStart + (definition.dueMonth - 1) % 3 : quarterStart;
+    }
+    if (definition.period === "yearly") dueMonth = definition.dueMonth ?? 1;
+    const day = Math.min(Math.max(1, Math.round(definition.dueDay)), daysInMonth(year, dueMonth));
+    return toIso(year, dueMonth, day);
+  }
+  function previousPeriodDate(period, date) {
+    const { year, month } = parts(date);
+    const index = year * 12 + (month - 1) - MONTHS_PER_PERIOD[period];
+    return toIso(Math.floor(index / 12), index % 12 + 1, 1);
+  }
+  function checkOverdue(definition, rows, today) {
+    let periodDate = today;
+    let dueDate = dueDateInPeriod(definition, periodDate);
+    if (today <= addDays(dueDate, definition.graceDays)) {
+      periodDate = previousPeriodDate(definition.period, today);
+      dueDate = dueDateInPeriod(definition, periodDate);
+      if (today <= addDays(dueDate, definition.graceDays)) {
+        return { status: "not-due", periodKey: periodKey(definition.period, today), dueDate: dueDateInPeriod(definition, today) };
+      }
+    }
+    const key = periodKey(definition.period, periodDate);
+    if (definition.lastAlertedPeriod === key) return { status: "already-alerted", periodKey: key, dueDate };
+    const inPeriod = rows.filter(
+      (r) => r.counterparty === definition.counterparty && r.itemSubtype === definition.itemSubtype && r.dueDate !== null && periodKey(definition.period, r.dueDate) === key
+    );
+    const unpaid = inPeriod.find((r) => !r.paid) ?? null;
+    if (inPeriod.length > 0 && !unpaid) return { status: "paid", periodKey: key, dueDate, row: inPeriod[0] };
+    return { status: "overdue", periodKey: key, dueDate, row: unpaid, daysOverdue: daysBetween(dueDate, today) };
+  }
+  function readDefinitions(headerRow, dataRows) {
+    const lookup2 = findColumns(headerRow, ALERTS.headers);
+    if (!lookup2.ok) return lookup2;
+    const c = lookup2.columns;
+    const definitions = [];
+    dataRows.forEach((row, i) => {
+      const counterparty = normalizeHeader(row[c.counterparty.index]);
+      const period = periodFromText(row[c.period.index]);
+      const dueDay = parseAmount(row[c.dueDay.index]);
+      if (!counterparty || !period || dueDay === null) return;
+      definitions.push({
+        rowNumber: ALERTS.headerRowNumber + 1 + i,
+        active: parsePaid(row[c.active.index]),
+        counterparty,
+        itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
+        amount: parseAmount(row[c.amount.index]),
+        period,
+        dueDay,
+        dueMonth: parseAmount(row[c.dueMonth.index]),
+        graceDays: parseAmount(row[c.graceDays.index]) ?? DEFAULT_GRACE_DAYS,
+        lastAlertedPeriod: normalizeHeader(row[c.lastAlertedPeriod.index]),
+        note: normalizeHeader(row[c.note.index])
+      });
+    });
+    return { ok: true, definitions };
+  }
+  function definitionToRow(d) {
+    const values = {
+      active: d.active ? "ano" : "ne",
+      counterparty: d.counterparty,
+      itemSubtype: d.itemSubtype,
+      amount: d.amount ?? "",
+      period: PERIODS[d.period],
+      dueDay: d.dueDay,
+      dueMonth: d.dueMonth ?? "",
+      graceDays: d.graceDays,
+      lastAlertedPeriod: d.lastAlertedPeriod,
+      note: d.note
+    };
+    return ALERT_COLUMN_ORDER.map((k) => values[k]);
+  }
+  var ALERT_HEADER_ROW = ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]);
 
   // packages/rules/src/dependentFields.ts
   function isEmpty(value) {

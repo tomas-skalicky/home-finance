@@ -1,6 +1,6 @@
 # ADR-0002: React + TypeScript + Capacitor for the application
 
-- **Status:** Accepted
+- **Status:** Accepted. The choice of React is superseded by [ADR-0004](0004-vue-instead-of-react.md): the app uses Vue. The rest still applies.
 - **Date:** 2026-12-02
 
 ## Context

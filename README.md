@@ -8,7 +8,7 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 
 | Path | What it is |
 |---|---|
-| [`app/`](app/) | The web app: React + TypeScript, built with Vite (see [ADR-0002](docs/adr/0002-react-typescript-capacitor.md)) |
+| [`app/`](app/) | The web app: Vue + TypeScript, built with Vite (see [ADR-0002](docs/adr/0002-react-typescript-capacitor.md) and [ADR-0004](docs/adr/0004-vue-instead-of-react.md)) |
 | [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Builds the app on every pull request and deploys it to GitHub Pages from `main` (see [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | [`apps-script/`](apps-script/) | Apps Script bound to the tax-records spreadsheet: keeps dependent dropdowns consistent when a row's type changes |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
@@ -18,8 +18,9 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 ## Decisions
 
 - [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md): public repository, data only in Google Sheets
-- [ADR-0002](docs/adr/0002-react-typescript-capacitor.md): React + TypeScript + Capacitor
+- [ADR-0002](docs/adr/0002-react-typescript-capacitor.md): React + TypeScript + Capacitor (React superseded by ADR-0004)
 - [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md): GitHub Pages hosting and Google sign-in without a server
+- [ADR-0004](docs/adr/0004-vue-instead-of-react.md): Vue instead of React
 
 ## Setup after cloning
 

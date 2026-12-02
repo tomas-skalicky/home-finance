@@ -10,12 +10,14 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 |---|---|
 | [`apps-script/`](apps-script/) | Apps Script bound to the tax-records spreadsheet: keeps dependent dropdowns consistent when a row's type changes |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
+| [`docs/google-credentials.md`](docs/google-credentials.md) | Where the Google client ID, client secret, API key and project number are used: sequence diagram and setup checklist |
 | [`scripts/check-secrets.mjs`](scripts/check-secrets.mjs) | Blocks commits that contain real document IDs, secrets or personal data |
 
 ## Decisions
 
 - [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md): public repository, data only in Google Sheets
 - [ADR-0002](docs/adr/0002-react-typescript-capacitor.md): React + TypeScript + Capacitor
+- [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md): GitHub Pages hosting and Google sign-in without a server
 
 ## Setup after cloning
 

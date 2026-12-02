@@ -21,7 +21,7 @@ The application and the Apps Script code keep no copy of any record: no database
 
 No spreadsheet IDs, no Apps Script Script IDs, no Drive folder IDs, in any file or in any commit.
 
-- **App:** the user selects the spreadsheets on first start (Google Drive picker, or pasting the ID). The IDs are stored only in that device's local settings.
+- **App:** the user selects the spreadsheets on first start in Google Picker. The IDs are stored only in that device's local settings. (Amended by [ADR-0003](0003-github-pages-and-google-sign-in-without-server.md): pasting an ID is no longer possible with the `drive.file` scope.)
 - **Apps Script:** the IDs are stored in Script Properties, not in the code.
 - **clasp:** `.clasp.json` contains the Script ID, so it is ignored by Git. A committed `.clasp.json.example` shows its shape.
 

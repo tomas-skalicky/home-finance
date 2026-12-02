@@ -40,14 +40,18 @@ var HomeFinanceRules = (() => {
     daysInMonth: () => daysInMonth,
     definitionToRow: () => definitionToRow,
     detectExtraColumns: () => detectExtraColumns,
+    draftNotice: () => draftNotice,
     dueDateInPeriod: () => dueDateInPeriod,
     finalDependentRanges: () => finalDependentRanges,
     findColumns: () => findColumns,
+    formatAmountCs: () => formatAmountCs,
+    formatDateCs: () => formatDateCs,
     fromSheetsSerial: () => fromSheetsSerial,
     incomeExpensesChanges: () => incomeExpensesChanges,
     isIsoDate: () => isIsoDate,
     monthIndex: () => monthIndex,
     normalizeHeader: () => normalizeHeader,
+    ownerAlert: () => ownerAlert,
     parseAmount: () => parseAmount,
     parseDate: () => parseDate,
     parsePaid: () => parsePaid,
@@ -58,6 +62,7 @@ var HomeFinanceRules = (() => {
     readDefinitions: () => readDefinitions,
     readReceivables: () => readReceivables,
     receivablesPayablesChanges: () => receivablesPayablesChanges,
+    tenantDraft: () => tenantDraft,
     toIso: () => toIso
   });
 
@@ -463,6 +468,67 @@ var HomeFinanceRules = (() => {
       }
     }
     return ranges;
+  }
+
+  // packages/rules/src/messages.ts
+  function formatDateCs(date) {
+    const { year, month, day } = parts(date);
+    return `${day}. ${month}. ${year}`;
+  }
+  function formatAmountCs(amount) {
+    const [whole, fraction] = Math.abs(amount).toFixed(2).split(".");
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return `${amount < 0 ? "-" : ""}${grouped},${fraction} Kč`;
+  }
+  function describe(definition) {
+    const amount = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
+    return `${definition.itemSubtype} (${PERIODS[definition.period]}${amount})`;
+  }
+  function ownerAlert(definition, result, context) {
+    const recorded = result.row ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a není označená jako uhrazená.` : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
+    const draft = context.tenantEmail ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.` : `Koncept e-mailu nájemci připravený není: v listu „Seznamy“ ve sloupci K chybí jeho e-mailová adresa.`;
+    return {
+      subject: `Platba po splatnosti: ${definition.counterparty}, ${definition.itemSubtype} ${result.periodKey}`,
+      body: [
+        `Nájemce: ${definition.counterparty}`,
+        `Platba: ${describe(definition)}`,
+        `Období: ${result.periodKey}`,
+        `Splatnost: ${formatDateCs(result.dueDate)} (tolerance ${definition.graceDays} dní)`,
+        `Po splatnosti: ${result.daysOverdue} dní`,
+        "",
+        recorded,
+        draft,
+        "",
+        `Tabulka: ${context.spreadsheetUrl}`,
+        "",
+        "Toto upozornění posílá denní kontrola v Apps Scriptu. Za toto období už další nepřijde."
+      ].join("\n")
+    };
+  }
+  function tenantDraft(definition, result) {
+    const amount = definition.amount === null ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
+    return {
+      subject: `Připomenutí platby: ${definition.itemSubtype} za ${result.periodKey}`,
+      body: [
+        "Dobrý den,",
+        "",
+        `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
+        "",
+        "Prosím o její úhradu. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.",
+        "",
+        "Děkuji a přeji hezký den."
+      ].join("\n")
+    };
+  }
+  function draftNotice(definition, result, context) {
+    return {
+      subject: `Koncept e-mailu nájemci připraven: ${definition.counterparty}, ${result.periodKey}`,
+      body: [
+        `V Gmailu je připravený koncept připomenutí platby pro ${definition.counterparty} (${context.tenantEmail}).`,
+        "Nebyl odeslán. Zkontrolujte ho, případně upravte, a odešlete sami:",
+        context.draftUrl
+      ].join("\n")
+    };
   }
   return __toCommonJS(index_exports);
 })();

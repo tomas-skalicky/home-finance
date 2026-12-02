@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import type { AlertDefinition, OverdueResult } from "./alerts";
+import { draftNotice, formatAmountCs, formatDateCs, ownerAlert, tenantDraft } from "./messages";
+
+const definition: AlertDefinition = {
+  active: true,
+  counterparty: "Nájemce A",
+  itemSubtype: "Nájemné",
+  amount: 15000,
+  period: "monthly",
+  dueDay: 15,
+  dueMonth: null,
+  graceDays: 5,
+  lastAlertedPeriod: "",
+  note: "",
+};
+const result: Extract<OverdueResult, { status: "overdue" }> = {
+  status: "overdue",
+  periodKey: "2026-04",
+  dueDate: "2026-04-15",
+  row: { rowNumber: 14, counterparty: "Nájemce A", itemSubtype: "Nájemné", amount: 15000, dueDate: "2026-04-15", paid: false },
+  daysOverdue: 10,
+};
+
+describe("formatting", () => {
+  it("formats Czech amounts and dates", () => {
+    expect(formatAmountCs(15000)).toBe("15 000,00 Kč");
+    expect(formatAmountCs(1234567.5)).toBe("1 234 567,50 Kč");
+    expect(formatAmountCs(-80)).toBe("-80,00 Kč");
+    expect(formatDateCs("2026-04-05")).toBe("5. 4. 2026");
+  });
+});
+
+describe("overdue e-mails", () => {
+  it("tells the owner what is overdue, where, and whether a draft exists", () => {
+    const email = ownerAlert(definition, result, { tenantEmail: "a@example.com", spreadsheetUrl: "https://docs.google.com/x" });
+    expect(email.subject).toBe("Platba po splatnosti: Nájemce A, Nájemné 2026-04");
+    expect(email.body).toContain("Splatnost: 15. 4. 2026 (tolerance 5 dní)");
+    expect(email.body).toContain("Po splatnosti: 10 dní");
+    expect(email.body).toContain("na řádku 14");
+    expect(email.body).toContain("Koncept e-mailu nájemci (a@example.com) je připravený");
+  });
+
+  it("says when the receivable is not recorded and no e-mail address is known", () => {
+    const body = ownerAlert(definition, { ...result, row: null }, { tenantEmail: null, spreadsheetUrl: "u" }).body;
+    expect(body).toContain("chybí, takže úhradu nelze ověřit");
+    expect(body).toContain("chybí jeho e-mailová adresa");
+  });
+
+  it("drafts a polite reminder for the tenant", () => {
+    const draft = tenantDraft(definition, result);
+    expect(draft.subject).toBe("Připomenutí platby: Nájemné za 2026-04");
+    expect(draft.body).toContain("platbu nájemné za období 2026-04 ve výši 15 000,00 Kč, která byla splatná 15. 4. 2026");
+  });
+
+  it("points the owner to the unsent draft", () => {
+    const notice = draftNotice(definition, result, { tenantEmail: "a@example.com", draftUrl: "https://mail.google.com/d" });
+    expect(notice.subject).toBe("Koncept e-mailu nájemci připraven: Nájemce A, 2026-04");
+    expect(notice.body).toContain("Nebyl odeslán.");
+    expect(notice.body).toContain("https://mail.google.com/d");
+  });
+});

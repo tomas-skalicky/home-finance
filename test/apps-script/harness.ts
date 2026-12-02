@@ -6,7 +6,18 @@ import { createContext, runInContext } from "node:vm";
 
 const APPS_SCRIPT_DIR = join(import.meta.dirname, "..", "..", "apps-script");
 // Same order as Apps Script's global scope needs: the rules bundle first, the router last.
-const FILES = ["generated-rules.js", "on-edit-utils.js", "prijmy-a-vydavky.js", "pohladavky-a-zavazky.js", "on-edit-router.js"];
+const FILES = ["generated-rules.js", "on-edit-utils.js", "prijmy-a-vydavky.js", "pohladavky-a-zavazky.js", "on-edit-router.js", "overdue-alerts.js"];
+
+// Loads all Apps Script files into a new sandbox with the given globals (fake Apps Script services).
+// The host's Date is shared, so dates from fake sheets are real Dates inside the scripts too.
+export function loadAppsScript(globals: Record<string, unknown>) {
+  const context = createContext({ Logger: { log: () => {} }, Date, ...globals });
+  for (const file of FILES) {
+    const path = join(APPS_SCRIPT_DIR, file);
+    if (existsSync(path)) runInContext(readFileSync(path, "utf8"), context, { filename: file });
+  }
+  return context;
+}
 
 export type SheetSpec = { name: string; rows: Record<number, unknown[]> };
 
@@ -63,14 +74,7 @@ export function runEdit(options: {
     return builder;
   };
 
-  const context = createContext({
-    Logger: { log: () => {} },
-    SpreadsheetApp: { newDataValidation: validationBuilder },
-  });
-  for (const file of FILES) {
-    const path = join(APPS_SCRIPT_DIR, file);
-    if (existsSync(path)) runInContext(readFileSync(path, "utf8"), context, { filename: file });
-  }
+  const context = loadAppsScript({ SpreadsheetApp: { newDataValidation: validationBuilder } });
 
   const { sheet: sheetName, row, column, value, numRows = 1, numColumns = 1 } = options.edit;
   const sheet = makeSheet(sheetName);

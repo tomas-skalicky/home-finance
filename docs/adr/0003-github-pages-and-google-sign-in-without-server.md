@@ -41,7 +41,7 @@ As a result, spreadsheet IDs can no longer be pasted, because a pasted ID grants
 | **API key** | Cloud console credentials | `setDeveloperKey` in Google Picker | No, but restricted | GitHub Actions variable → JS bundle |
 | **Client secret** | OAuth client "Web application" | Nothing: it is only for servers exchanging an authorization code, and there is no server | **Yes** | Cloud console only |
 
-- The three public values reach the build as `VITE_GOOGLE_PROJECT_NUMBER`, `VITE_GOOGLE_CLIENT_ID` and `VITE_GOOGLE_API_KEY`. They come from repository variables in CI and from `.env` locally (ignored by Git, names listed in `.env.example`).
+- The three public values reach the build as `VITE_GOOGLE_PROJECT_NUMBER`, `VITE_GOOGLE_CLIENT_ID` and `VITE_GOOGLE_API_KEY`. They come from repository variables in CI and from `app/.env` locally (ignored by Git, names listed in `app/.env.example`).
 - They end up readable in the deployed JS anyway. They are kept out of the repository because of ADR-0001, because the secret scanner blocks API keys, and so that a fork uses its own Cloud project.
 - The client secret is never placed in the repository, in GitHub variables or secrets, or in the bundle. A secret shipped in a static site is not secret.
 

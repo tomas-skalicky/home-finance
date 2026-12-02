@@ -25,7 +25,8 @@ const isAllowedEmail = (email) =>
 // Files that must never be committed, whatever they contain.
 const FORBIDDEN_PATHS = [".clasp.json", ".clasprc.json", DENYLIST_FILE];
 const FORBIDDEN_PATH_PATTERNS = [/(^|\/)\.env(\..+)?$/];
-const ALLOWED_PATHS = [".env.example"];
+// Matched by file name in any folder, like the "!.env.example" rule in .gitignore. Their contents are still scanned.
+const ALLOWED_FILE_NAMES = [".env.example"];
 
 // Google document IDs (spreadsheets, scripts, Drive files) and most API keys and tokens are long
 // tokens of letters, digits, "-" and "_". Requiring upper case, lower case and a digit keeps
@@ -78,8 +79,8 @@ function isPathSkipped(path, allowlist) {
 }
 
 function isForbiddenPath(path) {
-  if (ALLOWED_PATHS.includes(path)) return false;
   const name = path.split("/").pop();
+  if (ALLOWED_FILE_NAMES.includes(name)) return false;
   return FORBIDDEN_PATHS.includes(name) || FORBIDDEN_PATH_PATTERNS.some((p) => p.test(path));
 }
 

@@ -1,0 +1,16 @@
+{
+  "name": "home-finance",
+  "private": true,
+  "workspaces": [
+    "app"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "npm run dev -w app",
+    "build": "npm run build -w app",
+    "typecheck": "npm run typecheck -w app",
+    "preview": "npm run preview -w app"
+  }
+}

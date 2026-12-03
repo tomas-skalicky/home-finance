@@ -147,7 +147,7 @@ const receivables = computed(() => {
 
 function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y!, m! - 1, d!).toLocaleDateString(LOCALE_TAGS[currentLocale()]);
+  return new Date(y!, m! - 1, d).toLocaleDateString(LOCALE_TAGS[currentLocale()]);
 }
 
 function formatAmount(amount: number | null): string {
@@ -221,7 +221,7 @@ function toDefinition(item: Editable): AlertDefinition | null {
     lastAlertedPeriod: "",
     note: item.note,
   });
-  item.errors = result.ok ? {} : Object.fromEntries(Object.entries(result.errors).map(([field, error]) => [field, definitionErrorText(t, error!)]));
+  item.errors = result.ok ? {} : Object.fromEntries(Object.entries(result.errors).map(([field, error]) => [field, definitionErrorText(t, error)]));
   return result.ok ? result.definition : null;
 }
 

@@ -111,7 +111,7 @@ onMounted(() => {
         rootChoices = Object.keys(
           "taxCategoryRangeByDocumentType" in definition
             ? definition.taxCategoryRangeByDocumentType
-            : definition.dependentColumns[0]!.rangeNameByItemType,
+            : definition.dependentColumns[0].rangeNameByItemType,
         );
       }
       options[rootKey] = rootChoices;

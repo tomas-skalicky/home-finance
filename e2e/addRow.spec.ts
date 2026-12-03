@@ -2,7 +2,10 @@ import { expect, test } from "./fixtures";
 
 // A form field by its exact label (option texts must not match).
 const field = (page: import("@playwright/test").Page, label: string) =>
-  page.locator(".add-row label").filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[/()]/g, "\\$&")}$`) }) }).locator("select, input");
+  page
+    .locator(".add-row label")
+    .filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[/()]/g, "\\$&")}$`) }) })
+    .locator("select, input");
 
 // covers: SCN-ADD-ROW
 test("adds an expense through the whole dropdown chain", async ({ page, app, sheets, demoId }) => {

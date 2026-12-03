@@ -79,7 +79,8 @@ const sk: typeof cs = {
     },
   },
   alerts: {
-    intro: "Aplikácia nájde v hárku „Pohledávky a závazky“ pravidelné pohľadávky a navrhne k nim upozornenia. Návrhy skontrolujte, upravte a uložte. Uložené upozornenia kontroluje raz denne Apps Script: keď platba po splatnosti a tolerancii chýba, pošle vám e-mail a pripraví koncept e-mailu nájomcovi.",
+    intro:
+      "Aplikácia nájde v hárku „Pohledávky a závazky“ pravidelné pohľadávky a navrhne k nim upozornenia. Návrhy skontrolujte, upravte a uložte. Uložené upozornenia kontroluje raz denne Apps Script: keď platba po splatnosti a tolerancii chýba, pošle vám e-mail a pripraví koncept e-mailu nájomcovi.",
     columns: "Stĺpce v hárku „Pohledávky a závazky“",
     columnsHint: "Stĺpce sa hľadajú podľa názvu. Ak je niektorý nesprávny, vyberte správny.",
     column: { dueDate: "Splatnosť", amount: "Suma", paid: "Uhradené" },
@@ -179,7 +180,8 @@ const sk: typeof cs = {
     size: "Na stránku",
   },
   lists: {
-    intro: "Zoznamy ponúkajú hodnoty rozbaľovacích polí v tabuľke. Každý zoznam je pomenovaná oblasť (bereich__…) v hárku „Seznamy“; aplikácia mení len bunky tejto oblasti.",
+    intro:
+      "Zoznamy ponúkajú hodnoty rozbaľovacích polí v tabuľke. Každý zoznam je pomenovaná oblasť (bereich__…) v hárku „Seznamy“; aplikácia mení len bunky tejto oblasti.",
     choose: "Zoznam",
     none: "V hárku „Seznamy“ nie je žiadna pomenovaná oblasť s jedným stĺpcom.",
     count: "žiadna položka | {n} položka | {n} položky | {n} položiek",
@@ -199,7 +201,8 @@ const sk: typeof cs = {
     pager: "Stránky zoznamu",
   },
   otherSheets: {
-    intro: "Hárky tabuľky, ktoré nemajú vlastnú stránku. Riadky môžete pridávať, upravovať a mazať; aplikácia nepozná ich pravidlá, ponúka len rozbaľovacie polia, ktoré má hárok sám.",
+    intro:
+      "Hárky tabuľky, ktoré nemajú vlastnú stránku. Riadky môžete pridávať, upravovať a mazať; aplikácia nepozná ich pravidlá, ponúka len rozbaľovacie polia, ktoré má hárok sám.",
     sheet: "Hárok",
     headerRow: "Riadok záhlavia",
     none: "Tabuľka nemá žiadne ďalšie hárky.",

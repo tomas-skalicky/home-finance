@@ -35,9 +35,7 @@ export function preloadPicker(): Promise<void> {
 export async function pickSpreadsheet(options: PickerOptions): Promise<PickedFile | null> {
   await preloadPicker();
   return new Promise<PickedFile | null>((resolve, reject) => {
-    const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(
-      google.picker.DocsViewMode.LIST,
-    );
+    const view = new google.picker.DocsView(google.picker.ViewId.SPREADSHEETS).setMode(google.picker.DocsViewMode.LIST);
     const picker = new google.picker.PickerBuilder()
       .addView(view)
       .setOAuthToken(options.accessToken)

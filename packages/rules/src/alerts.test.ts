@@ -20,7 +20,16 @@ import {
   readReceivables,
 } from "./alerts";
 
-const HEADER = ["Datum vzniku", "Pohledávka / Závazek", "Typ pohledávky / závazku", "Odběratel / Dodavatel", "Druh pohledávky / závazku", "Částka", "Splatnost", "Uhrazeno"];
+const HEADER = [
+  "Datum vzniku",
+  "Pohledávka / Závazek",
+  "Typ pohledávky / závazku",
+  "Odběratel / Dodavatel",
+  "Druh pohledávky / závazku",
+  "Částka",
+  "Splatnost",
+  "Uhrazeno",
+];
 
 let rowNumber = 7;
 function row(counterparty: string, dueDate: string | null, options: Partial<ReceivableRow> = {}): ReceivableRow {
@@ -90,10 +99,7 @@ describe("proposeRecurring", () => {
   });
 
   it("tolerates one missing month and prefers the recent amount", () => {
-    const rows = [
-      ...monthly("Nájemce B", ["2025-10", "2025-11"], 10, 12000),
-      ...monthly("Nájemce B", ["2026-01", "2026-02", "2026-03"], 10, 12500),
-    ];
+    const rows = [...monthly("Nájemce B", ["2025-10", "2025-11"], 10, 12000), ...monthly("Nájemce B", ["2026-01", "2026-02", "2026-03"], 10, 12500)];
     expect(proposeRecurring(rows)[0]).toMatchObject({ period: "monthly", amount: 12500, confidence: "medium" });
   });
 
@@ -243,7 +249,10 @@ describe("proposeAlerts", () => {
   it("skips tenants that already have a saved definition, and saved series", () => {
     const proposals = proposeAlerts({
       rows: [...recurringA, ...singleC],
-      saved: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", tenantEmail: "" }, { counterparty: "Nájemce C", itemSubtype: "Služby", tenantEmail: "" }],
+      saved: [
+        { counterparty: "Nájemce A", itemSubtype: "Nájemné", tenantEmail: "" },
+        { counterparty: "Nájemce C", itemSubtype: "Služby", tenantEmail: "" },
+      ],
       defaultSubtype: "Nájemné",
     });
     expect(proposals).toEqual([]);

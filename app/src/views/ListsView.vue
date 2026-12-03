@@ -27,9 +27,7 @@ const lists = ref<List[] | null>(null);
 const chosenName = ref("");
 const chosen = computed(() => lists.value?.find((l) => l.range.name === chosenName.value) ?? null);
 const cells = ref<string[]>([]);
-const items = computed<Item[]>(() =>
-  cells.value.flatMap((value, i) => (value.trim() === "" ? [] : [{ rowNumber: (chosen.value?.firstRow ?? 0) + i, value }])),
-);
+const items = computed<Item[]>(() => cells.value.flatMap((value, i) => (value.trim() === "" ? [] : [{ rowNumber: (chosen.value?.firstRow ?? 0) + i, value }])));
 const pagination = usePagination(items);
 
 const problem = ref<string | null>(null);
@@ -41,7 +39,8 @@ const confirmDelete = ref<Item | null>(null);
 
 const values = () => items.value.map((i) => i.value);
 const cellAddress = (list: List, rowNumber: number) => a1Range(LISTS.sheetName, `${columnNumberToLetter(list.column)}${rowNumber}`);
-const rangeAddress = (list: List) => a1Range(LISTS.sheetName, `${columnNumberToLetter(list.column)}${list.firstRow}:${columnNumberToLetter(list.column)}${list.lastRow}`);
+const rangeAddress = (list: List) =>
+  a1Range(LISTS.sheetName, `${columnNumberToLetter(list.column)}${list.firstRow}:${columnNumberToLetter(list.column)}${list.lastRow}`);
 
 function issueText(issue: "empty" | "duplicate", value: string): string {
   return issue === "empty" ? t("lists.empty") : t("lists.duplicate", { item: value.trim() });
@@ -69,7 +68,13 @@ function load(keepStatus = false) {
     lists.value = namedRanges
       .filter((r) => (r.range.sheetId ?? 0) === sheet.sheetId && r.range.endRowIndex !== undefined && r.range.endColumnIndex !== undefined)
       .filter((r) => r.range.endColumnIndex! - (r.range.startColumnIndex ?? 0) === 1)
-      .map((r) => ({ range: r, sheetId: sheet.sheetId, column: (r.range.startColumnIndex ?? 0) + 1, firstRow: (r.range.startRowIndex ?? 0) + 1, lastRow: r.range.endRowIndex! }))
+      .map((r) => ({
+        range: r,
+        sheetId: sheet.sheetId,
+        column: (r.range.startColumnIndex ?? 0) + 1,
+        firstRow: (r.range.startRowIndex ?? 0) + 1,
+        lastRow: r.range.endRowIndex!,
+      }))
       .sort((a, b) => a.range.name.localeCompare(b.range.name));
     if (!chosen.value) chosenName.value = lists.value[0]?.range.name ?? "";
     cells.value = chosen.value ? await readCells(chosen.value) : [];
@@ -118,13 +123,23 @@ function add() {
     let rowNumber = list.firstRow + lastFilled + 1;
     if (rowNumber > list.lastRow) {
       rowNumber = list.lastRow + 1;
-      const cell = { sheetId: list.sheetId, startRowIndex: list.lastRow, endRowIndex: list.lastRow + 1, startColumnIndex: list.column - 1, endColumnIndex: list.column };
+      const cell = {
+        sheetId: list.sheetId,
+        startRowIndex: list.lastRow,
+        endRowIndex: list.lastRow + 1,
+        startColumnIndex: list.column - 1,
+        endColumnIndex: list.column,
+      };
       await withToken((accessToken) =>
         batchUpdate(accessToken, id, [
           { insertRange: { range: cell, shiftDimension: "ROWS" } },
           {
             updateNamedRange: {
-              namedRange: { namedRangeId: list.range.namedRangeId, name: list.range.name, range: { ...list.range.range, sheetId: list.sheetId, endRowIndex: list.lastRow + 1 } },
+              namedRange: {
+                namedRangeId: list.range.namedRangeId,
+                name: list.range.name,
+                range: { ...list.range.range, sheetId: list.sheetId, endRowIndex: list.lastRow + 1 },
+              },
               fields: "range",
             },
           },
@@ -147,7 +162,11 @@ function rename() {
   const state = renaming.value;
   if (!state) return;
   const value = state.value.trim();
-  const issue = listItemIssue(values(), value, items.value.findIndex((i) => i.rowNumber === state.item.rowNumber));
+  const issue = listItemIssue(
+    values(),
+    value,
+    items.value.findIndex((i) => i.rowNumber === state.item.rowNumber),
+  );
   state.error = issue ? issueText(issue, value) : null;
   if (issue) return;
   change(async (list) => {
@@ -168,7 +187,13 @@ function remove() {
   if (!item) return;
   change(async (list) => {
     // The cells below move up in this column only; Sheets shrinks the named range by the cell.
-    const cell = { sheetId: list.sheetId, startRowIndex: item.rowNumber - 1, endRowIndex: item.rowNumber, startColumnIndex: list.column - 1, endColumnIndex: list.column };
+    const cell = {
+      sheetId: list.sheetId,
+      startRowIndex: item.rowNumber - 1,
+      endRowIndex: item.rowNumber,
+      startColumnIndex: list.column - 1,
+      endColumnIndex: list.column,
+    };
     await withToken((accessToken) => batchUpdate(accessToken, spreadsheet.value!.id, [{ deleteRange: { range: cell, shiftDimension: "ROWS" } }]));
     return t("lists.deleted", { item: item.value });
   });

@@ -26,36 +26,25 @@ export function incomeExpensesChanges(edited: IncomeExpensesKey, value: unknown)
   if (edited === "documentType") {
     const rangeName = lookup(INCOME_EXPENSES.taxCategoryRangeByDocumentType, text);
     return [
-      rangeName
-        ? { columnKey: "taxCategoryCode", kind: "range", rangeName }
-        : { columnKey: "taxCategoryCode", kind: "unknown", value: text },
+      rangeName ? { columnKey: "taxCategoryCode", kind: "range", rangeName } : { columnKey: "taxCategoryCode", kind: "unknown", value: text },
       // Until a tax category code is chosen, no transaction type can be entered.
       { columnKey: "transactionType", kind: "blocked" },
     ];
   }
   if (edited === "taxCategoryCode") {
     const rangeName = lookup(INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode, text);
-    return [
-      rangeName
-        ? { columnKey: "transactionType", kind: "range", rangeName }
-        : { columnKey: "transactionType", kind: "unknown", value: text },
-    ];
+    return [rangeName ? { columnKey: "transactionType", kind: "range", rangeName } : { columnKey: "transactionType", kind: "unknown", value: text }];
   }
   return [];
 }
 
 // Changes for "Pohledávky a závazky" when column `edited` gets `value`.
-export function receivablesPayablesChanges(
-  edited: ReceivablesPayablesKey,
-  value: unknown,
-): DependentChange<ReceivablesPayablesKey>[] {
+export function receivablesPayablesChanges(edited: ReceivablesPayablesKey, value: unknown): DependentChange<ReceivablesPayablesKey>[] {
   if (edited !== "itemType" || isEmpty(value)) return [];
   const text = String(value);
   return RECEIVABLES_PAYABLES.dependentColumns.map(({ columnKey, rangeNameByItemType }) => {
     const rangeName = lookup(rangeNameByItemType, text);
-    return rangeName
-      ? { columnKey, kind: "range" as const, rangeName }
-      : { columnKey, kind: "unknown" as const, value: text };
+    return rangeName ? { columnKey, kind: "range" as const, rangeName } : { columnKey, kind: "unknown" as const, value: text };
   });
 }
 

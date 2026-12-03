@@ -107,7 +107,12 @@ function submit() {
       </label>
       <label>
         <span>{{ t("alerts.form.lastAlertedPeriod") }}</span>
-        <input v-model="form.lastAlertedPeriod" type="text" :placeholder="t(`alerts.form.periodPlaceholder.${form.period}`)" :aria-invalid="errors.lastAlertedPeriod ? 'true' : undefined" />
+        <input
+          v-model="form.lastAlertedPeriod"
+          type="text"
+          :placeholder="t(`alerts.form.periodPlaceholder.${form.period}`)"
+          :aria-invalid="errors.lastAlertedPeriod ? 'true' : undefined"
+        />
         <small class="hint">{{ t("alerts.form.lastAlertedHint") }}</small>
         <small v-if="errors.lastAlertedPeriod" class="error">{{ errors.lastAlertedPeriod }}</small>
       </label>

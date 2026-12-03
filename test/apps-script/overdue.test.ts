@@ -12,9 +12,9 @@ const ALERTS_HEADER = ["Aktivní", "Odběratel", "Typ pohledávky", "Částka", 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 const rent = (tenant: string, due: Date, paid: string) => [due, "Pohledávka", "Nájemné", tenant, "Krátkodobá", 15000, due, paid];
 
-type Push = { url: string; headers: Record<string, string>; body: Record<string, unknown> };
+type Push = { url: string; body: Record<string, unknown> };
 
-function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withEmails?: boolean; properties?: Record<string, string>; pushStatus?: number } = {}) {
+function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withEmails?: boolean; properties?: Record<string, string>; pushStatus?: number; pushError?: string; updates?: unknown } = {}) {
   const sheets: Record<string, Grid> = {};
   const blank = () => ["", "", "", "", "", "", "", ""];
   sheets["Pohledávky a závazky"] = options.receivables === undefined
@@ -45,6 +45,7 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
 
   const mails: Sent[] = [];
   const pushes: Push[] = [];
+  const logs: string[] = [];
   const drafts: { mime: string }[] = [];
   const triggers: { handler: string; hour?: number; deleted?: boolean }[] = [{ handler: "checkOverdueReceivables" }, { handler: "somethingElse" }];
 
@@ -86,11 +87,18 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
     },
     Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: (name: string) => options.properties?.[name] ?? null }) },
+    Logger: { log: (message: string) => logs.push(message) },
     UrlFetchApp: {
-      fetch: (url: string, request: { method: string; contentType: string; headers: Record<string, string>; payload: string; muteHttpExceptions: boolean }) => {
-        expect(request).toMatchObject({ method: "post", contentType: "application/json", muteHttpExceptions: true });
-        pushes.push({ url, headers: request.headers, body: JSON.parse(request.payload) });
-        return { getResponseCode: () => options.pushStatus ?? 200 };
+      // A fake Telegram Bot API: sendMessage records the push, getUpdates returns options.updates.
+      fetch: (url: string, request: { method?: string; contentType?: string; payload?: string; muteHttpExceptions: boolean }) => {
+        expect(request.muteHttpExceptions).toBe(true);
+        const answer = (status: number, body: unknown) => ({ getResponseCode: () => status, getContentText: () => JSON.stringify(body) });
+        if (url.endsWith("/getUpdates")) return answer((options.updates as { error_code?: number } | undefined)?.error_code ?? 200, options.updates ?? { ok: true, result: [] });
+        expect(request).toMatchObject({ method: "post", contentType: "application/json" });
+        pushes.push({ url, body: JSON.parse(request.payload!) });
+        if (options.pushError) throw new Error(options.pushError);
+        const status = options.pushStatus ?? 200;
+        return answer(status, status === 200 ? { ok: true } : { ok: false, error_code: status, description: "Too Many Requests: retry after 5" });
       },
     },
     MailApp: { sendEmail: (to: string, subject: string, body: string) => mails.push({ to, subject, body }) },
@@ -125,7 +133,7 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
     context.__now = now;
     runInContext("OverdueAlerts.run(__now)", context);
   };
-  return { sheets, mails, drafts, pushes, triggers, run, context };
+  return { sheets, mails, drafts, pushes, logs, triggers, run, context };
 }
 
 // covers: SCN-OVERDUE-NOTIFY, SCN-OVERDUE-CHECK
@@ -204,6 +212,9 @@ describe("daily overdue check", () => {
 // covers: SCN-PUSH
 describe("push notifications", () => {
   const april25 = d(2026, 4, 25);
+  const telegram = { NOTIFY_CHANNELS: "push", TELEGRAM_BOT_TOKEN: "123:secret", TELEGRAM_CHAT_ID: "42" };
+  const text = (push: Push) => String(push.body.text);
+  const button = (push: Push) => (push.body.reply_markup as { inline_keyboard: { url: string }[][] } | undefined)?.inline_keyboard[0]![0]!.url;
 
   it("are off by default: only e-mails", () => {
     const env = setup();
@@ -213,40 +224,37 @@ describe("push notifications", () => {
   });
 
   it("replace e-mails when only push is chosen, without names or amounts", () => {
-    const env = setup({ properties: { NOTIFY_CHANNELS: "push", NTFY_TOPIC: "secret-topic" } });
+    const env = setup({ properties: telegram });
     env.run(april25);
     expect(env.mails).toEqual([]);
     expect(env.drafts).toHaveLength(1);
-    expect(env.pushes.map((p) => [p.url, p.body.topic, p.body.title])).toEqual([
-      ["https://ntfy.sh", "secret-topic", "Platba po splatnosti"],
-      ["https://ntfy.sh", "secret-topic", "Koncept připomenutí připraven"],
-      ["https://ntfy.sh", "secret-topic", "Platba po splatnosti"],
+    expect(env.pushes.map((p) => [p.url, p.body.chat_id, text(p).split("\n")[0]])).toEqual([
+      ["https://api.telegram.org/bot123:secret/sendMessage", "42", "⚠️ <b>Platba po splatnosti</b>"],
+      ["https://api.telegram.org/bot123:secret/sendMessage", "42", "✉️ <b>Koncept připomenutí připraven</b>"],
+      ["https://api.telegram.org/bot123:secret/sendMessage", "42", "⚠️ <b>Platba po splatnosti</b>"],
     ]);
-    expect(env.pushes[0]!.body.click).toBe("https://docs.google.com/spreadsheets/d/demo");
-    expect(env.pushes[1]!.body.click).toBe("https://mail.google.com/mail/#drafts?compose=msg-1");
+    expect(env.pushes.map((p) => p.body.disable_notification)).toEqual([false, true, false]);
+    expect(button(env.pushes[0]!)).toBe("https://docs.google.com/spreadsheets/d/demo");
+    expect(button(env.pushes[1]!)).toBe("https://mail.google.com/mail/#drafts?compose=msg-1");
     expect(JSON.stringify(env.pushes)).not.toContain("Nájemce");
-    expect(env.pushes[0]!.headers).toEqual({});
   });
 
-  it("go alongside e-mails when both are chosen, with details and a token when configured", () => {
-    const env = setup({
-      properties: { NOTIFY_CHANNELS: "email, push", NTFY_TOPIC: "t", NTFY_SERVER: "https://ntfy.example.com/", NTFY_TOKEN: "tk", NTFY_DETAILS: "true" },
-    });
+  it("go alongside e-mails when both are chosen, with details when configured", () => {
+    const env = setup({ properties: { ...telegram, NOTIFY_CHANNELS: "email, push", NOTIFY_DETAILS: "true" } });
     env.run(april25);
     expect(env.mails).toHaveLength(3);
     expect(env.pushes).toHaveLength(3);
-    expect(env.pushes[0]!.url).toBe("https://ntfy.example.com");
-    expect(env.pushes[0]!.headers).toEqual({ Authorization: "Bearer tk" });
-    expect(env.pushes[0]!.body.message).toContain("Nájemce A");
+    expect(text(env.pushes[0]!)).toContain("Nájemce A");
   });
 
-  it("fall back to e-mail without a topic, or when the push fails", () => {
-    const noTopic = setup({ properties: { NOTIFY_CHANNELS: "push" } });
-    noTopic.run(april25);
-    expect(noTopic.pushes).toEqual([]);
-    expect(noTopic.mails).toHaveLength(3);
+  it("fall back to e-mail without a chat ID, or when the push fails", () => {
+    const noChat = setup({ properties: { ...telegram, TELEGRAM_CHAT_ID: "" } });
+    noChat.run(april25);
+    expect(noChat.pushes).toEqual([]);
+    expect(noChat.mails).toHaveLength(3);
+    expect(noChat.logs).toContain("NOTIFY_CHANNELS asks for push but TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is empty => e-mail instead");
 
-    const failing = setup({ properties: { NOTIFY_CHANNELS: "push", NTFY_TOPIC: "t" }, pushStatus: 500 });
+    const failing = setup({ properties: telegram, pushStatus: 429 });
     failing.run(april25);
     expect(failing.pushes).toHaveLength(3);
     expect(failing.mails.map((m) => m.subject)).toEqual([
@@ -254,28 +262,70 @@ describe("push notifications", () => {
       "Koncept e-mailu nájemci připraven: Nájemce A, 2026-04",
       "Platba po splatnosti: Nájemce C, Nájemné 2026-04",
     ]);
+    expect(failing.logs).toContain("Push failed (Telegram answered 429: Too Many Requests: retry after 5) => e-mail instead");
+  });
+
+  it("keep the bot token out of the log when the request fails", () => {
+    const env = setup({ properties: telegram, pushError: "Address unavailable: https://api.telegram.org/bot123:secret/sendMessage" });
+    env.run(april25);
+    expect(env.mails).toHaveLength(3);
+    expect(env.logs).toContain("Push failed (Address unavailable: https://api.telegram.org/bot…/sendMessage) => e-mail instead");
+    expect(env.logs.join("\n")).not.toContain("secret");
   });
 
   it("report a check that could not run", () => {
-    const broken = setup({ properties: { NOTIFY_CHANNELS: "push", NTFY_TOPIC: "t" } });
+    const broken = setup({ properties: telegram });
     broken.sheets["Pohledávky a závazky"]![5] = RECEIVABLES_HEADER.filter((h) => h !== "Splatnost");
     broken.run(april25);
     expect(broken.mails).toEqual([]);
-    expect(broken.pushes.map((p) => p.body.title)).toEqual(["Kontrola plateb neproběhla"]);
+    expect(broken.pushes.map((p) => text(p).split("\n")[0])).toEqual(["🚨 <b>Kontrola plateb neproběhla</b>"]);
   });
 });
 
 // covers: SCN-PUSH
 describe("test notification", () => {
   it("goes through the configured channels", () => {
-    const both = setup({ properties: { NOTIFY_CHANNELS: "email,push", NTFY_TOPIC: "t" } });
+    const both = setup({ properties: { NOTIFY_CHANNELS: "email,push", TELEGRAM_BOT_TOKEN: "123:secret", TELEGRAM_CHAT_ID: "42" } });
     runInContext("sendTestNotification()", both.context);
     expect(both.mails.map((m) => m.subject)).toEqual(["Test upozornění: home-finance"]);
-    expect(both.pushes.map((p) => p.body.title)).toEqual(["Test upozornění"]);
+    expect(both.pushes.map((p) => p.body.text)).toEqual(["✅ <b>Test upozornění</b>\nPush upozornění z home-finance fungují."]);
 
     const emailOnly = setup();
     runInContext("sendTestNotification()", emailOnly.context);
     expect(emailOnly.mails).toHaveLength(1);
     expect(emailOnly.pushes).toEqual([]);
+  });
+});
+
+// covers: SCN-PUSH
+describe("finding the Telegram chat ID", () => {
+  it("lists the private chats that wrote to the bot", () => {
+    const env = setup({
+      properties: { TELEGRAM_BOT_TOKEN: "123:secret" },
+      updates: {
+        ok: true,
+        result: [
+          { message: { chat: { id: 42, type: "private", first_name: "Owner", username: "owner" } } },
+          { message: { chat: { id: 42, type: "private", first_name: "Owner", username: "owner" } } },
+          { message: { chat: { id: -7, type: "group", title: "Some group" } } },
+        ],
+      },
+    });
+    runInContext("findTelegramChatId()", env.context);
+    expect(env.logs).toEqual(["Chat with Owner @owner: set TELEGRAM_CHAT_ID to 42"]);
+  });
+
+  it("explains what is missing", () => {
+    const noToken = setup();
+    runInContext("findTelegramChatId()", noToken.context);
+    expect(noToken.logs).toEqual(["Set the script property TELEGRAM_BOT_TOKEN first ❌"]);
+
+    const noMessages = setup({ properties: { TELEGRAM_BOT_TOKEN: "123:secret" } });
+    runInContext("findTelegramChatId()", noMessages.context);
+    expect(noMessages.logs).toEqual(["No messages found: send your bot any message in Telegram, then run this again."]);
+
+    const wrongToken = setup({ properties: { TELEGRAM_BOT_TOKEN: "bad" }, updates: { ok: false, error_code: 401, description: "Unauthorized" } });
+    runInContext("findTelegramChatId()", wrongToken.context);
+    expect(wrongToken.logs).toEqual(["Telegram answered 401: Unauthorized ❌"]);
   });
 });

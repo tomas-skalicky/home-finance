@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AlertDefinition, OverdueResult } from "./alerts";
-import { draftNotice, draftPush, formatAmountCs, formatDateCs, overduePush, ownerAlert, problemPush, tenantDraft } from "./messages";
+import { draftNotice, draftPush, formatAmountCs, formatDateCs, overduePush, ownerAlert, problemPush, telegramMessage, tenantDraft } from "./messages";
 
 const definition: AlertDefinition = {
   active: true,
@@ -69,14 +69,14 @@ describe("push notifications", () => {
   it("say only that a payment is overdue unless details are allowed", () => {
     const push = overduePush(definition, result, { details: false, spreadsheetUrl: "https://docs.google.com/x" });
     expect(push).toEqual({
+      emoji: "⚠️",
       title: "Platba po splatnosti",
       message: "Jedna z hlídaných plateb za 2026-04 je 10 dní po splatnosti (15. 4. 2026). Podrobnosti jsou v e-mailu nebo v tabulce.",
-      tags: ["warning", "moneybag"],
-      priority: 4,
-      click: "https://docs.google.com/x",
+      silent: false,
+      link: { label: "Otevřít tabulku", url: "https://docs.google.com/x" },
     });
     expect(push.message).not.toContain("Nájemce A");
-    expect(push.message).not.toContain("15 000");
+    expect(push.message).not.toContain("15 000");
   });
 
   it("name the tenant and amount when details are allowed", () => {
@@ -84,11 +84,25 @@ describe("push notifications", () => {
     expect(push.message).toBe("Nájemce A: Nájemné (měsíčně, 15 000,00 Kč) za 2026-04 je 10 dní po splatnosti (15. 4. 2026).");
   });
 
-  it("point to the unsent draft, and report problems", () => {
+  it("point to the unsent draft silently, and report problems", () => {
     expect(draftPush(definition, result, { details: false, draftUrl: "https://mail.google.com/d" })).toMatchObject({
       message: "Pro nájemce za 2026-04 je v Gmailu koncept připomenutí. Nebyl odeslán: zkontrolujte ho a odešlete sami.",
-      click: "https://mail.google.com/d",
+      silent: true,
+      link: { label: "Otevřít koncept", url: "https://mail.google.com/d" },
     });
-    expect(problemPush("Chybí list.")).toEqual({ title: "Kontrola plateb neproběhla", message: "Chybí list.", tags: ["rotating_light"], priority: 4 });
+    expect(problemPush("Chybí list.")).toEqual({ emoji: "🚨", title: "Kontrola plateb neproběhla", message: "Chybí list.", silent: false });
+  });
+
+  it("become a Telegram message with an escaped bold title and a link button", () => {
+    const message = telegramMessage({ emoji: "⚠️", title: "A <b>", message: "x & y", silent: true, link: { label: "Otevřít", url: "https://e.x/#a" } }, "42");
+    expect(message).toEqual({
+      chat_id: "42",
+      text: "⚠️ <b>A &lt;b&gt;</b>\nx &amp; y",
+      parse_mode: "HTML",
+      disable_notification: true,
+      link_preview_options: { is_disabled: true },
+      reply_markup: { inline_keyboard: [[{ text: "Otevřít", url: "https://e.x/#a" }]] },
+    });
+    expect(telegramMessage(problemPush("p"), "42")).not.toHaveProperty("reply_markup");
   });
 });

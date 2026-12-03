@@ -131,7 +131,7 @@ When the owner edits the spreadsheet directly, Apps Script keeps the chain consi
 
 ## Overdue receivables
 
-See [ADR-0006](adr/0006-overdue-receivable-alerts.md) and [ADR-0007](adr/0007-push-notifications-via-ntfy.md).
+See [ADR-0006](adr/0006-overdue-receivable-alerts.md) and [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
@@ -206,4 +206,4 @@ If a sheet or column is missing, the owner is told why the check could not run. 
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 
-Configured in Script Properties (`NOTIFY_CHANNELS`, `NTFY_TOPIC`, …). Pushes go to an ntfy topic and by default contain no tenant names or amounts. Without a topic, or when a push fails, the owner gets an e-mail instead ([ADR-0007](adr/0007-push-notifications-via-ntfy.md)). `sendTestNotification` checks the setup without an overdue payment. Step by step: [push notifications](push-notifications.md).
+Configured in Script Properties (`NOTIFY_CHANNELS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, …). Pushes are Telegram messages from the owner's bot and by default contain no tenant names or amounts. Without a token or chat ID, or when a push fails, the owner gets an e-mail instead ([ADR-0008](adr/0008-push-notifications-via-telegram-bot.md)). `findTelegramChatId` finds the chat ID during setup. `sendTestNotification` checks the setup without an overdue payment. Step by step: [push notifications](push-notifications.md).

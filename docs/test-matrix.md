@@ -35,7 +35,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-ALERT-MANAGE](business-logic.md#scn-alert-manage-switch-off-or-delete-an-alert): Switch off or delete an alert | — | — | ✅ 1 | ✅ |
 | [SCN-OVERDUE-CHECK](business-logic.md#scn-overdue-check-decide-whether-a-receivable-is-overdue): Decide whether a receivable is overdue | ✅ 3 | ✅ 1 | ✅ 1 | ✅ |
 | [SCN-OVERDUE-NOTIFY](business-logic.md#scn-overdue-notify-daily-overdue-notifications-and-draft-to-the-tenant): Daily overdue notifications and draft to the tenant | ✅ 3 | ✅ 1 | — | ✅ |
-| [SCN-PUSH](business-logic.md#scn-push-push-notifications-instead-of-or-besides-e-mail): Push notifications instead of or besides e-mail | ✅ 1 | ✅ 2 | — | ✅ |
+| [SCN-PUSH](business-logic.md#scn-push-push-notifications-instead-of-or-besides-e-mail): Push notifications instead of or besides e-mail | ✅ 1 | ✅ 3 | — | ✅ |
 | [SCN-DEP-POLICY](workflows.md#scn-dep-policy-dependency-policy): Dependency policy | ✅ 1 | — | — | — |
 
 Counts are the annotated `describe`/`it`/`test` blocks; a `describe` usually holds several tests.
@@ -162,7 +162,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [periods and due dates](../packages/rules/src/alerts.test.ts#L133) (`packages/rules/src/alerts.test.ts`)
 - Unit: [checkOverdue](../packages/rules/src/alerts.test.ts#L148) (`packages/rules/src/alerts.test.ts`)
 - Unit: [dates](../packages/rules/src/dates.test.ts#L5) (`packages/rules/src/dates.test.ts`)
-- Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L132) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L140) (`test/apps-script/overdue.test.ts`)
 - End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L31) (`e2e/alerts.spec.ts`)
 
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
@@ -170,13 +170,14 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [period keys](../packages/rules/src/alerts.test.ts#L240) (`packages/rules/src/alerts.test.ts`)
 - Unit: [formatting](../packages/rules/src/messages.test.ts#L26) (`packages/rules/src/messages.test.ts`)
 - Unit: [overdue e-mails](../packages/rules/src/messages.test.ts#L36) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L132) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L140) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 
 - Unit: [push notifications](../packages/rules/src/messages.test.ts#L68) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L205) (`test/apps-script/overdue.test.ts`)
-- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L269) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L213) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L286) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [finding the Telegram chat ID](../test/apps-script/overdue.test.ts#L301) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-DEP-POLICY: Dependency policy
 

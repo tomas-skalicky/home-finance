@@ -91,7 +91,7 @@ The script is bound to the real spreadsheet, so test on a **copy**: in Google Sh
    - a draft in Gmail to the tenant's address from "Seznamy" K (not sent),
    - a second e-mail "Koncept e-mailu nájemci připraven: …",
    - "Upozorněno za období" filled in; running again sends nothing new.
-4. [SCN-PUSH] Set up push as described in [push notifications](push-notifications.md) and run `sendTestNotification`: "Test upozornění" on the phone. Then clear "Upozorněno za období" and run `checkOverdueReceivables` again: a push "Platba po splatnosti" without names or amounts; tapping it opens the spreadsheet.
+4. [SCN-PUSH] Set up push as described in [push notifications](push-notifications.md) and run `sendTestNotification`: "✅ Test upozornění" from the bot in Telegram. Then clear "Upozorněno za období" and run `checkOverdueReceivables` again: a message "⚠️ Platba po splatnosti" without names or amounts, whose button opens the spreadsheet, and a silent "✉️ Koncept připomenutí připraven" whose button opens the draft.
 5. Delete the test drafts in Gmail, and switch the copy's trigger off if you installed one.
 
 The automated harness (`test/apps-script/`) covers the same logic with fake services; this manual run checks the real Google services, scopes and permissions.

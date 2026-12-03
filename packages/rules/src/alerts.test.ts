@@ -7,7 +7,9 @@ import {
   definitionToRow,
   detectExtraColumns,
   dueDateInPeriod,
+  isPeriodKey,
   parsePaid,
+  proposeAlerts,
   periodKey,
   proposeRecurring,
   readDefinitions,
@@ -199,5 +201,62 @@ describe("definitions sheet", () => {
     const row = definitionToRow({ ...definition, dueMonth: null, lastAlertedPeriod: "2026-03" });
     const result = readDefinitions(ALERT_HEADER_ROW, [row, ["", "", "", "", ""]]);
     expect(result).toEqual({ ok: true, definitions: [{ ...definition, lastAlertedPeriod: "2026-03", rowNumber: 2 }] });
+  });
+});
+
+// covers: SCN-ALERT-PROPOSE
+describe("proposeAlerts", () => {
+  const recurringA = monthly("Nájemce A", ["2026-01", "2026-02", "2026-03"]);
+  const singleC = [row("Nájemce C", "2026-03-20", { amount: 9000, itemSubtype: "Nájemné", paid: false })];
+
+  it("proposes at least one alert for every tenant", () => {
+    const proposals = proposeAlerts({ rows: [...recurringA, ...singleC], tenants: ["Nájemce A", "Nájemce B", "Nájemce C"], saved: [], defaultSubtype: "Nájemné" });
+    expect(proposals.map((p) => [p.counterparty, p.confidence, p.amount, p.dueDay, p.occurrences])).toEqual([
+      ["Nájemce A", "medium", 15000, 15, 3],
+      // No receivables at all: the default type and due day, no amount.
+      ["Nájemce B", "low", null, 15, 0],
+      // One receivable: its type, amount and due day.
+      ["Nájemce C", "low", 9000, 20, 1],
+    ]);
+    expect(proposals[1]).toMatchObject({ firstDueDate: null, lastDueDate: null, period: "monthly" });
+  });
+
+  it("skips tenants that already have a saved definition, and saved series", () => {
+    const proposals = proposeAlerts({
+      rows: [...recurringA, ...singleC],
+      tenants: ["Nájemce A", "Nájemce C"],
+      saved: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné" }, { counterparty: "Nájemce C", itemSubtype: "Služby" }],
+      defaultSubtype: "Nájemné",
+    });
+    expect(proposals).toEqual([]);
+  });
+
+  it("also covers counterparties that appear only in the receivables", () => {
+    expect(proposeAlerts({ rows: singleC, tenants: [], saved: [], defaultSubtype: "Nájemné" }).map((p) => p.counterparty)).toEqual(["Nájemce C"]);
+  });
+});
+
+// covers: SCN-ALERT-EDIT, SCN-OVERDUE-NOTIFY
+describe("period keys", () => {
+  it("must match the repetition", () => {
+    expect(isPeriodKey("monthly", "2026-04")).toBe(true);
+    expect(isPeriodKey("monthly", "2026-13")).toBe(false);
+    expect(isPeriodKey("quarterly", "2026-Q2")).toBe(true);
+    expect(isPeriodKey("quarterly", "2026-04")).toBe(false);
+    expect(isPeriodKey("yearly", "2026")).toBe(true);
+  });
+
+  it("are read back even when Sheets turned them into dates or numbers", () => {
+    const header = ALERT_HEADER_ROW;
+    const base = definitionToRow(definition);
+    const lastAlertedIndex = header.indexOf("Upozorněno za období");
+    const asDate = [...base];
+    asDate[lastAlertedIndex] = new Date(2026, 3, 1) as unknown as string;
+    const asSerial = [...base];
+    asSerial[lastAlertedIndex] = 46113;
+    const yearly = definitionToRow({ ...definition, period: "yearly", dueMonth: 6 });
+    yearly[lastAlertedIndex] = 2026;
+    const result = readDefinitions(header, [asDate, asSerial, yearly]);
+    expect(result.ok && result.definitions.map((d) => d.lastAlertedPeriod)).toEqual(["2026-04", "2026-04", "2026"]);
   });
 });

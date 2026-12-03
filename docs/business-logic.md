@@ -12,7 +12,9 @@ flowchart LR
         LS --> AD[Add] & ED[Edit] & DL[Delete]
     end
     subgraph alerts[Overdue receivables]
-        PR[Propose from recurring receivables] --> SV[Confirm and save] --> MG[Switch off, delete]
+        PR[Propose: at least one per tenant] --> SV[Confirm and save]
+        AA[Add with every field] --> SV
+        SV --> MG[Edit every field, switch off, delete]
         SV --> CK[Daily check] --> NT[E-mail or push + draft to tenant]
     end
     access --> records & alerts
@@ -145,11 +147,19 @@ flowchart TD
     regular -->|yes| propose["Proposal: amount and due day<br/>(most frequent of the last 6), due month,<br/>5 days' grace, evidence, confidence"]
 ```
 
-Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal shows whether the tenant has an e-mail address in "Seznamy", column K.
+**Every tenant gets at least one proposal**: tenants from the named range of tenants (and anyone with receivables) who have neither a saved definition nor a recurring series get a starting point, marked "návrh k doplnění". It takes the type, amount and due day from the tenant's latest receivable, or, without any, the first receivable type and due day 15 with no amount. Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal shows whether the tenant has an e-mail address in "Seznamy", column K, and can be opened in the full form.
 
 ### SCN-ALERT-SAVE: Save alert definitions
 
 The owner edits and confirms proposals; they are checked (due day 1–31, due month 1–12, grace 0–60, amount a number) and saved as rows of the sheet "Upozornění", which is created if needed. For each saved definition the app shows what the daily check would do today.
+
+### SCN-ALERT-ADD: Add an alert definition
+
+"Přidat upozornění" opens a form with every field of the "Upozornění" row: active, tenant, receivable type (offered from the spreadsheet's lists, free text allowed), amount, repetition, due day, due month (quarterly and yearly), grace days, "Upozorněno za období" and a note. The values are checked (numbers in range, the period written as `2026-04`, `2026-Q2` or `2026` to match the repetition) and a second definition for the same tenant and type is refused. Definitions are written as stored values, so Sheets cannot turn a period like "2026-04" into a date. Code: [`components/AlertForm.vue`](../app/src/components/AlertForm.vue).
+
+### SCN-ALERT-EDIT: Edit an alert definition
+
+"Upravit" on a saved definition opens the same form, prefilled; every field can be changed, including "Upozorněno za období" (clear it to be alerted again for that period). The row is rewritten column by column, so the owner may reorder the sheet's columns, and only if it still holds the same definition.
 
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 
@@ -192,8 +202,8 @@ sequenceDiagram
     end
 ```
 
-If a sheet or column is missing, the owner is told why the check could not run. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
+If a sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 
-Configured in Script Properties (`NOTIFY_CHANNELS`, `NTFY_TOPIC`, …). Pushes go to an ntfy topic and by default contain no tenant names or amounts. Without a topic, or when a push fails, the owner gets an e-mail instead ([ADR-0007](adr/0007-push-notifications-via-ntfy.md)).
+Configured in Script Properties (`NOTIFY_CHANNELS`, `NTFY_TOPIC`, …). Pushes go to an ntfy topic and by default contain no tenant names or amounts. Without a topic, or when a push fails, the owner gets an e-mail instead ([ADR-0007](adr/0007-push-notifications-via-ntfy.md)). `sendTestNotification` checks the setup without an overdue payment. Step by step: [push notifications](push-notifications.md).

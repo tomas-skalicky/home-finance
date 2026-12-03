@@ -48,11 +48,18 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
   const drafts: { mime: string }[] = [];
   const triggers: { handler: string; hour?: number; deleted?: boolean }[] = [{ handler: "checkOverdueReceivables" }, { handler: "somethingElse" }];
 
+  let textFormat = false;
   const range = (grid: Grid, row: number, column: number, rows = 1, columns = 1) => ({
     getRow: () => row,
     getValues: () => Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_, c) => grid[row - 1 + r]?.[column - 1 + c] ?? "")),
-    setValue: (value: unknown) => {
-      (grid[row - 1] ??= [])[column - 1] = value;
+    // Like Sheets: a value such as "2026-04" becomes a date unless the cell is formatted as text.
+    setNumberFormat(format: string) {
+      textFormat = format === "@";
+      return this;
+    },
+    setValue(value: unknown) {
+      const month = typeof value === "string" && !textFormat ? /^(\d{4})-(\d{2})$/.exec(value) : null;
+      (grid[row - 1] ??= [])[column - 1] = month ? new Date(Number(month[1]), Number(month[2]) - 1, 1) : value;
     },
   });
   const sheet = (name: string) => {
@@ -152,6 +159,7 @@ describe("daily overdue check", () => {
 
   it("records the alerted period and alerts each period only once", () => {
     env.run(d(2026, 4, 25));
+    // Written as text, so Sheets keeps "2026-04" instead of turning it into a date.
     expect(env.sheets["Upozornění"]![1]![8]).toBe("2026-04");
     expect(env.sheets["Upozornění"]![3]![8]).toBe("2026-04");
     expect(env.sheets["Upozornění"]![2]![8]).toBe("");
@@ -254,5 +262,20 @@ describe("push notifications", () => {
     broken.run(april25);
     expect(broken.mails).toEqual([]);
     expect(broken.pushes.map((p) => p.body.title)).toEqual(["Kontrola plateb neproběhla"]);
+  });
+});
+
+// covers: SCN-PUSH
+describe("test notification", () => {
+  it("goes through the configured channels", () => {
+    const both = setup({ properties: { NOTIFY_CHANNELS: "email,push", NTFY_TOPIC: "t" } });
+    runInContext("sendTestNotification()", both.context);
+    expect(both.mails.map((m) => m.subject)).toEqual(["Test upozornění: home-finance"]);
+    expect(both.pushes.map((p) => p.body.title)).toEqual(["Test upozornění"]);
+
+    const emailOnly = setup();
+    runInContext("sendTestNotification()", emailOnly.context);
+    expect(emailOnly.mails).toHaveLength(1);
+    expect(emailOnly.pushes).toEqual([]);
   });
 });

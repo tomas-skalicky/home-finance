@@ -10,6 +10,7 @@ Start here. Everything is Markdown with Mermaid diagrams; see the [principles](p
 | [Test matrix](test-matrix.md) | Which scenarios are covered by which automated tests (generated) |
 | [Manual testing](manual-testing.md) | Running everything locally, and checking each scenario by hand |
 | [Workflows](workflows.md) | CI, deployment, scheduled security and dependency automation, git hooks |
+| [Push notifications](push-notifications.md) | Step by step: overdue alerts on your phone through ntfy |
 | [Google credentials](google-credentials.md) | Client ID, API key, project number and client secret: where each is used |
 | [Decisions (ADRs)](adr/README.md) | Why the system is built the way it is |
 

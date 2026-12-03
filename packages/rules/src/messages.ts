@@ -108,3 +108,15 @@ export function draftPush(definition: AlertDefinition, result: Overdue, context:
 export function problemPush(message: string): Push {
   return { title: "Kontrola plateb neproběhla", message, tags: ["rotating_light"], priority: 4 };
 }
+
+// For sendTestNotification in Apps Script: checks the channels without an overdue payment.
+export function testEmail(): Email {
+  return {
+    subject: "Test upozornění: home-finance",
+    body: "Toto je zkušební upozornění z Apps Scriptu home-finance. Pokud ho čtete, e-mailová upozornění fungují.",
+  };
+}
+
+export function testPush(): Push {
+  return { title: "Test upozornění", message: "Push upozornění z home-finance fungují.", tags: ["white_check_mark"], priority: 3 };
+}

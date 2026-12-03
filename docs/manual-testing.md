@@ -62,7 +62,9 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 - [ ] [SCN-ONEDIT] Directly in the sheet (spreadsheet with the Apps Script), change "Druh dokladu" of a row: the tax category and transaction type are cleared and get the right lists.
 
 **Overdue receivables**
-- [ ] [SCN-ALERT-PROPOSE] "Upozornění": proposals for both demo tenants with their evidence and e-mail addresses.
+- [ ] [SCN-ALERT-PROPOSE] "Upozornění": a proposal for each of the three demo tenants: A and B from their monthly rents, C "návrh k doplnění" from its single receivable.
+- [ ] [SCN-ALERT-ADD] "Přidat upozornění": fill every field, choose "čtvrtletně", enter due month 13 and period "2026-04": both are refused; correct them, save: the row in "Upozornění" holds exactly the entered values, the period as text. A second definition for the same tenant and type is refused.
+- [ ] [SCN-ALERT-EDIT] "Upravit" on a saved definition: change the amount, grace days, "Upozorněno za období" and note; save: the row in the sheet and the status below the definition change accordingly.
 - [ ] [SCN-ALERT-SAVE] Tick both, save: "Uloženo: 2"; a sheet "Upozornění" exists with two rows; each shows today's status. Enter due day 40: "Zadejte celé číslo od 1 do 31."
 - [ ] [SCN-ALERT-MANAGE] "Vypnout" → "neaktivní", the sheet says "ne"; "Smazat" → confirmation → the definition is gone.
 - [ ] [SCN-OVERDUE-CHECK] The status shown under each saved definition matches the table: an unpaid receivable after due date + grace days is "… dní po splatnosti".
@@ -89,7 +91,7 @@ The script is bound to the real spreadsheet, so test on a **copy**: in Google Sh
    - a draft in Gmail to the tenant's address from "Seznamy" K (not sent),
    - a second e-mail "Koncept e-mailu nájemci připraven: …",
    - "Upozorněno za období" filled in; running again sends nothing new.
-4. [SCN-PUSH] Install the ntfy app, subscribe to a long random topic, set the script properties `NTFY_TOPIC` and `NOTIFY_CHANNELS=push` ([ADR-0007](adr/0007-push-notifications-via-ntfy.md)), clear "Upozorněno za období", and run again: a push "Platba po splatnosti" without names or amounts; tapping it opens the spreadsheet.
+4. [SCN-PUSH] Set up push as described in [push notifications](push-notifications.md) and run `sendTestNotification`: "Test upozornění" on the phone. Then clear "Upozorněno za období" and run `checkOverdueReceivables` again: a push "Platba po splatnosti" without names or amounts; tapping it opens the spreadsheet.
 5. Delete the test drafts in Gmail, and switch the copy's trigger off if you installed one.
 
 The automated harness (`test/apps-script/`) covers the same logic with fake services; this manual run checks the real Google services, scopes and permissions.

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Overdue-receivable alerts (ADR-0006): proposes alert definitions from the recurring receivables
-// found in "Pohledávky a závazky", lets the user check and save them, and shows what the daily
-// Apps Script job would do today for each saved one. Everything is computed in the browser.
+// Overdue-receivable alerts (ADR-0006): proposes alert definitions (at least one per tenant) from
+// "Pohledávky a závazky", lets the user check and save them, add and edit definitions with every
+// field, switch them off or delete them, and shows what the daily Apps Script job would do today
+// for each saved one. Everything is computed in the browser.
 import {
   type AlertDefinition,
   type ExtraColumns,
@@ -11,7 +12,7 @@ import {
   checkOverdue,
   detectExtraColumns,
   parseAmount,
-  proposeRecurring,
+  proposeAlerts,
   toIso,
 } from "@home-finance/rules";
 import { computed, reactive, ref, watch } from "vue";
@@ -23,11 +24,14 @@ import {
   deleteDefinition,
   setDefinitionActive,
   loadDefinitions,
+  loadReceivableTypes,
   loadReceivablesSheet,
-  loadTenantEmails,
+  loadTenants,
   receivablesFrom,
   saveDefinitions,
+  updateDefinition,
 } from "../alerts/alertsData";
+import AlertForm from "../components/AlertForm.vue";
 import SessionError from "../components/SessionError.vue";
 import { LOCALE_TAGS, currentLocale } from "../i18n";
 import { useSession } from "../session";
@@ -77,6 +81,36 @@ function remove(definition: SavedDefinition) {
   manage(() => deleteDefinition(withToken, id, saved.value.header, definition), t("alerts.deleted", { tenant: definition.counterparty }));
 }
 const emails = ref(new Map<string, string>());
+const tenantNames = ref<string[]>([]);
+const receivableTypes = ref<string[]>([]);
+// The add or edit form; a proposal can be opened in it too.
+const formState = ref<{ kind: "add"; initial: Partial<AlertDefinition> | null } | { kind: "edit"; definition: SavedDefinition } | null>(null);
+
+function openAdd(initial: Partial<AlertDefinition> | null = null) {
+  manageStatus.value = null;
+  confirmDelete.value = null;
+  formState.value = { kind: "add", initial };
+}
+
+function openEdit(definition: SavedDefinition) {
+  manageStatus.value = null;
+  confirmDelete.value = null;
+  formState.value = { kind: "edit", definition };
+}
+
+function onFormSave(definition: AlertDefinition) {
+  const state = formState.value;
+  if (!state || !spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  if (state.kind === "edit") {
+    manage(() => updateDefinition(withToken, id, saved.value.header, state.definition, definition), t("alerts.updated", { tenant: definition.counterparty }));
+    formState.value = null;
+    return;
+  }
+  const exists = saved.value.exists;
+  manage(() => saveDefinitions(withToken, id, exists, [definition]), t("alerts.added", { tenant: definition.counterparty }));
+  formState.value = null;
+}
 const problem = ref<string | null>(null);
 const savedCount = ref<number | null>(null);
 
@@ -103,17 +137,20 @@ function formatAmount(amount: number | null): string {
   return amount === null ? "–" : amount.toLocaleString(LOCALE_TAGS[currentLocale()], { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// New proposals: recurring series that are not saved yet (same tenant and type).
+// Proposals: every recurring series not saved yet, and at least one for each tenant without a saved
+// definition (rules: proposeAlerts).
 function rebuildProposals() {
   const result = receivables.value;
   if (!result?.ok) {
     editable.value = [];
     return;
   }
-  const existing = new Set(saved.value.definitions.map((d) => `${d.counterparty}\u0000${d.itemSubtype}`));
-  editable.value = proposeRecurring(result.rows)
-    .filter((p) => !existing.has(`${p.counterparty}\u0000${p.itemSubtype}`))
-    .map((proposal) => ({
+  editable.value = proposeAlerts({
+    rows: result.rows,
+    tenants: tenantNames.value,
+    saved: saved.value.definitions,
+    defaultSubtype: receivableTypes.value[0] ?? "Nájemné",
+  }).map((proposal) => ({
       selected: proposal.confidence === "high",
       proposal,
       amount: proposal.amount === null ? "" : String(proposal.amount),
@@ -132,15 +169,18 @@ function load() {
   return run(async () => {
     problem.value = null;
     savedCount.value = null;
-    const [receivablesSheet, definitions, tenantEmails] = await Promise.all([
+    const [receivablesSheet, definitions, tenants, types] = await Promise.all([
       loadReceivablesSheet(withToken, id),
       loadDefinitions(withToken, id),
-      loadTenantEmails(withToken, id),
+      loadTenants(withToken, id),
+      loadReceivableTypes(withToken, id),
     ]);
     sheet.value = receivablesSheet;
     Object.assign(extra, detectExtraColumns(receivablesSheet.header));
     saved.value = definitions;
-    emails.value = tenantEmails;
+    emails.value = tenants.emails;
+    tenantNames.value = tenants.names;
+    receivableTypes.value = types;
     if (definitions.missingHeaders.length > 0) {
       problem.value = t("alerts.missingSheetHeaders", { headers: definitions.missingHeaders.join(", ") });
     }
@@ -198,6 +238,12 @@ function save() {
   });
 }
 
+function evidenceText(proposal: Proposal): string {
+  if (proposal.occurrences === 0 || !proposal.firstDueDate || !proposal.lastDueDate) return t("alerts.evidenceNone");
+  const params = { count: proposal.occurrences, first: formatDate(proposal.firstDueDate), last: formatDate(proposal.lastDueDate), unpaid: proposal.unpaidCount };
+  return proposal.confidence === "low" ? t("alerts.evidenceFew", params) : t("alerts.evidence", params);
+}
+
 function statusText(definition: AlertDefinition): string {
   if (!definition.active) return t("alerts.status.inactive");
   const result = receivables.value;
@@ -224,7 +270,20 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
     <p class="hint">{{ t("alerts.intro") }}</p>
     <div class="toolbar">
       <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
+      <button type="button" :disabled="busy || !sheet || formState !== null" @click="openAdd()">{{ t("alerts.add") }}</button>
     </div>
+    <AlertForm
+      v-if="formState"
+      :key="formState.kind === 'edit' ? `edit-${formState.definition.rowNumber}` : 'add'"
+      :definition="formState.kind === 'edit' ? formState.definition : null"
+      :initial="formState.kind === 'add' ? formState.initial : null"
+      :tenants="tenantNames"
+      :types="receivableTypes"
+      :existing="saved.definitions"
+      :busy="busy"
+      @save="onFormSave"
+      @cancel="formState = null"
+    />
     <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
     <SessionError :error="error" />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
@@ -261,7 +320,9 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             <small :class="emails.get(definition.counterparty) ? 'ok' : 'missing'">
               {{ emails.get(definition.counterparty) ? t("alerts.email.ok", { email: emails.get(definition.counterparty) }) : t("alerts.email.missing") }}
             </small>
+            <p v-if="definition.note" class="hint">{{ definition.note }}</p>
             <p class="actions">
+              <button type="button" :disabled="busy" @click="openEdit(definition)">{{ t("alerts.edit") }}</button>
               <button type="button" :disabled="busy" @click="toggle(definition)">{{ definition.active ? t("alerts.deactivate") : t("alerts.activate") }}</button>
               <button type="button" :disabled="busy" @click="(confirmDelete = definition), (manageStatus = null)">{{ t("alerts.delete") }}</button>
             </p>
@@ -286,8 +347,9 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
               <strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}
               <span :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">({{ t(`alerts.confidence.${item.proposal.confidence}`) }})</span>
             </label>
+            <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, note: item.note })">{{ t("alerts.openInForm") }}</button>
             <p class="hint">
-              {{ t("alerts.evidence", { count: item.proposal.occurrences, first: formatDate(item.proposal.firstDueDate), last: formatDate(item.proposal.lastDueDate), unpaid: item.proposal.unpaidCount }) }}
+              {{ evidenceText(item.proposal) }}
               <br />
               <small :class="emails.get(item.proposal.counterparty) ? 'ok' : 'missing'">
                 {{ emails.get(item.proposal.counterparty) ? t("alerts.email.ok", { email: emails.get(item.proposal.counterparty) }) : t("alerts.email.missing") }}

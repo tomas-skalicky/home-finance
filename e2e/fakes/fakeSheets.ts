@@ -1,7 +1,8 @@
 // An in-memory stand-in for the parts of the Google Sheets API the app uses, so end-to-end tests
 // run without a Google account. It keeps cells, named ranges and dropdowns per spreadsheet, and
-// answers like Sheets: formatted or raw values, A1 ranges, appends below the table, 401 without
-// the test token and 400 for a sheet that does not exist.
+// answers like Sheets: formatted or raw values, A1 ranges, appends below the table, inserting and
+// deleting cells (named ranges grow, shrink and move with them), 401 without the test token and 400
+// for a sheet that does not exist.
 import type { Route } from "@playwright/test";
 
 export const TEST_TOKEN = "e2e-token";
@@ -125,6 +126,20 @@ export class FakeSheets {
         const { sheetId, dimension, startIndex, endIndex } = request.deleteDimension.range;
         if (dimension !== "ROWS") throw new HttpError(400, "Only rows can be deleted in the fake");
         this.deleteRows(this.sheetById(spreadsheet, sheetId), startIndex + 1, endIndex - startIndex);
+      } else if (request.insertRange || request.deleteRange) {
+        const { range, shiftDimension } = request.insertRange ?? request.deleteRange;
+        if (shiftDimension !== "ROWS") throw new HttpError(400, "Only ROWS shifts are supported in the fake");
+        const sheet = this.sheetById(spreadsheet, range.sheetId);
+        const grid = gridFrom(range);
+        const count = grid.r2 - grid.r1 + 1;
+        this.shiftCells(spreadsheet, sheet, grid, request.insertRange ? count : -count);
+      } else if (request.updateNamedRange) {
+        const { namedRange, fields } = request.updateNamedRange;
+        if (fields !== "range") throw new HttpError(400, "Only the range of a named range can be updated in the fake");
+        const name = [...spreadsheet.namedRanges.keys()].find((n) => n === namedRange.namedRangeId);
+        if (!name) throw new HttpError(400, `No named range with id ${namedRange.namedRangeId}`);
+        const sheet = this.sheetById(spreadsheet, namedRange.range.sheetId);
+        spreadsheet.namedRanges.set(name, { sheet: sheet.title, ...gridFrom(namedRange.range) });
       } else if (request.addSheet) {
         const title = request.addSheet.properties.title;
         spreadsheet.sheets.push({ sheetId: 1000 + spreadsheet.sheets.length, title, cells: new Map(), validations: new Map() });
@@ -146,6 +161,50 @@ export class FakeSheets {
       map.clear();
       for (const [k, v] of moved) map.set(k, v);
     }
+  }
+
+  // Inserts (`by` > 0) or deletes (`by` < 0) cells in the columns of `grid` from its first row on;
+  // cells below move down or up in those columns only. Named ranges in those columns move along,
+  // grow when cells are inserted inside them, and shrink when their cells are deleted, like Sheets.
+  private shiftCells(spreadsheet: FakeSpreadsheet, sheet: FakeSheet, grid: Grid, by: number) {
+    const inColumns = (c: number) => c >= grid.c1 && c <= grid.c2;
+    for (const map of [sheet.cells, sheet.validations] as Map<string, unknown>[]) {
+      const moved = new Map<string, unknown>();
+      for (const [k, v] of map) {
+        const [r, c] = k.split(",").map(Number) as [number, number];
+        if (!inColumns(c) || r < grid.r1) moved.set(k, v);
+        else if (by > 0) moved.set(key(r + by, c), v);
+        else if (r >= grid.r1 - by) moved.set(key(r + by, c), v);
+      }
+      map.clear();
+      for (const [k, v] of moved) map.set(k, v);
+    }
+    for (const [name, range] of spreadsheet.namedRanges) {
+      if (range.sheet !== sheet.title || range.c2 < grid.c1 || range.c1 > grid.c2) continue;
+      if (range.r1 >= grid.r1) {
+        const r1 = by < 0 ? Math.max(grid.r1, range.r1 + by) : range.r1 + by;
+        spreadsheet.namedRanges.set(name, { ...range, r1, r2: range.r2 + by });
+      } else if (range.r2 >= grid.r1) {
+        spreadsheet.namedRanges.set(name, { ...range, r2: by > 0 ? range.r2 + by : Math.max(grid.r1 - 1, range.r2 + by) });
+      }
+    }
+  }
+
+  // Values of a named range's cells, for assertions.
+  namedRangeValues(spreadsheetId: string, name: string): CellValue[] {
+    const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
+    const range = spreadsheet.namedRanges.get(name)!;
+    const sheet = this.sheetByTitle(spreadsheet, range.sheet);
+    return Array.from({ length: range.r2 - range.r1 + 1 }, (_, i) => sheet.cells.get(key(range.r1 + i, range.c1))?.value ?? "");
+  }
+
+  // Adds a sheet with values from row 1, for tests of sheets the app has no page for.
+  addSheet(spreadsheetId: string, title: string, rows: CellValue[][]): FakeSheet {
+    const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
+    const sheet: FakeSheet = { sheetId: 2000 + spreadsheet.sheets.length, title, cells: new Map(), validations: new Map() };
+    rows.forEach((row, r) => row.forEach((value, c) => value !== "" && sheet.cells.set(key(r + 1, c + 1), { value })));
+    spreadsheet.sheets.push(sheet);
+    return sheet;
   }
 
   // Puts a formula into a cell (its value stays as given), for tests of formula cells.
@@ -263,7 +322,19 @@ export class FakeSheets {
       if (method === "GET" && rest === "" && !action) {
         const ranges = url.searchParams.getAll("ranges");
         if (ranges.length === 0) {
-          return respond({ properties: { title: spreadsheet.title }, sheets: spreadsheet.sheets.map((s) => ({ properties: { sheetId: s.sheetId, title: s.title } })) });
+          // Like Sheets, the start indexes that are 0 are left out.
+          const namedRanges = [...spreadsheet.namedRanges].map(([name, r]) => ({
+            namedRangeId: name,
+            name,
+            range: {
+              sheetId: this.sheetByTitle(spreadsheet, r.sheet).sheetId,
+              ...(r.r1 > 1 ? { startRowIndex: r.r1 - 1 } : {}),
+              endRowIndex: r.r2,
+              ...(r.c1 > 1 ? { startColumnIndex: r.c1 - 1 } : {}),
+              endColumnIndex: r.c2,
+            },
+          }));
+          return respond({ properties: { title: spreadsheet.title }, sheets: spreadsheet.sheets.map((s) => ({ properties: { sheetId: s.sheetId, title: s.title } })), namedRanges });
         }
         const { sheet, grid } = this.resolve(spreadsheet, ranges[0]!);
         const values = [];

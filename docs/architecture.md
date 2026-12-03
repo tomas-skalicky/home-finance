@@ -49,7 +49,7 @@ The repository is one npm workspace. The rules shared by the app and Apps Script
 ```mermaid
 flowchart TB
     subgraph repo[Repository]
-        rules["packages/rules<br/>pure TypeScript: sheets, columns,<br/>dropdown chains, validation,<br/>recurrence, overdue, message texts"]
+        rules["packages/rules<br/>pure TypeScript: sheets, columns,<br/>dropdown chains, validation,<br/>recurrence, overdue, alert input,<br/>list items, message texts"]
         app["app/<br/>Vue 3 + TypeScript, Vite<br/>views, session, Google calls"]
         android["app/android/<br/>Capacitor project"]
         bundle["apps-script/generated-rules.js<br/>(esbuild bundle, global HomeFinanceRules)"]
@@ -67,11 +67,12 @@ flowchart TB
 
 | Where | What lives there |
 |---|---|
-| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence and overdue ([`alerts.ts`](../packages/rules/src/alerts.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
+| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
 | [`app/src/session.ts`](../app/src/session.ts) | Sign-in state, selected spreadsheet, shared busy and error handling |
 | [`app/src/google/`](../app/src/google/) | Sign-in (web and Android), Google Picker (web and Android), Sheets API calls |
-| [`app/src/views/`](../app/src/views/) | Lists with validation, editing and deleting; alerts; settings |
-| [`app/src/components/`](../app/src/components/) | The row form (add and edit), the "pick for the app" page |
+| [`app/src/views/`](../app/src/views/) | One page per sheet: the record lists with validation (also for any other sheet), the dropdown lists of "Seznamy", the alerts; settings |
+| [`app/src/components/`](../app/src/components/) | The row form (add and edit), the alert form, the page controls, the "pick for the app" page |
+| [`app/src/pagination.ts`](../app/src/pagination.ts) | Pages of every list: 10, 20, 50 or 100 rows, the last (newest) page first |
 | [`app/src/demo/`](../app/src/demo/) | The demo spreadsheet with made-up data |
 | [`app/src/i18n/`](../app/src/i18n/) | Czech and Slovak texts |
 | [`apps-script/`](../apps-script/) | onEdit router and handlers, daily overdue check with the notifier, `appsscript.json` with the scopes |
@@ -93,13 +94,25 @@ flowchart LR
 - **Android:** built and installed by hand for now ([manual testing](manual-testing.md#android)).
 - **Apps Script:** pushed by hand with clasp; the daily trigger is installed once.
 
+## Pages and sheets
+
+Every sheet of the spreadsheet can be read, added to, edited and deleted from in the app; each list shows the last page of 10 rows first, with 10, 20, 50 or 100 rows per page.
+
+| Page | Sheet | How it is edited |
+|---|---|---|
+| Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check |
+| Upozornění | "Upozornění" | Alert definitions, with proposals and the daily check's status |
+| Seznamy | "Seznamy" | Items of each named range (`bereich__…`); only that range's cells change |
+| Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |
+
 ## Data and state
 
 | Data | Where it lives | Notes |
 |---|---|---|
 | All records | The spreadsheet | Read fresh on every screen; never cached |
 | Alert definitions | Sheet "Upozornění" in the same spreadsheet | Created by the app, read by Apps Script |
-| Tenants' e-mail addresses | Sheet "Seznamy", column K | Next to the named range of tenants |
+| Tenants' e-mail addresses | Sheet "Upozornění", column "E-mail nájemce" | One per alert definition ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)) |
+| Dropdown lists | Sheet "Seznamy", one named range (`bereich__…`) per list | Edited by the app through the named ranges |
 | Access token | App memory only | About 1 hour; no refresh token ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | Selected spreadsheet (ID, name), language | The device's local storage | The only things the app stores |
 | Telegram bot token and chat ID | Apps Script Script Properties | Never in the repository ([ADR-0008](adr/0008-push-notifications-via-telegram-bot.md)) |
@@ -115,4 +128,5 @@ flowchart LR
 | Vue instead of React | [0004](adr/0004-vue-instead-of-react.md) |
 | Android picks spreadsheets in the phone's browser | [0005](adr/0005-android-picks-spreadsheets-in-the-browser.md) |
 | Alerts for overdue receivables | [0006](adr/0006-overdue-receivable-alerts.md) |
+| Tenants' e-mail addresses in the alert definitions; proposals only for receivables | [0010](adr/0010-tenant-emails-in-alert-definitions.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

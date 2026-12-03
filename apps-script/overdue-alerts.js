@@ -1,7 +1,8 @@
 // Daily check of overdue receivables (ADR-0006). For every active definition in the sheet
 // "Upozornění" whose receivable is past due date + grace days and not paid (or not recorded):
 //   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and ADR-0008),
-//   2. creates a Gmail draft to the tenant (address: "Seznamy" column K), never sent automatically,
+//   2. creates a Gmail draft to the tenant (address: the definition's column "E-mail nájemce",
+//      ADR-0010), never sent automatically,
 //   3. notifies the owner separately about that draft,
 //   4. writes the period into "Upozorněno za období", so each period is alerted once.
 // All decisions and texts come from HomeFinanceRules (packages/rules).
@@ -93,7 +94,6 @@ const OverdueAlerts = (() => {
     }
 
     const today = R.parseDate(now);
-    const emails = tenantEmails(spreadsheet);
     const lastAlertedColumn = R.findColumns(alertValues[0], R.ALERTS.headers).columns.lastAlertedPeriod.number;
 
     for (const definition of definitions.definitions) {
@@ -102,7 +102,9 @@ const OverdueAlerts = (() => {
       Logger.log(`${definition.counterparty} / ${definition.itemSubtype}: ${result.status} (${result.periodKey})`);
       if (result.status !== "overdue") continue;
 
-      const tenantEmail = emails.get(definition.counterparty) || null;
+      // An address that is not one (a typo, a name) makes no draft; the owner's alert says so.
+      const tenantEmail = R.isEmailAddress(definition.tenantEmail) ? definition.tenantEmail : null;
+      if (definition.tenantEmail && !tenantEmail) Logger.log(`${definition.counterparty}: "${definition.tenantEmail}" is not an e-mail address => no draft`);
       const spreadsheetUrl = spreadsheet.getUrl();
       notifier.send(
         R.ownerAlert(definition, result, { tenantEmail, spreadsheetUrl }),
@@ -121,26 +123,6 @@ const OverdueAlerts = (() => {
       // As text: Sheets would turn "2026-04" into a date, and the period would never match again.
       alertsSheet.getRange(definition.rowNumber, lastAlertedColumn).setNumberFormat("@").setValue(result.periodKey);
     }
-  }
-
-  // Tenant name → e-mail address: "Seznamy" column K, same row as the name in the tenants' named range.
-  function tenantEmails(spreadsheet) {
-    const { namesRangeName, sheetName, column } = HomeFinanceRules.TENANT_EMAILS;
-    const emails = new Map();
-    const names = spreadsheet.getRangeByName(namesRangeName);
-    const sheet = spreadsheet.getSheetByName(sheetName);
-    if (!names || !sheet) {
-      Logger.log(`No named range ${namesRangeName} or sheet "${sheetName}" => no tenant e-mails`);
-      return emails;
-    }
-    const nameValues = names.getValues();
-    const emailValues = sheet.getRange(`${column}${names.getRow()}:${column}${names.getRow() + nameValues.length - 1}`).getValues();
-    nameValues.forEach((row, i) => {
-      const name = String(row[0] || "").trim();
-      const email = String((emailValues[i] || [])[0] || "").trim();
-      if (name && email) emails.set(name, email);
-    });
-    return emails;
   }
 
   // Creates a Gmail draft through the Gmail API (advanced service), which needs only the

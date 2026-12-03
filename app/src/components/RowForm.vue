@@ -4,6 +4,8 @@
 // edits the sheet. Rows written through the API do not trigger Apps Script, so the form also sets
 // the dependent dropdowns itself. When editing, formula cells are read-only and never written, and
 // the row is re-read first: if it changed meanwhile (e.g. rows were inserted), nothing is written.
+// Other columns with a dropdown in the sheet (its own data validation) get that list. A sheet without
+// rules (`sheet` null) has only such dropdowns and free text.
 import { DEPENDENT_SHEETS, type DependentChange, type DependentSheet, columnNumberToLetter, finalDependentRanges, findColumns } from "@home-finance/rules";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -12,20 +14,25 @@ import { useSession } from "../session";
 
 export type EditTarget = { rowNumber: number; values: string[]; formulas: boolean[] };
 
-const props = defineProps<{ sheet: DependentSheet; headers: string[]; edit?: EditTarget | null }>();
+const props = defineProps<{ sheet: DependentSheet | null; sheetName: string; headerRowNumber: number; headers: string[]; edit?: EditTarget | null }>();
 const emit = defineEmits<{ saved: [rowNumber: number]; cancel: [] }>();
 
 const { t } = useI18n();
 const { spreadsheet, busy, run, withToken } = useSession();
 
-const rules = DEPENDENT_SHEETS[props.sheet];
-const definition = rules.definition;
-const changesFor = rules.changes as (key: string, value: unknown) => DependentChange<string>[];
-const headersByKey = definition.headers as Readonly<Record<string, string>>;
+const rules = props.sheet ? DEPENDENT_SHEETS[props.sheet] : null;
+const definition = rules?.definition ?? null;
+const sheetName = props.sheetName;
+const headerRowNumber = props.headerRowNumber;
+const changesFor = (rules?.changes ?? (() => [])) as (key: string, value: unknown) => DependentChange<string>[];
+const rootKey = rules?.rootKey ?? "";
+const headersByKey = (definition?.headers ?? {}) as Readonly<Record<string, string>>;
 const lookup = findColumns(props.headers, headersByKey);
 const columns = lookup.ok ? lookup.columns : {};
 const keyByIndex = new Map(Object.entries(columns).map(([key, column]) => [column.index, key]));
-const dependentKeys = Object.keys(headersByKey).filter((key) => key !== rules.rootKey);
+const dependentKeys = Object.keys(headersByKey).filter((key) => key !== rootKey);
+// Lists of the other columns that have a dropdown in the sheet, by column index.
+const sheetChoices = reactive<Record<number, string[]>>({});
 
 // Per rule column: a list of choices, "blocked" until the column it depends on is filled in,
 // or "free" (no list known: free text).
@@ -38,7 +45,7 @@ const sheetId = ref<number | null>(null);
 const ready = ref(false);
 const conflict = ref<string | null>(null);
 
-const rootIndex = computed(() => columns[rules.rootKey]?.index ?? -1);
+const rootIndex = computed(() => columns[rootKey]?.index ?? -1);
 
 function valueOf(key: string): string {
   const column = columns[key];
@@ -54,7 +61,7 @@ function setValue(key: string, value: string) {
 // unless `keepValues`, used when opening an existing row).
 async function applyChanges(key: string, keepValues: boolean, spreadsheetId: string) {
   const value = valueOf(key);
-  if (value === "" && key === rules.rootKey) {
+  if (value === "" && key === rootKey) {
     for (const dependent of dependentKeys) block(dependent);
     return [];
   }
@@ -84,24 +91,34 @@ onMounted(() => {
   const id = spreadsheet.value.id;
   void run(async () => {
     // The first data row's validation tells which values the sheet allows in the root column.
-    const info = await withToken((token) => getSheetInfo(token, id, definition.sheetName, definition.headerRowNumber + 1));
+    const info = await withToken((token) => getSheetInfo(token, id, sheetName, headerRowNumber + 1));
     sheetId.value = info.sheetId;
-    const source = validationSource(info.validations[rootIndex.value] ?? null);
-    let rootChoices: string[] = [];
-    if (source?.kind === "list") rootChoices = source.values;
-    else if (source?.kind === "range") [rootChoices = []] = await withToken((token) => getRangeLists(token, id, [source.range]));
-    // No validation on the sheet: fall back to the values the rules know.
-    if (rootChoices.length === 0) {
-      rootChoices = Object.keys(
-        "taxCategoryRangeByDocumentType" in definition
-          ? definition.taxCategoryRangeByDocumentType
-          : definition.dependentColumns[0]!.rangeNameByItemType,
-      );
+    // Dropdowns of the sheet itself, for the columns no rule covers.
+    const sources = props.headers
+      .map((_, index) => ({ index, source: keyByIndex.has(index) ? null : validationSource(info.validations[index] ?? null) }))
+      .filter((c) => c.source !== null);
+    const ranges = sources.filter((c) => c.source!.kind === "range").map((c) => (c.source as { range: string }).range);
+    const rangeValues = await withToken((token) => getRangeLists(token, id, ranges));
+    let next = 0;
+    for (const { index, source } of sources) sheetChoices[index] = source!.kind === "list" ? source!.values : (rangeValues[next++] ?? []);
+    if (definition) {
+      const source = validationSource(info.validations[rootIndex.value] ?? null);
+      let rootChoices: string[] = [];
+      if (source?.kind === "list") rootChoices = source.values;
+      else if (source?.kind === "range") [rootChoices = []] = await withToken((token) => getRangeLists(token, id, [source.range]));
+      // No validation on the sheet: fall back to the values the rules know.
+      if (rootChoices.length === 0) {
+        rootChoices = Object.keys(
+          "taxCategoryRangeByDocumentType" in definition
+            ? definition.taxCategoryRangeByDocumentType
+            : definition.dependentColumns[0]!.rangeNameByItemType,
+        );
+      }
+      options[rootKey] = rootChoices;
     }
-    options[rules.rootKey] = rootChoices;
     // Editing: build every list along the chain from the row's own values.
-    if (props.edit) {
-      let level: string[] = [rules.rootKey];
+    if (props.edit && definition) {
+      let level: string[] = [rootKey];
       const seen = new Set<string>();
       while (level.length > 0) {
         const next: string[] = [];
@@ -127,7 +144,7 @@ function onRuleColumnChange(key: string) {
 
 function validate(): boolean {
   for (const key of Object.keys(fieldErrors)) delete fieldErrors[Number(key)];
-  for (const key of [rules.rootKey, ...dependentKeys]) {
+  for (const key of rules ? [rootKey, ...dependentKeys] : []) {
     const column = columns[key];
     if (!column || isFormula(column.index)) continue;
     const choice = options[key];
@@ -155,7 +172,7 @@ function save() {
     let rowNumber: number;
     if (edit) {
       // The row must still hold what the user opened; otherwise it may be another row by now.
-      const range = a1Range(definition.sheetName, `A${edit.rowNumber}:ZZ${edit.rowNumber}`);
+      const range = a1Range(sheetName, `A${edit.rowNumber}:ZZ${edit.rowNumber}`);
       const [current = []] = await withToken((token) => getValues(token, id, range));
       if (!sameRow(current, edit.values)) {
         conflict.value = t("form.conflict", { row: edit.rowNumber });
@@ -164,16 +181,16 @@ function save() {
       const cells = values
         .map((value, index) => ({ value: value.trim(), index }))
         .filter(({ value, index }) => !isFormula(index) && value !== (edit.values[index] ?? "").trim())
-        .map(({ value, index }) => ({ range: a1Range(definition.sheetName, `${columnNumberToLetter(index + 1)}${edit.rowNumber}`), value }));
+        .map(({ value, index }) => ({ range: a1Range(sheetName, `${columnNumberToLetter(index + 1)}${edit.rowNumber}`), value }));
       await withToken((token) => updateCells(token, id, cells));
       rowNumber = edit.rowNumber;
     } else {
       rowNumber = await withToken((token) =>
-        appendRow(token, id, definition.sheetName, definition.headerRowNumber, values.map((v) => v.trim())),
+        appendRow(token, id, sheetName, headerRowNumber, values.map((v) => v.trim())),
       );
     }
     const byKey = Object.fromEntries(Object.keys(columns).map((key) => [key, valueOf(key)]));
-    const ranges = finalDependentRanges(changesFor, rules.rootKey, byKey);
+    const ranges = rules ? finalDependentRanges(changesFor, rootKey, byKey) : {};
     const requests = Object.entries(ranges)
       .filter(([key]) => !isFormula(columns[key]!.index))
       .map(([key, rangeName]) => ({
@@ -197,7 +214,7 @@ function save() {
 <template>
   <form class="add-row" novalidate @submit.prevent="save">
     <h3>{{ edit ? t("form.editTitle", { row: edit.rowNumber }) : t("form.title") }}</h3>
-    <p v-if="!lookup.ok" class="error" role="alert">{{ t("list.missingHeaders", { sheet: definition.sheetName, headers: lookup.missingHeaders.join(", ") }) }}</p>
+    <p v-if="!lookup.ok" class="error" role="alert">{{ t("list.missingHeaders", { sheet: sheetName, headers: lookup.missingHeaders.join(", ") }) }}</p>
     <div v-else-if="ready" class="fields">
       <label v-for="(header, index) in headers" :key="index">
         <span>{{ header }}</span>
@@ -224,6 +241,13 @@ function save() {
             </template>
           </select>
         </template>
+        <select v-else-if="sheetChoices[index]" v-model="values[index]" :disabled="busy">
+          <option value="">{{ t("form.choose") }}</option>
+          <option v-if="values[index] && !sheetChoices[index]!.includes(values[index]!)" :value="values[index]">
+            {{ values[index] }} ({{ t("form.notInList") }})
+          </option>
+          <option v-for="choice in sheetChoices[index]" :key="choice" :value="choice">{{ choice }}</option>
+        </select>
         <input v-else v-model="values[index]" type="text" :disabled="busy" />
         <small v-if="isFormula(index)" class="hint">{{ t("form.formula") }}</small>
         <small v-if="fieldErrors[index]" class="error">{{ fieldErrors[index] }}</small>

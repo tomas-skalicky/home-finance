@@ -1,9 +1,11 @@
 <script setup lang="ts">
 // Adds an alert definition, or edits a saved one; every field of the "Upozornění" row is editable.
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
-import { type AlertDefinition, PERIODS, type Period, isPeriodKey, parseAmount } from "@home-finance/rules";
+// The checks are the rules' (parseDefinitionInput), shared with the proposals.
+import { type AlertDefinition, type DefinitionInput, PERIODS, type Period, parseDefinitionInput } from "@home-finance/rules";
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { definitionErrorText } from "../alerts/definitionErrors";
 
 const props = defineProps<{
   definition?: (AlertDefinition & { rowNumber: number }) | null;
@@ -19,9 +21,10 @@ const emit = defineEmits<{ save: [definition: AlertDefinition]; cancel: [] }>();
 const { t } = useI18n();
 
 const start: Partial<AlertDefinition> = props.definition ?? props.initial ?? {};
-const form = reactive({
+const form = reactive<DefinitionInput>({
   active: start.active ?? true,
   counterparty: start.counterparty ?? "",
+  tenantEmail: start.tenantEmail ?? "",
   itemSubtype: start.itemSubtype ?? props.types[0] ?? "",
   amount: start.amount === null || start.amount === undefined ? "" : String(start.amount),
   period: (start.period ?? "monthly") as Period,
@@ -35,46 +38,14 @@ const errors = reactive<Record<string, string>>({});
 const listId = `alert-form-${Math.random().toString(36).slice(2)}`;
 const formId = ref(listId);
 
-function wholeNumber(text: string, min: number, max: number): number | null {
-  const value = parseAmount(text);
-  return value !== null && Number.isInteger(value) && value >= min && value <= max ? value : null;
-}
-
 function submit() {
   for (const key of Object.keys(errors)) delete errors[key];
-  const counterparty = form.counterparty.trim();
-  const itemSubtype = form.itemSubtype.trim();
-  const dueDay = wholeNumber(form.dueDay, 1, 31);
-  const graceDays = wholeNumber(form.graceDays, 0, 60);
-  const dueMonth = form.period === "monthly" ? null : wholeNumber(form.dueMonth, 1, 12);
-  const amount = form.amount.trim() === "" ? null : parseAmount(form.amount);
-  const lastAlertedPeriod = form.lastAlertedPeriod.trim();
-  if (!counterparty) errors.counterparty = t("alerts.form.required");
-  if (!itemSubtype) errors.itemSubtype = t("alerts.form.required");
-  if (form.amount.trim() !== "" && amount === null) errors.amount = t("alerts.invalidAmount");
-  if (dueDay === null) errors.dueDay = t("alerts.invalidNumber", { min: 1, max: 31 });
-  if (form.period !== "monthly" && dueMonth === null) errors.dueMonth = t("alerts.invalidNumber", { min: 1, max: 12 });
-  if (graceDays === null) errors.graceDays = t("alerts.invalidNumber", { min: 0, max: 60 });
-  if (lastAlertedPeriod && !isPeriodKey(form.period, lastAlertedPeriod)) {
-    errors.lastAlertedPeriod = t(`alerts.form.periodFormat.${form.period}`);
+  const result = parseDefinitionInput(form, props.existing, props.definition?.rowNumber ?? null);
+  if (!result.ok) {
+    for (const [field, error] of Object.entries(result.errors)) errors[field] = definitionErrorText(t, error!);
+    return;
   }
-  const duplicate = props.existing.find(
-    (d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== props.definition?.rowNumber,
-  );
-  if (counterparty && itemSubtype && duplicate) errors.counterparty = t("alerts.form.duplicate", { tenant: counterparty, type: itemSubtype });
-  if (Object.keys(errors).length > 0) return;
-  emit("save", {
-    active: form.active,
-    counterparty,
-    itemSubtype,
-    amount,
-    period: form.period,
-    dueDay: dueDay!,
-    dueMonth,
-    graceDays: graceDays!,
-    lastAlertedPeriod,
-    note: form.note.trim(),
-  });
+  emit("save", result.definition);
 }
 </script>
 
@@ -93,6 +64,12 @@ function submit() {
           <option v-for="tenant in tenants" :key="tenant" :value="tenant" />
         </datalist>
         <small v-if="errors.counterparty" class="error">{{ errors.counterparty }}</small>
+      </label>
+      <label>
+        <span>{{ t("alerts.form.tenantEmail") }}</span>
+        <input v-model="form.tenantEmail" type="email" autocomplete="off" :aria-invalid="errors.tenantEmail ? 'true' : undefined" />
+        <small class="hint">{{ t("alerts.form.tenantEmailHint") }}</small>
+        <small v-if="errors.tenantEmail" class="error">{{ errors.tenantEmail }}</small>
       </label>
       <label>
         <span>{{ t("alerts.form.itemSubtype") }}</span>

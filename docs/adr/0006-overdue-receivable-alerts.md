@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Amended by:** [ADR-0007](0007-push-notifications-via-ntfy.md): notifications by e-mail, push, or both; push through a Telegram bot since [ADR-0008](0008-push-notifications-via-telegram-bot.md)
+- **Amended by:** [ADR-0007](0007-push-notifications-via-ntfy.md): notifications by e-mail, push, or both; push through a Telegram bot since [ADR-0008](0008-push-notifications-via-telegram-bot.md). [ADR-0010](0010-tenant-emails-in-alert-definitions.md): tenants' addresses in "Upozornění" instead of "Seznamy" K, proposals only for receivables
 
 ## Context
 
@@ -21,7 +21,7 @@ The "Upozornění" view analyzes "Pohledávky a závazky" in the browser:
 - **Columns:** due date, amount and paid are found by header text ("splatn…", "částk…", "uhrazen…/zaplacen…/úhrad…"). The owner can pick another column.
 - **Recurrence:** for each tenant and receivable type, at least 3 due dates in a row, one per month, quarter or year, with one missing period tolerated.
 - **Proposal:** the amount and due day (the most frequent among the last six; a recent change wins ties), the due month for quarterly and yearly ones, and 5 days' grace. It shows the evidence (how many times, from when to when, how many unpaid) and a confidence.
-- **Saving:** the owner checks, edits and saves the proposals into a sheet "Upozornění" in the same spreadsheet. One row per definition: active, tenant, type, amount, repetition, due day, due month, grace days, period last alerted, note. The owner can also edit that sheet directly.
+- **Saving:** the owner checks, edits and saves the proposals into a sheet "Upozornění" in the same spreadsheet. One row per definition: active, tenant, tenant's e-mail address (since [ADR-0010](0010-tenant-emails-in-alert-definitions.md)), type, amount, repetition, due day, due month, grace days, period last alerted, note. The owner can also edit that sheet directly.
 
 ### 2. Apps Script checks daily
 
@@ -33,7 +33,7 @@ A time-driven trigger runs `checkOverdueReceivables` every day at about 7:00. Fo
   1. An e-mail alert to the owner: the tenant, the period, the due date, how many days overdue, and where the row is.
   2. A **draft** e-mail to the tenant, created in the owner's Gmail and **never sent automatically**.
   3. A separate e-mail to the owner with a link to that draft.
-- **Tenant addresses:** "Seznamy", column K, on the same row as the tenant's name in the named range `bereich__odberatelia`. Without an address, no draft is made, and the alert says so.
+- **Tenant addresses:** ~~"Seznamy", column K, on the same row as the tenant's name in the named range `bereich__odberatelia`.~~ Since [ADR-0010](0010-tenant-emails-in-alert-definitions.md): the definition's column "E-mail nájemce". Without an address, no draft is made, and the alert says so.
 - **Once per period:** the period is written to "Upozorněno za období", so each period is alerted once.
 - **If the check cannot run** (a missing sheet or column), it e-mails the owner the reason instead.
 
@@ -56,7 +56,7 @@ The rules (recurrence, overdue check, e-mail texts) are in `packages/rules`, sha
 1. Deploy the script: `npm run build:apps-script`, then `clasp push`.
 2. In the Apps Script editor, run `installDailyOverdueCheck` once and allow the access it asks for.
 3. In the app, open "Upozornění", check the proposals and save them.
-4. Add the tenants' e-mail addresses to "Seznamy", column K.
+4. Add the tenants' e-mail addresses to the definitions' column "E-mail nájemce" ([ADR-0010](0010-tenant-emails-in-alert-definitions.md); formerly "Seznamy", column K).
 
 ## Consequences
 

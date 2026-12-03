@@ -1,7 +1,7 @@
 // Texts of the overdue e-mails (ADR-0006), in Czech. The draft to the tenant is never sent
 // automatically: the owner reviews and sends it.
 import type { AlertDefinition, OverdueResult } from "./alerts";
-import { PERIODS } from "./alerts";
+import { ALERTS, PERIODS } from "./alerts";
 import { type IsoDate, parts } from "./dates";
 
 export type Email = { subject: string; body: string };
@@ -31,7 +31,7 @@ export function ownerAlert(definition: AlertDefinition, result: Overdue, context
     : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
   const draft = context.tenantEmail
     ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.`
-    : `Koncept e-mailu nájemci připravený není: v listu „Seznamy“ ve sloupci K chybí jeho e-mailová adresa.`;
+    : `Koncept e-mailu nájemci připravený není: v listu „${ALERTS.sheetName}“ ve sloupci „${ALERTS.headers.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
   return {
     subject: `Platba po splatnosti: ${definition.counterparty}, ${definition.itemSubtype} ${result.periodKey}`,
     body: [

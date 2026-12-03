@@ -21,6 +21,7 @@ test("adds an alert with every field, checking the values first", async ({ page,
   await expect(form(page).getByRole("heading")).toHaveText("Nové upozornění");
 
   await field(page, "Odběratel (nájemce)").fill("Nájemce C (demo)");
+  await field(page, "E-mail nájemce").fill("najemce.c(at)example.com");
   await field(page, "Typ pohledávky").fill("Služby");
   await field(page, "Částka").fill("1 500,50");
   await field(page, "Opakování").selectOption("quarterly");
@@ -30,16 +31,23 @@ test("adds an alert with every field, checking the values first", async ({ page,
   await field(page, "Upozorněno za období").fill("2026-04");
   await field(page, "Poznámka").fill("čtvrtletní služby");
   await form(page).getByRole("button", { name: "Uložit" }).click();
-  await expect(form(page).locator("small.error")).toHaveText(["Zadejte celé číslo od 1 do 12.", "Zadejte období jako 2026-Q2, nebo pole nechte prázdné."]);
+  await expect(form(page).locator("small.error")).toHaveText([
+    "Zadejte e-mailovou adresu, například najemce@example.com, nebo pole nechte prázdné.",
+    "Zadejte celé číslo od 1 do 12.",
+    "Zadejte období jako 2026-Q2, nebo pole nechte prázdné.",
+  ]);
 
+  await field(page, "E-mail nájemce").fill("najemce.c@example.com");
   await field(page, "Měsíc splatnosti (1–12)").fill("1");
   await field(page, "Upozorněno za období").fill("2026-Q1");
   await form(page).getByRole("checkbox").uncheck();
   await form(page).getByRole("button", { name: "Uložit" }).click();
   await expect(page.getByText("Upozornění pro Nájemce C (demo) bylo přidáno.")).toBeVisible();
   // Stored as given: the period stays text, the amount a number.
-  expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ne", "Nájemce C (demo)", "Služby", 1500.5, "čtvrtletně", 10, 1, 7, "2026-Q1", "čtvrtletní služby"]);
-  await expect(page.locator(".cards li").filter({ hasText: "Nájemce C (demo)" })).toContainText("neaktivní");
+  expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ne", "Nájemce C (demo)", "najemce.c@example.com", "Služby", 1500.5, "čtvrtletně", 10, 1, 7, "2026-Q1", "čtvrtletní služby"]);
+  const card = page.locator(".cards li").filter({ hasText: "Nájemce C (demo)" });
+  await expect(card).toContainText("neaktivní");
+  await expect(card).toContainText("E-mail nájemce: najemce.c@example.com");
 });
 
 // covers: SCN-ALERT-ADD
@@ -80,13 +88,14 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
   await expect(form(page).getByRole("heading")).toHaveText("Úprava upozornění: Nájemce A (demo)");
   await expect(field(page, "Den splatnosti")).toHaveValue("15");
   await field(page, "Částka").fill("16000");
+  await field(page, "E-mail nájemce").fill("novy.najemce@example.com");
   await field(page, "Tolerance (dny)").fill("12");
   await field(page, "Upozorněno za období").fill("2026-03");
   await field(page, "Poznámka").fill("nová nájemní smlouva");
   await form(page).getByRole("button", { name: "Uložit" }).click();
 
   await expect(page.getByText("Upozornění pro Nájemce A (demo) bylo uloženo.")).toBeVisible();
-  expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "Nájemné", 16000, "měsíčně", 15, "", 12, "2026-03", "nová nájemní smlouva"]);
+  expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "novy.najemce@example.com", "Nájemné", 16000, "měsíčně", 15, "", 12, "2026-03", "nová nájemní smlouva"]);
   // 12 days' grace: on 25 April the April deadline is still ahead, so March is checked, and the
   // edited "Upozorněno za období" says March was already alerted.
   await expect(card).toContainText("2026-03: upozornění už bylo odesláno.");

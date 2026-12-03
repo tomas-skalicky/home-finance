@@ -202,3 +202,19 @@ export async function deleteRow(accessToken: string, spreadsheetId: string, shee
     { deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: rowNumber - 1, endIndex: rowNumber } } },
   ]);
 }
+
+export type GridRange = { sheetId: number; startRowIndex?: number; endRowIndex?: number; startColumnIndex?: number; endColumnIndex?: number };
+export type NamedRange = { namedRangeId: string; name: string; range: GridRange };
+
+// The spreadsheet's sheets (ID and title) and its named ranges, e.g. the lists in "Seznamy".
+export async function getNamedRanges(
+  accessToken: string,
+  spreadsheetId: string,
+): Promise<{ sheets: { sheetId: number; title: string }[]; namedRanges: NamedRange[] }> {
+  const query = new URLSearchParams({ fields: "sheets.properties(sheetId,title),namedRanges" });
+  const data = await getJson<{ sheets?: { properties: { sheetId: number; title: string } }[]; namedRanges?: NamedRange[] }>(
+    accessToken,
+    `${BASE_URL}/${encodeURIComponent(spreadsheetId)}?${query}`,
+  );
+  return { sheets: (data.sheets ?? []).map((s) => s.properties), namedRanges: data.namedRanges ?? [] };
+}

@@ -7,12 +7,11 @@ import {
   DEMO_RECEIVABLES_HEADERS,
   DEMO_RECEIVABLES_ROWS,
   dateSerial,
-  DEMO_TENANT_EMAILS,
   demoSetupRequests,
   demoSpreadsheetBody,
   listColumns,
 } from "./demoSpreadsheet";
-import { TENANT_EMAILS, detectExtraColumns, proposeRecurring, readReceivables } from "@home-finance/rules";
+import { detectExtraColumns, proposeAlerts, proposeRecurring, readReceivables } from "@home-finance/rules";
 
 // covers: SCN-DEMO
 describe("demo spreadsheet", () => {
@@ -72,12 +71,18 @@ describe("demo spreadsheet", () => {
 
 // covers: SCN-DEMO, SCN-ALERT-PROPOSE
 describe("demo for alerts", () => {
-  it("puts the tenants in column J and their e-mails in column K of Seznamy", () => {
+  it("puts the tenants in column J of Seznamy, without e-mail addresses (those are in Upozornění)", () => {
     const columns = listColumns();
-    expect(columns[9]!.rangeName).toBe(TENANT_EMAILS.namesRangeName);
-    expect(columns[10]!.rangeName).toBeNull();
-    expect(columns[10]!.values).toEqual(columns[9]!.values.map((name) => DEMO_TENANT_EMAILS[name]));
-    expect(demoSpreadsheetBody().sheets[2]!.properties.title).toBe("Seznamy");
+    expect(columns[9]!.rangeName).toBe("bereich__odberatelia");
+    expect(columns.every((c) => c.values.every((v) => !v.includes("@")))).toBe(true);
+    expect(demoSpreadsheetBody().sheets.map((s) => s.properties.title)).toEqual(["Příjmy a výdaje", "Pohledávky a závazky", "Seznamy"]);
+  });
+
+  it("has a liability to a tenant that gets no proposal", () => {
+    const result = readReceivables(DEMO_RECEIVABLES_HEADERS, DEMO_RECEIVABLES_ROWS, detectExtraColumns(DEMO_RECEIVABLES_HEADERS), 7);
+    const proposals = proposeAlerts({ rows: result.ok ? result.rows : [], saved: [], defaultSubtype: "Nájemné" });
+    expect(DEMO_LISTS["bereich__odberatelia"]).toContain("Nájemce D (demo)");
+    expect(proposals.map((p) => p.counterparty)).toEqual(["Nájemce A (demo)", "Nájemce B (demo)", "Nájemce C (demo)"]);
   });
 
   it("has two monthly rents the alerts propose", () => {

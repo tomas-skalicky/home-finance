@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Overdue-receivable alerts (ADR-0006): proposes alert definitions (at least one per tenant) from
-// "Pohledávky a závazky", lets the user check and save them, add and edit definitions with every
-// field, switch them off or delete them, and shows what the daily Apps Script job would do today
-// for each saved one. Everything is computed in the browser.
+// the owner's receivables in "Pohledávky a závazky" (never from liabilities), lets the user check and
+// save them, add and edit definitions with every field (including the tenant's e-mail address,
+// ADR-0010), switch them off or delete them, and shows what the daily Apps Script job would do today
+// for each saved one, a page at a time. Everything is computed in the browser.
 import {
   type AlertDefinition,
   type ExtraColumns,
@@ -11,7 +12,7 @@ import {
   type Proposal,
   checkOverdue,
   detectExtraColumns,
-  parseAmount,
+  parseDefinitionInput,
   proposeAlerts,
   toIso,
 } from "@home-finance/rules";
@@ -20,6 +21,7 @@ import { useI18n } from "vue-i18n";
 import {
   DefinitionMovedError,
   type ReceivablesSheet,
+  addMissingHeaders,
   type SavedDefinitions,
   deleteDefinition,
   setDefinitionActive,
@@ -31,9 +33,12 @@ import {
   saveDefinitions,
   updateDefinition,
 } from "../alerts/alertsData";
+import { definitionErrorText } from "../alerts/definitionErrors";
 import AlertForm from "../components/AlertForm.vue";
+import Pager from "../components/Pager.vue";
 import SessionError from "../components/SessionError.vue";
 import { LOCALE_TAGS, currentLocale } from "../i18n";
+import { usePagination } from "../pagination";
 import { useSession } from "../session";
 
 defineProps<{ title: string }>();
@@ -45,6 +50,8 @@ const sheet = ref<ReceivablesSheet | null>(null);
 const extra = reactive<ExtraColumns>({ dueDate: null, amount: null, paid: null });
 const saved = ref<SavedDefinitions>({ exists: false, definitions: [], missingHeaders: [], header: [] });
 type SavedDefinition = SavedDefinitions["definitions"][number];
+const savedList = computed(() => saved.value.definitions);
+const savedPages = usePagination(savedList);
 const confirmDelete = ref<SavedDefinition | null>(null);
 const manageStatus = ref<string | null>(null);
 
@@ -80,7 +87,6 @@ function remove(definition: SavedDefinition) {
   const id = spreadsheet.value!.id;
   manage(() => deleteDefinition(withToken, id, saved.value.header, definition), t("alerts.deleted", { tenant: definition.counterparty }));
 }
-const emails = ref(new Map<string, string>());
 const tenantNames = ref<string[]>([]);
 const receivableTypes = ref<string[]>([]);
 // The add or edit form; a proposal can be opened in it too.
@@ -107,15 +113,26 @@ function onFormSave(definition: AlertDefinition) {
     formState.value = null;
     return;
   }
-  const exists = saved.value.exists;
-  manage(() => saveDefinitions(withToken, id, exists, [definition]), t("alerts.added", { tenant: definition.counterparty }));
+  const header = saved.value.exists ? saved.value.header : null;
+  manage(() => saveDefinitions(withToken, id, header, [definition]), t("alerts.added", { tenant: definition.counterparty }));
   formState.value = null;
 }
 const problem = ref<string | null>(null);
 const savedCount = ref<number | null>(null);
 
 // Editable proposals; numbers are edited as text and checked on save.
-type Editable = { selected: boolean; proposal: Proposal; amount: string; period: Period; dueDay: string; dueMonth: string; graceDays: string; note: string; errors: Record<string, string> };
+type Editable = {
+  selected: boolean;
+  proposal: Proposal;
+  tenantEmail: string;
+  amount: string;
+  period: Period;
+  dueDay: string;
+  dueMonth: string;
+  graceDays: string;
+  note: string;
+  errors: Record<string, string>;
+};
 const editable = ref<Editable[]>([]);
 
 const today = (() => {
@@ -147,12 +164,12 @@ function rebuildProposals() {
   }
   editable.value = proposeAlerts({
     rows: result.rows,
-    tenants: tenantNames.value,
     saved: saved.value.definitions,
     defaultSubtype: receivableTypes.value[0] ?? "Nájemné",
   }).map((proposal) => ({
       selected: proposal.confidence === "high",
       proposal,
+      tenantEmail: proposal.tenantEmail,
       amount: proposal.amount === null ? "" : String(proposal.amount),
       period: proposal.period,
       dueDay: String(proposal.dueDay),
@@ -178,8 +195,7 @@ function load() {
     sheet.value = receivablesSheet;
     Object.assign(extra, detectExtraColumns(receivablesSheet.header));
     saved.value = definitions;
-    emails.value = tenants.emails;
-    tenantNames.value = tenants.names;
+    tenantNames.value = tenants;
     receivableTypes.value = types;
     if (definitions.missingHeaders.length > 0) {
       problem.value = t("alerts.missingSheetHeaders", { headers: definitions.missingHeaders.join(", ") });
@@ -191,34 +207,34 @@ function load() {
 watch([() => token.value !== null, spreadsheetVersion], () => void load(), { immediate: true });
 watch(() => [extra.dueDate, extra.amount, extra.paid], rebuildProposals);
 
-function wholeNumber(text: string, min: number, max: number): number | null {
-  const value = parseAmount(text);
-  return value !== null && Number.isInteger(value) && value >= min && value <= max ? value : null;
-}
-
 function toDefinition(item: Editable): AlertDefinition | null {
-  item.errors = {};
-  const dueDay = wholeNumber(item.dueDay, 1, 31);
-  const graceDays = wholeNumber(item.graceDays, 0, 60);
-  const dueMonth = item.period === "monthly" ? null : wholeNumber(item.dueMonth, 1, 12);
-  const amount = item.amount.trim() === "" ? null : parseAmount(item.amount);
-  if (dueDay === null) item.errors.dueDay = t("alerts.invalidNumber", { min: 1, max: 31 });
-  if (graceDays === null) item.errors.graceDays = t("alerts.invalidNumber", { min: 0, max: 60 });
-  if (item.period !== "monthly" && dueMonth === null) item.errors.dueMonth = t("alerts.invalidNumber", { min: 1, max: 12 });
-  if (item.amount.trim() !== "" && amount === null) item.errors.amount = t("alerts.invalidAmount");
-  if (Object.keys(item.errors).length > 0) return null;
-  return {
+  const result = parseDefinitionInput({
     active: true,
     counterparty: item.proposal.counterparty,
+    tenantEmail: item.tenantEmail,
     itemSubtype: item.proposal.itemSubtype,
-    amount,
+    amount: item.amount,
     period: item.period,
-    dueDay: dueDay!,
-    dueMonth,
-    graceDays: graceDays!,
+    dueDay: item.dueDay,
+    dueMonth: item.dueMonth,
+    graceDays: item.graceDays,
     lastAlertedPeriod: "",
-    note: item.note.trim(),
-  };
+    note: item.note,
+  });
+  item.errors = result.ok ? {} : Object.fromEntries(Object.entries(result.errors).map(([field, error]) => [field, definitionErrorText(t, error!)]));
+  return result.ok ? result.definition : null;
+}
+
+// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail nájemce", ADR-0010).
+function fixHeaders() {
+  if (!spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  const { header, missingHeaders } = saved.value;
+  void run(async () => {
+    await addMissingHeaders(withToken, id, header, missingHeaders);
+    await load();
+    manageStatus.value = t("alerts.headersAdded");
+  });
 }
 
 const selectedCount = computed(() => editable.value.filter((e) => e.selected).length);
@@ -229,9 +245,9 @@ function save() {
   const definitions = chosen.map(toDefinition);
   if (definitions.some((d) => d === null)) return;
   const id = spreadsheet.value.id;
-  const exists = saved.value.exists;
+  const header = saved.value.exists ? saved.value.header : null;
   void run(async () => {
-    await saveDefinitions(withToken, id, exists, definitions as AlertDefinition[]);
+    await saveDefinitions(withToken, id, header, definitions as AlertDefinition[]);
     const count = definitions.length;
     await load();
     savedCount.value = count;
@@ -287,6 +303,9 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
     <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
     <SessionError :error="error" />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
+    <p v-if="saved.missingHeaders.length > 0" class="actions">
+      <button type="button" :disabled="busy" @click="fixHeaders">{{ t("alerts.addMissingHeaders") }}</button>
+    </p>
     <p v-if="receivables && !receivables.ok" class="error" role="alert">
       {{ t("list.missingHeaders", { sheet: "Pohledávky a závazky", headers: receivables.missingHeaders.join(", ") }) }}
     </p>
@@ -311,14 +330,14 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         <p v-if="manageStatus" class="ok" role="status">{{ manageStatus }}</p>
         <p v-if="saved.definitions.length === 0" class="hint">{{ t("alerts.none") }}</p>
         <ul v-else class="cards">
-          <li v-for="definition in saved.definitions" :key="definition.rowNumber">
+          <li v-for="definition in savedPages.visible.value" :key="definition.rowNumber">
             <strong>{{ definition.counterparty }}</strong> · {{ definition.itemSubtype }} ·
             {{ formatAmount(definition.amount) }} · {{ t(`alerts.period.${definition.period}`) }}, {{ t("alerts.field.dueDay").toLowerCase() }} {{ definition.dueDay }}
             <br />
             <span class="hint">{{ statusText(definition) }}</span>
             <br />
-            <small :class="emails.get(definition.counterparty) ? 'ok' : 'missing'">
-              {{ emails.get(definition.counterparty) ? t("alerts.email.ok", { email: emails.get(definition.counterparty) }) : t("alerts.email.missing") }}
+            <small :class="definition.tenantEmail ? 'ok' : 'missing'">
+              {{ definition.tenantEmail ? t("alerts.email.ok", { email: definition.tenantEmail }) : t("alerts.email.missing") }}
             </small>
             <p v-if="definition.note" class="hint">{{ definition.note }}</p>
             <p class="actions">
@@ -335,6 +354,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             </div>
           </li>
         </ul>
+        <Pager v-if="saved.definitions.length > 0" :pagination="savedPages" :label="t('list.pager')" />
       </section>
 
       <section aria-labelledby="alert-proposals">
@@ -347,15 +367,14 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
               <strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}
               <span :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">({{ t(`alerts.confidence.${item.proposal.confidence}`) }})</span>
             </label>
-            <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, note: item.note })">{{ t("alerts.openInForm") }}</button>
-            <p class="hint">
-              {{ evidenceText(item.proposal) }}
-              <br />
-              <small :class="emails.get(item.proposal.counterparty) ? 'ok' : 'missing'">
-                {{ emails.get(item.proposal.counterparty) ? t("alerts.email.ok", { email: emails.get(item.proposal.counterparty) }) : t("alerts.email.missing") }}
-              </small>
-            </p>
+            <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">{{ t("alerts.openInForm") }}</button>
+            <p class="hint">{{ evidenceText(item.proposal) }}</p>
             <div class="fields">
+              <label>
+                <span>{{ t("alerts.form.tenantEmail") }}</span>
+                <input v-model="item.tenantEmail" type="email" autocomplete="off" :aria-invalid="item.errors.tenantEmail ? 'true' : undefined" />
+                <small v-if="item.errors.tenantEmail" class="error">{{ item.errors.tenantEmail }}</small>
+              </label>
               <label>
                 <span>{{ t("alerts.field.amount") }}</span>
                 <input v-model="item.amount" type="text" inputmode="decimal" :aria-invalid="item.errors.amount ? 'true' : undefined" />

@@ -7,14 +7,14 @@ type Grid = unknown[][];
 type Sent = { to: string; subject: string; body: string };
 
 const RECEIVABLES_HEADER = ["Datum vzniku", "Pohledávka / Závazek", "Typ pohledávky / závazku", "Odběratel / Dodavatel", "Druh pohledávky / závazku", "Částka", "Splatnost", "Uhrazeno"];
-const ALERTS_HEADER = ["Aktivní", "Odběratel", "Typ pohledávky", "Částka", "Opakování", "Den splatnosti", "Měsíc splatnosti", "Tolerance (dny)", "Upozorněno za období", "Poznámka"];
+const ALERTS_HEADER = ["Aktivní", "Odběratel", "E-mail nájemce", "Typ pohledávky", "Částka", "Opakování", "Den splatnosti", "Měsíc splatnosti", "Tolerance (dny)", "Upozorněno za období", "Poznámka"];
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 const rent = (tenant: string, due: Date, paid: string) => [due, "Pohledávka", "Nájemné", tenant, "Krátkodobá", 15000, due, paid];
 
 type Push = { url: string; body: Record<string, unknown> };
 
-function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withEmails?: boolean; properties?: Record<string, string>; pushStatus?: number; pushError?: string; updates?: unknown } = {}) {
+function setup(options: { alerts?: Grid | null; receivables?: Grid | null; properties?: Record<string, string>; pushStatus?: number; pushError?: string; updates?: unknown } = {}) {
   const sheets: Record<string, Grid> = {};
   const blank = () => ["", "", "", "", "", "", "", ""];
   sheets["Pohledávky a závazky"] = options.receivables === undefined
@@ -29,17 +29,17 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
   if (options.alerts !== null) {
     sheets["Upozornění"] = options.alerts ?? [
       ALERTS_HEADER,
-      ["ano", "Nájemce A", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""],
-      ["ano", "Nájemce B", "Nájemné", 15000, "měsíčně", 10, "", 5, "", ""],
-      ["ano", "Nájemce C", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""],
-      ["ne", "Nájemce D", "Nájemné", 15000, "měsíčně", 1, "", 5, "", ""],
+      ["ano", "Nájemce A", "a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""],
+      ["ano", "Nájemce B", "b@example.com", "Nájemné", 15000, "měsíčně", 10, "", 5, "", ""],
+      ["ano", "Nájemce C", "", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""],
+      ["ne", "Nájemce D", "d@example.com", "Nájemné", 15000, "měsíčně", 1, "", 5, "", ""],
     ];
   }
-  sheets["Seznamy"] = [["Odběratelé", "E-mail"], ["Nájemce A"], ["Nájemce B"], ["Nájemce C"]].map((r) => {
+  // The old place of the tenants' e-mails ("Seznamy", column K, before ADR-0010): no longer read.
+  sheets["Seznamy"] = [["Odběratelé", "E-mail"], ["Nájemce A", "old-a@example.com"], ["Nájemce C", "old-c@example.com"]].map((r) => {
     const row: unknown[] = Array(11).fill("");
     row[9] = r[0];
-    if (options.withEmails !== false && r[0] === "Nájemce A") row[10] = "a@example.com";
-    if (options.withEmails !== false && r[0] === "Nájemce B") row[10] = "b@example.com";
+    row[10] = r[1];
     return row;
   });
 
@@ -82,7 +82,7 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
       getActive: () => ({
         getSheetByName: sheet,
         getUrl: () => "https://docs.google.com/spreadsheets/d/demo",
-        getRangeByName: (name: string) => (name === "bereich__odberatelia" ? range(sheets["Seznamy"]!, 2, 10, 3, 1) : null),
+        getRangeByName: (name: string) => (name === "bereich__odberatelia" ? range(sheets["Seznamy"]!, 2, 10, 2, 1) : null),
       }),
     },
     Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
@@ -156,9 +156,10 @@ describe("daily overdue check", () => {
     expect(env.mails[1]!.body).toContain("https://mail.google.com/mail/#drafts?compose=msg-1");
     // Tenant C has no e-mail address and no receivable for April.
     expect(env.mails[2]!.body).toContain("chybí, takže úhradu nelze ověřit");
-    expect(env.mails[2]!.body).toContain("chybí jeho e-mailová adresa");
+    expect(env.mails[2]!.body).toContain("ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
 
     expect(env.drafts).toHaveLength(1);
+    // From the definition's "E-mail nájemce", not from the old column K of "Seznamy".
     expect(env.drafts[0]!.mime).toContain("To: a@example.com");
     expect(env.drafts[0]!.mime).toContain(`Subject: =?UTF-8?B?${Buffer.from("Připomenutí platby: Nájemné za 2026-04").toString("base64")}?=`);
     const body = Buffer.from(env.drafts[0]!.mime.split("\r\n\r\n")[1]!, "base64").toString("utf8");
@@ -168,9 +169,9 @@ describe("daily overdue check", () => {
   it("records the alerted period and alerts each period only once", () => {
     env.run(d(2026, 4, 25));
     // Written as text, so Sheets keeps "2026-04" instead of turning it into a date.
-    expect(env.sheets["Upozornění"]![1]![8]).toBe("2026-04");
-    expect(env.sheets["Upozornění"]![3]![8]).toBe("2026-04");
-    expect(env.sheets["Upozornění"]![2]![8]).toBe("");
+    expect(env.sheets["Upozornění"]![1]![9]).toBe("2026-04");
+    expect(env.sheets["Upozornění"]![3]![9]).toBe("2026-04");
+    expect(env.sheets["Upozornění"]![2]![9]).toBe("");
     env.run(d(2026, 4, 26));
     expect(env.mails).toHaveLength(3);
     expect(env.drafts).toHaveLength(1);
@@ -182,6 +183,26 @@ describe("daily overdue check", () => {
     // 9 April: April's deadlines are ahead and March is paid by everyone; D is inactive.
     env.run(d(2026, 4, 9));
     expect(env.mails).toEqual([]);
+  });
+
+  it("makes no draft when the tenant's e-mail address is not one", () => {
+    const typo = setup();
+    typo.sheets["Upozornění"]![1]![2] = "a(at)example.com";
+    typo.run(d(2026, 4, 25));
+    expect(typo.drafts).toEqual([]);
+    expect(typo.mails.map((m) => m.subject)).toEqual(["Platba po splatnosti: Nájemce A, Nájemné 2026-04", "Platba po splatnosti: Nájemce C, Nájemné 2026-04"]);
+    expect(typo.mails[0]!.body).toContain("ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
+    expect(typo.logs).toContain('Nájemce A: "a(at)example.com" is not an e-mail address => no draft');
+  });
+
+  it("tells the owner when the alerts sheet lacks the e-mail column (sheets made before ADR-0010)", () => {
+    const older = setup();
+    older.sheets["Upozornění"] = older.sheets["Upozornění"]!.map((r) => r.filter((_, i) => i !== 2));
+    older.run(d(2026, 4, 25));
+    expect(older.drafts).toEqual([]);
+    expect(older.mails).toEqual([
+      expect.objectContaining({ subject: "Kontrola plateb po splatnosti neproběhla", body: expect.stringContaining("List „Upozornění“ nemá sloupce: E-mail nájemce.") }),
+    ]);
   });
 
   it("does nothing without the alerts sheet", () => {

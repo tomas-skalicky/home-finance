@@ -1,18 +1,13 @@
 // The demo spreadsheet (ADR-0001, section 6): the structure the app and Apps Script rely on, with
 // made-up data only. Required headers and named ranges come from @home-finance/rules, so the demo
 // always matches the rules. The other columns (date, amount, …) are an assumed layout for testing.
-import { INCOME_EXPENSES, RECEIVABLES_PAYABLES, TENANT_EMAILS } from "@home-finance/rules";
+// The sheet "Upozornění" is not part of the demo: the app creates it when the first alert is saved,
+// and the tenants' e-mail addresses are entered there (ADR-0010).
+import { INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES } from "@home-finance/rules";
 
 export const DEMO_TITLE = "Domácí finance – demo (vymyšlená data)";
-// Same name as in the real spreadsheet; tenant e-mails are in its column K (ADR-0006).
-export const LISTS_SHEET = TENANT_EMAILS.sheetName;
-export const EMAIL_HEADER = "E-mail odběratele";
-// Made-up addresses on the reserved example.com domain.
-export const DEMO_TENANT_EMAILS: Record<string, string> = {
-  "Nájemce A (demo)": "najemce.a@example.com",
-  "Nájemce B (demo)": "najemce.b@example.com",
-  "Nájemce C (demo)": "najemce.c@example.com",
-};
+export const LISTS_SHEET = LISTS.sheetName;
+const TENANTS_RANGE = "bereich__odberatelia";
 
 // Values of every named range the rules use, plus the two top-level type lists.
 export const DEMO_LISTS: Record<string, string[]> = {
@@ -27,9 +22,10 @@ export const DEMO_LISTS: Record<string, string[]> = {
   "bereich__druhy_zavierkovy": ["Odpisy", "Časové rozlišení"],
   "bereich__pohladavka_alebo_zavazok": ["Pohledávka", "Závazek"],
   "bereich__typy_pohladavok": ["Nájemné", "Služby", "Vyúčtování"],
-  "bereich__typy_zavazkov": ["Energie", "Správa domu", "Opravy"],
-  "bereich__odberatelia": ["Nájemce A (demo)", "Nájemce B (demo)", "Nájemce C (demo)"],
-  "bereich__dodavatelia": ["Energie Demo s.r.o.", "Správa Demo a.s."],
+  "bereich__typy_zavazkov": ["Energie", "Správa domu", "Opravy", "Vrácení kauce"],
+  "bereich__odberatelia": ["Nájemce A (demo)", "Nájemce B (demo)", "Nájemce C (demo)", "Nájemce D (demo)"],
+  // Tenant D moved out and is owed the deposit back: a counterparty of a liability too.
+  "bereich__dodavatelia": ["Energie Demo s.r.o.", "Správa Demo a.s.", "Nájemce D (demo)"],
   "bereich__druhy_pohladavok": ["Krátkodobá", "Dlouhodobá"],
   "bereich__druhy_zavazkov": ["Krátkodobý", "Dlouhodobý"],
 };
@@ -66,6 +62,8 @@ export const DEMO_RECEIVABLES_ROWS: (string | number)[][] = [
   ["2026-04-20", "Pohledávka", "Vyúčtování", "Nájemce B (demo)", "Krátkodobá", 2200, "2026-05-31", "ne"],
   // A new tenant with a single receivable: no regular series yet, so the alerts propose a starting point.
   rent("Nájemce C (demo)", "2026-04", 5, 9000, "ano"),
+  // The owner's liability to a former tenant: never a reason for an alert.
+  ["2026-03-31", "Závazek", "Vrácení kauce", "Nájemce D (demo)", "Krátkodobý", 30000, "2026-04-30", "ne"],
 ];
 
 const INCOME_ID = 1;
@@ -98,14 +96,12 @@ function withTitle(title: string, headerRowNumber: number, headers: string[], da
   return [[title], ...blank, headers, ...data];
 }
 
-// Columns of the lists sheet: every list in its own column, with the tenants in J and their e-mails
-// in K, like the real spreadsheet.
-export function listColumns(): { header: string; values: string[]; rangeName: string | null }[] {
-  const tenants = TENANT_EMAILS.namesRangeName;
-  const others = Object.keys(DEMO_LISTS).filter((name) => name !== tenants);
+// Columns of the lists sheet: every list in its own column, with the tenants in J like the real
+// spreadsheet.
+export function listColumns(): { header: string; values: string[]; rangeName: string }[] {
+  const others = Object.keys(DEMO_LISTS).filter((name) => name !== TENANTS_RANGE);
   const column = (name: string) => ({ header: name, values: DEMO_LISTS[name]!, rangeName: name });
-  const emails = { header: EMAIL_HEADER, values: DEMO_LISTS[tenants]!.map((t) => DEMO_TENANT_EMAILS[t] ?? ""), rangeName: null };
-  return [...others.slice(0, 9).map(column), column(tenants), emails, ...others.slice(9).map(column)];
+  return [...others.slice(0, 9).map(column), column(TENANTS_RANGE), ...others.slice(9).map(column)];
 }
 
 // Body of spreadsheets.create.
@@ -135,20 +131,14 @@ export function demoSpreadsheetBody() {
 // Requests for spreadsheets.batchUpdate after creation: named ranges for every list, and dropdowns
 // on the type columns that start each dependent chain.
 export function demoSetupRequests() {
-  const namedRanges = listColumns().flatMap(({ rangeName, values }, column) =>
-    rangeName
-      ? [
-          {
-            addNamedRange: {
-              namedRange: {
-                name: rangeName,
-                range: { sheetId: LISTS_ID, startRowIndex: 1, endRowIndex: 1 + values.length, startColumnIndex: column, endColumnIndex: column + 1 },
-              },
-            },
-          },
-        ]
-      : [],
-  );
+  const namedRanges = listColumns().map(({ rangeName, values }, column) => ({
+    addNamedRange: {
+      namedRange: {
+        name: rangeName,
+        range: { sheetId: LISTS_ID, startRowIndex: 1, endRowIndex: 1 + values.length, startColumnIndex: column, endColumnIndex: column + 1 },
+      },
+    },
+  }));
   const dropdown = (sheetId: number, headerRowNumber: number, columnIndex: number, rangeName: string) => ({
     setDataValidation: {
       range: { sheetId, startRowIndex: headerRowNumber, endRowIndex: headerRowNumber + 500, startColumnIndex: columnIndex, endColumnIndex: columnIndex + 1 },

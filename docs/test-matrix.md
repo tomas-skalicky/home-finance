@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 12
+    "Two or more layers" : 15
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -22,15 +22,18 @@ pie showData title Scenarios by automated test layers
 | [SCN-LANGUAGE](business-logic.md#scn-language-switch-language): Switch language | ✅ 1 | — | ✅ 1 | ✅ |
 | [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | — | — | ✅ 1 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
+| [SCN-PAGINATION](business-logic.md#scn-pagination-pages-of-a-list): Pages of a list | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 3 | — | ✅ 3 | ✅ |
 | [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
+| [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | — | — | ✅ 3 | ✅ |
+| [SCN-LISTS-EDIT](business-logic.md#scn-lists-edit-edit-the-dropdown-lists): Edit the dropdown lists | ✅ 1 | — | ✅ 4 | ✅ |
 | [SCN-ONEDIT](business-logic.md#scn-onedit-dependent-dropdowns-when-editing-the-sheet): Dependent dropdowns when editing the sheet | ✅ 4 | ✅ 3 | — | ✅ |
-| [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 5 | — | ✅ 3 | ✅ |
-| [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alert-definitions): Save alert definitions | ✅ 1 | — | ✅ 2 | ✅ |
-| [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert-definition): Add an alert definition | — | — | ✅ 3 | ✅ |
+| [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 5 | — | ✅ 4 | ✅ |
+| [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alert-definitions): Save alert definitions | ✅ 2 | — | ✅ 3 | ✅ |
+| [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert-definition): Add an alert definition | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-ALERT-EDIT](business-logic.md#scn-alert-edit-edit-an-alert-definition): Edit an alert definition | ✅ 1 | — | ✅ 1 | ✅ |
 | [SCN-ALERT-MANAGE](business-logic.md#scn-alert-manage-switch-off-or-delete-an-alert): Switch off or delete an alert | — | — | ✅ 1 | ✅ |
 | [SCN-OVERDUE-CHECK](business-logic.md#scn-overdue-check-decide-whether-a-receivable-is-overdue): Decide whether a receivable is overdue | ✅ 3 | ✅ 1 | ✅ 1 | ✅ |
@@ -64,8 +67,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-DEMO: Create the demo spreadsheet
 
-- Unit: [demo spreadsheet](../app/src/demo/demoSpreadsheet.test.ts#L18) (`app/src/demo/demoSpreadsheet.test.ts`)
-- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L74) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [demo spreadsheet](../app/src/demo/demoSpreadsheet.test.ts#L17) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L73) (`app/src/demo/demoSpreadsheet.test.ts`)
 - End-to-end: [creates the demo spreadsheet and selects it](../e2e/settings.spec.ts#L38) (`e2e/settings.spec.ts`)
 
 ### SCN-LANGUAGE: Switch language
@@ -75,20 +78,27 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-SESSION-EXPIRED: Expired sign-in
 
-- End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L46) (`e2e/lists.spec.ts`)
+- End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L71) (`e2e/lists.spec.ts`)
 
 ### SCN-LIST: Browse and search a sheet
 
 - End-to-end: [lists income and expenses with search](../e2e/lists.spec.ts#L4) (`e2e/lists.spec.ts`)
-- End-to-end: [lists receivables and payables](../e2e/lists.spec.ts#L20) (`e2e/lists.spec.ts`)
+- End-to-end: [lists receivables and payables, the last page of 10 rows first](../e2e/lists.spec.ts#L20) (`e2e/lists.spec.ts`)
+
+### SCN-PAGINATION: Pages of a list
+
+- Unit: [pagination](../app/src/pagination.test.ts#L8) (`app/src/pagination.test.ts`)
+- End-to-end: [lists receivables and payables, the last page of 10 rows first](../e2e/lists.spec.ts#L20) (`e2e/lists.spec.ts`)
+- End-to-end: [searches across all pages and shows the newest matches first](../e2e/lists.spec.ts#L43) (`e2e/lists.spec.ts`)
+- End-to-end: [pages a long list, the last page of 10 items first](../e2e/listsAndOtherSheets.spec.ts#L80) (`e2e/listsAndOtherSheets.spec.ts`)
 
 ### SCN-SHEET-STRUCTURE: Missing sheet or column
 
 - Unit: [columnNumberToLetter](../packages/rules/src/columns.test.ts#L5) (`packages/rules/src/columns.test.ts`)
 - Unit: [normalizeHeader](../packages/rules/src/columns.test.ts#L25) (`packages/rules/src/columns.test.ts`)
 - Unit: [findColumns](../packages/rules/src/columns.test.ts#L37) (`packages/rules/src/columns.test.ts`)
-- End-to-end: [names a missing column](../e2e/lists.spec.ts#L28) (`e2e/lists.spec.ts`)
-- End-to-end: [names a missing sheet](../e2e/lists.spec.ts#L37) (`e2e/lists.spec.ts`)
+- End-to-end: [names a missing column](../e2e/lists.spec.ts#L53) (`e2e/lists.spec.ts`)
+- End-to-end: [names a missing sheet](../e2e/lists.spec.ts#L62) (`e2e/lists.spec.ts`)
 
 ### SCN-VALIDATE-DATA: Validation results
 
@@ -107,13 +117,27 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-EDIT-ROW: Edit a row
 
-- End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L40) (`e2e/editDelete.spec.ts`)
-- End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L58) (`e2e/editDelete.spec.ts`)
-- End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L73) (`e2e/editDelete.spec.ts`)
+- End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L43) (`e2e/editDelete.spec.ts`)
+- End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L61) (`e2e/editDelete.spec.ts`)
+- End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L76) (`e2e/editDelete.spec.ts`)
 
 ### SCN-DELETE-ROW: Delete a row
 
-- End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L86) (`e2e/editDelete.spec.ts`)
+- End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L89) (`e2e/editDelete.spec.ts`)
+
+### SCN-OTHER-SHEETS: Any other sheet
+
+- End-to-end: [lists, adds, edits and deletes rows of a sheet without a page of its own](../e2e/listsAndOtherSheets.spec.ts#L100) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [reads another sheet from the header row the owner picks](../e2e/listsAndOtherSheets.spec.ts#L142) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [says when there is no other sheet](../e2e/listsAndOtherSheets.spec.ts#L154) (`e2e/listsAndOtherSheets.spec.ts`)
+
+### SCN-LISTS-EDIT: Edit the dropdown lists
+
+- Unit: [list items](../packages/rules/src/lists.test.ts#L5) (`packages/rules/src/lists.test.ts`)
+- End-to-end: [adds, renames and deletes items of a dropdown list, changing only its named range](../e2e/listsAndOtherSheets.spec.ts#L13) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [offers an added list item in the dropdowns of the records](../e2e/listsAndOtherSheets.spec.ts#L47) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [keeps the last item of a list and refuses a change when the list changed meanwhile](../e2e/listsAndOtherSheets.spec.ts#L61) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [pages a long list, the last page of 10 items first](../e2e/listsAndOtherSheets.spec.ts#L80) (`e2e/listsAndOtherSheets.spec.ts`)
 
 ### SCN-ONEDIT: Dependent dropdowns when editing the sheet
 
@@ -127,57 +151,61 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
-- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L74) (`app/src/demo/demoSpreadsheet.test.ts`)
-- Unit: [detectExtraColumns and readReceivables](../packages/rules/src/alerts.test.ts#L30) (`packages/rules/src/alerts.test.ts`)
-- Unit: [proposeRecurring](../packages/rules/src/alerts.test.ts#L68) (`packages/rules/src/alerts.test.ts`)
-- Unit: [proposeAlerts](../packages/rules/src/alerts.test.ts#L208) (`packages/rules/src/alerts.test.ts`)
+- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L73) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [detectExtraColumns and readReceivables](../packages/rules/src/alerts.test.ts#L34) (`packages/rules/src/alerts.test.ts`)
+- Unit: [proposeRecurring](../packages/rules/src/alerts.test.ts#L72) (`packages/rules/src/alerts.test.ts`)
+- Unit: [proposeAlerts](../packages/rules/src/alerts.test.ts#L229) (`packages/rules/src/alerts.test.ts`)
 - Unit: [dates](../packages/rules/src/dates.test.ts#L5) (`packages/rules/src/dates.test.ts`)
-- End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L62) (`e2e/alertDefinitions.spec.ts`)
-- End-to-end: [proposes the recurring rents with evidence and e-mail](../e2e/alerts.spec.ts#L11) (`e2e/alerts.spec.ts`)
-- End-to-end: [lets the user pick the paid column when detection is wrong](../e2e/alerts.spec.ts#L68) (`e2e/alerts.spec.ts`)
+- End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L70) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [proposes the recurring rents with evidence, never the owner](../e2e/alerts.spec.ts#L11) (`e2e/alerts.spec.ts`)
+- End-to-end: [lets the user pick the paid column when detection is wrong](../e2e/alerts.spec.ts#L80) (`e2e/alerts.spec.ts`)
+- End-to-end: [offers a tenant](../e2e/alerts.spec.ts#L92) (`e2e/alerts.spec.ts`)
 
 ### SCN-ALERT-SAVE: Save alert definitions
 
-- Unit: [definitions sheet](../packages/rules/src/alerts.test.ts#L199) (`packages/rules/src/alerts.test.ts`)
-- End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L31) (`e2e/alerts.spec.ts`)
-- End-to-end: [checks the entered numbers before saving](../e2e/alerts.spec.ts#L55) (`e2e/alerts.spec.ts`)
+- Unit: [definitions sheet](../packages/rules/src/alerts.test.ts#L204) (`packages/rules/src/alerts.test.ts`)
+- Unit: [parseDefinitionInput](../packages/rules/src/alerts.test.ts#L282) (`packages/rules/src/alerts.test.ts`)
+- End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L35) (`e2e/alerts.spec.ts`)
+- End-to-end: [checks the entered numbers before saving](../e2e/alerts.spec.ts#L62) (`e2e/alerts.spec.ts`)
+- End-to-end: [adds the e-mail column to an alerts sheet made before it existed](../e2e/alerts.spec.ts#L112) (`e2e/alerts.spec.ts`)
 
 ### SCN-ALERT-ADD: Add an alert definition
 
+- Unit: [parseDefinitionInput](../packages/rules/src/alerts.test.ts#L282) (`packages/rules/src/alerts.test.ts`)
 - End-to-end: [adds an alert with every field, checking the values first](../e2e/alertDefinitions.spec.ts#L18) (`e2e/alertDefinitions.spec.ts`)
-- End-to-end: [refuses a second alert for the same tenant and type](../e2e/alertDefinitions.spec.ts#L46) (`e2e/alertDefinitions.spec.ts`)
-- End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L62) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [refuses a second alert for the same tenant and type](../e2e/alertDefinitions.spec.ts#L54) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L70) (`e2e/alertDefinitions.spec.ts`)
 
 ### SCN-ALERT-EDIT: Edit an alert definition
 
-- Unit: [period keys](../packages/rules/src/alerts.test.ts#L240) (`packages/rules/src/alerts.test.ts`)
-- End-to-end: [edits every field of a saved alert](../e2e/alertDefinitions.spec.ts#L72) (`e2e/alertDefinitions.spec.ts`)
+- Unit: [period keys](../packages/rules/src/alerts.test.ts#L347) (`packages/rules/src/alerts.test.ts`)
+- End-to-end: [edits every field of a saved alert](../e2e/alertDefinitions.spec.ts#L80) (`e2e/alertDefinitions.spec.ts`)
 
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 
-- End-to-end: [switches an alert off and deletes another](../e2e/editDelete.spec.ts#L103) (`e2e/editDelete.spec.ts`)
+- End-to-end: [switches an alert off and deletes another](../e2e/editDelete.spec.ts#L106) (`e2e/editDelete.spec.ts`)
 
 ### SCN-OVERDUE-CHECK: Decide whether a receivable is overdue
 
-- Unit: [periods and due dates](../packages/rules/src/alerts.test.ts#L133) (`packages/rules/src/alerts.test.ts`)
-- Unit: [checkOverdue](../packages/rules/src/alerts.test.ts#L148) (`packages/rules/src/alerts.test.ts`)
+- Unit: [periods and due dates](../packages/rules/src/alerts.test.ts#L138) (`packages/rules/src/alerts.test.ts`)
+- Unit: [checkOverdue](../packages/rules/src/alerts.test.ts#L153) (`packages/rules/src/alerts.test.ts`)
 - Unit: [dates](../packages/rules/src/dates.test.ts#L5) (`packages/rules/src/dates.test.ts`)
 - Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L140) (`test/apps-script/overdue.test.ts`)
-- End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L31) (`e2e/alerts.spec.ts`)
+- End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L35) (`e2e/alerts.spec.ts`)
 
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
 
-- Unit: [period keys](../packages/rules/src/alerts.test.ts#L240) (`packages/rules/src/alerts.test.ts`)
-- Unit: [formatting](../packages/rules/src/messages.test.ts#L26) (`packages/rules/src/messages.test.ts`)
-- Unit: [overdue e-mails](../packages/rules/src/messages.test.ts#L36) (`packages/rules/src/messages.test.ts`)
+- Unit: [period keys](../packages/rules/src/alerts.test.ts#L347) (`packages/rules/src/alerts.test.ts`)
+- Unit: [formatting](../packages/rules/src/messages.test.ts#L27) (`packages/rules/src/messages.test.ts`)
+- Unit: [overdue e-mails](../packages/rules/src/messages.test.ts#L37) (`packages/rules/src/messages.test.ts`)
 - Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L140) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 
-- Unit: [push notifications](../packages/rules/src/messages.test.ts#L68) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L213) (`test/apps-script/overdue.test.ts`)
-- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L286) (`test/apps-script/overdue.test.ts`)
-- Apps Script: [finding the Telegram chat ID](../test/apps-script/overdue.test.ts#L301) (`test/apps-script/overdue.test.ts`)
+- Unit: [push notifications](../packages/rules/src/messages.test.ts#L69) (`packages/rules/src/messages.test.ts`)
+- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L234) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L307) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [finding the Telegram chat ID](../test/apps-script/overdue.test.ts#L322) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-DEP-POLICY: Dependency policy
 

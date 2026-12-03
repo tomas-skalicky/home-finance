@@ -12,7 +12,18 @@ export class SheetsApiError extends Error {
 }
 
 async function getJson<T>(accessToken: string, url: string): Promise<T> {
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } });
+  return requestJson<T>(accessToken, url);
+}
+
+async function requestJson<T>(accessToken: string, url: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const response = await fetch(url, {
+    method: init.method ?? "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
+    },
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
     throw new SheetsApiError(response.status, `Sheets API ${response.status}: ${body?.error?.message ?? response.statusText}`);
@@ -47,4 +58,86 @@ export async function getValues(accessToken: string, spreadsheetId: string, rang
     `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`,
   );
   return data.values ?? [];
+}
+
+// Creates a spreadsheet. With the drive.file scope the app keeps access to files it created.
+export async function createSpreadsheet(accessToken: string, body: unknown): Promise<{ spreadsheetId: string; properties: { title: string } }> {
+  return requestJson(accessToken, BASE_URL, { method: "POST", body });
+}
+
+export async function batchUpdate(accessToken: string, spreadsheetId: string, requests: unknown[]): Promise<void> {
+  await requestJson(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}:batchUpdate`, {
+    method: "POST",
+    body: { requests },
+  });
+}
+
+type DataValidation = {
+  condition?: { type?: string; values?: { userEnteredValue?: string }[] };
+};
+
+export type SheetInfo = {
+  sheetId: number;
+  // Validation rule of each column in the given row, by 0-based column index.
+  validations: (DataValidation | null)[];
+};
+
+// The sheet's ID and the data validation of each cell in one row.
+export async function getSheetInfo(accessToken: string, spreadsheetId: string, sheetTitle: string, rowNumber: number): Promise<SheetInfo> {
+  const query = new URLSearchParams({
+    ranges: a1Range(sheetTitle, `A${rowNumber}:ZZ${rowNumber}`),
+    fields: "sheets(properties(sheetId,title),data(rowData(values(dataValidation))))",
+  });
+  const data = await getJson<{
+    sheets?: { properties: { sheetId: number; title: string }; data?: { rowData?: { values?: { dataValidation?: DataValidation }[] }[] }[] }[];
+  }>(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}?${query}`);
+  const sheet = data.sheets?.find((s) => s.properties.title === sheetTitle) ?? data.sheets?.[0];
+  if (!sheet) throw new Error(`Sheet "${sheetTitle}" not found`);
+  const cells = sheet.data?.[0]?.rowData?.[0]?.values ?? [];
+  return { sheetId: sheet.properties.sheetId, validations: cells.map((c) => c.dataValidation ?? null) };
+}
+
+// Values of several ranges (A1 notation or named ranges), each flattened to a list of non-empty strings.
+export async function getRangeLists(accessToken: string, spreadsheetId: string, ranges: string[]): Promise<string[][]> {
+  if (ranges.length === 0) return [];
+  const query = new URLSearchParams();
+  for (const range of ranges) query.append("ranges", range);
+  const data = await getJson<{ valueRanges?: { values?: string[][] }[] }>(
+    accessToken,
+    `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values:batchGet?${query}`,
+  );
+  return ranges.map((_, i) =>
+    (data.valueRanges?.[i]?.values ?? []).flat().map((v) => String(v).trim()).filter((v) => v !== ""),
+  );
+}
+
+// Writes one row below the last row of the table that starts at the header row. Values are
+// interpreted as if typed into the sheet (dates, numbers). Returns the 1-based row number written.
+export async function appendRow(
+  accessToken: string,
+  spreadsheetId: string,
+  sheetTitle: string,
+  headerRowNumber: number,
+  values: string[],
+): Promise<number> {
+  const range = a1Range(sheetTitle, `A${headerRowNumber}`);
+  const query = new URLSearchParams({ valueInputOption: "USER_ENTERED", insertDataOption: "OVERWRITE" });
+  const data = await requestJson<{ updates?: { updatedRange?: string } }>(
+    accessToken,
+    `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}:append?${query}`,
+    { method: "POST", body: { values: [values] } },
+  );
+  const match = /![A-Z]+(\d+)/.exec(data.updates?.updatedRange ?? "");
+  if (!match) throw new Error("Sheets did not report which row was written");
+  return Number(match[1]);
+}
+
+// The list of allowed values a validation rule offers: inline values, or the range it points to.
+export function validationSource(rule: DataValidation | null): { kind: "list"; values: string[] } | { kind: "range"; range: string } | null {
+  const condition = rule?.condition;
+  if (!condition) return null;
+  const values = (condition.values ?? []).map((v) => v.userEnteredValue ?? "");
+  if (condition.type === "ONE_OF_LIST") return { kind: "list", values: values.filter((v) => v !== "") };
+  if (condition.type === "ONE_OF_RANGE" && values[0]) return { kind: "range", range: values[0].replace(/^=/, "") };
+  return null;
 }

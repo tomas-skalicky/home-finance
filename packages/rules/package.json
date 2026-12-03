@@ -1,0 +1,17 @@
+{
+  "name": "@home-finance/rules",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Rules shared by the app and Apps Script (see ADR-0002). Pure TypeScript: no browser, Node or Apps Script APIs.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "~5.1.2"
+  }
+}

@@ -3,12 +3,14 @@
 // browser's Google session, which the app's web view lacks. The picked file goes back to the app
 // through a link; nothing is stored in this browser.
 import { onMounted, ref } from "vue";
+import { useI18n } from "vue-i18n";
 import { STATE_PARAM, buildPickedLink, isValidState } from "../appLink";
 import { getGoogleConfig } from "../config";
 import { type RedirectResult, redirectSignInUrl } from "../google/auth";
 import { type PickedFile, pickSpreadsheet, preloadPicker } from "../google/picker";
 
 const props = defineProps<{ redirect: RedirectResult | null }>();
+const { t } = useI18n();
 
 const config = getGoogleConfig();
 // The app's one-time state arrives in the query string, and comes back from Google's redirect.
@@ -62,33 +64,29 @@ function pick() {
 
 <template>
   <main>
-    <h1>Domácí finance</h1>
-    <h2>Výběr tabulky pro aplikaci</h2>
+    <h1>{{ t("app.title") }}</h1>
+    <h2>{{ t("pickForApp.title") }}</h2>
 
-    <p v-if="!config" class="error" role="alert">Chyba: aplikace nemá nastavené hodnoty Google.</p>
-    <p v-else-if="!state" class="error" role="alert">
-      Chyba: odkaz je neplatný. Spusťte výběr znovu z aplikace v telefonu.
-    </p>
+    <p v-if="!config" class="error" role="alert">{{ t("common.error", { message: t("pickForApp.noConfig") }) }}</p>
+    <p v-else-if="!state" class="error" role="alert">{{ t("common.error", { message: t("pickForApp.badLink") }) }}</p>
 
     <template v-else>
-      <p class="hint">
-        Vyberte tabulku zde v prohlížeči. Aplikace pak dostane jen její identifikátor a název.
-      </p>
+      <p class="hint">{{ t("pickForApp.hint") }}</p>
       <ol class="steps">
         <li>
-          <span v-if="accessToken">Přihlášeno.</span>
-          <button v-else type="button" :disabled="busy" @click="signIn">Přihlásit se přes Google</button>
+          <span v-if="accessToken">{{ t("pickForApp.signedIn") }}</span>
+          <button v-else type="button" :disabled="busy" @click="signIn">{{ t("account.signIn") }}</button>
         </li>
         <li>
-          <button type="button" :disabled="busy || !accessToken" @click="pick">Vybrat tabulku</button>
+          <button type="button" :disabled="busy || !accessToken" @click="pick">{{ t("spreadsheet.pick") }}</button>
         </li>
         <li v-if="picked && returnLink">
-          Vybráno: <strong>{{ picked.name || picked.id }}</strong>.
-          <a :href="returnLink">Vrátit se do aplikace</a>
+          {{ t("pickForApp.picked", { name: picked.name || picked.id }) }}
+          <a :href="returnLink">{{ t("pickForApp.backToApp") }}</a>
         </li>
       </ol>
-      <p v-if="busy" class="hint" role="status">Pracuji…</p>
-      <p v-if="error" class="error" role="alert">Chyba: {{ error }}</p>
+      <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
+      <p v-if="error" class="error" role="alert">{{ t("common.error", { message: error }) }}</p>
     </template>
   </main>
 </template>

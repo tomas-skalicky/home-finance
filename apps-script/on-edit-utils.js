@@ -63,43 +63,43 @@ const OnEditUtils = (() => {
     cell.clearContent();
   }
 
-  function columnNumberToLetter(columnNumber) {
-    let columnLetter = "";
-    let remaining = columnNumber;
-    while (remaining > 0) {
-      const remainder = (remaining - 1) % 26;
-      columnLetter = String.fromCharCode(65 + remainder) + columnLetter; // 65 = 'A' in ASCII
-      remaining = Math.floor((remaining - 1) / 26);
-    }
-    return columnLetter;
-  }
-
-  function normalizeHeader(value) {
-    return String(value).replace(/\s+/g, " ").trim();
-  }
-
-  // Finds columns by their header text instead of fixed letters, so inserting or moving
+  // Finds the columns by their header text (HomeFinanceRules.findColumns), so inserting or moving
   // columns in the sheet does not silently break the handlers.
-  // Returns { key: { number, letter } } for every key of headersByKey, or null if a header is missing.
-  function findColumnsByHeaderOrNull(sheet, headerRowNumber, headersByKey) {
-    const headerValues = sheet
-      .getRange(headerRowNumber, 1, 1, sheet.getLastColumn())
-      .getValues()[0]
-      .map(normalizeHeader);
-
-    const columns = {};
-    for (const [key, header] of Object.entries(headersByKey)) {
-      const columnIndex = headerValues.indexOf(normalizeHeader(header));
-      if (columnIndex === -1) {
-        Logger.log(
-          `Header "${header}" not found in row ${headerRowNumber} of sheet "${sheet.getName()}" => Abort ❌`,
-        );
-        return null;
-      }
-      const columnNumber = columnIndex + 1;
-      columns[key] = { number: columnNumber, letter: columnNumberToLetter(columnNumber) };
+  // Returns { key: { index, number, letter } } for every key of headersByKey, or null if a header is missing.
+  function findColumnsOrNull(sheet, headerRowNumber, headersByKey) {
+    const headerRow = sheet.getRange(headerRowNumber, 1, 1, sheet.getLastColumn()).getValues()[0];
+    const lookup = HomeFinanceRules.findColumns(headerRow, headersByKey);
+    if (!lookup.ok) {
+      Logger.log(
+        `Headers ${lookup.missingHeaders.map((h) => `"${h}"`).join(", ")} not found in row ${headerRowNumber} of sheet "${sheet.getName()}" => Abort ❌`,
+      );
+      return null;
     }
-    return columns;
+    return lookup.columns;
+  }
+
+  function findEditedColumnKey(columns, columnNumber) {
+    return Object.keys(columns).find((key) => columns[key].number === columnNumber) || null;
+  }
+
+  // Applies the dependent-column changes computed by HomeFinanceRules to the edited row.
+  function applyChanges(editContext, columns, changes, reason) {
+    if (changes.length === 0) {
+      Logger.log("Empty value or nothing depends on this column => No action needed");
+      return;
+    }
+    for (const change of changes) {
+      const column = columns[change.columnKey];
+      const cell = editContext.sheet.getRange(editContext.rowNumber, column.number);
+      if (change.kind === "unknown") {
+        Logger.log(`No list configured for "${change.value}" (column "${column.letter}") => Abort ❌`);
+        continue;
+      }
+      // "blocked": until the column it depends on is filled in, the cell only accepts the value of
+      // A1, which effectively blocks input.
+      const range = change.kind === "range" ? change.rangeName : getEmptyRange(editContext.sheet);
+      setValidationAndClearCell(editContext.source, cell, range, editContext.rowNumber, column.letter, reason);
+    }
   }
 
   function getEmptyRange(sheet) {
@@ -108,8 +108,8 @@ const OnEditUtils = (() => {
 
   return {
     toSingleCellEditContextOrNull,
-    setValidationAndClearCell,
-    findColumnsByHeaderOrNull,
-    getEmptyRange,
+    findColumnsOrNull,
+    findEditedColumnKey,
+    applyChanges,
   };
 })();

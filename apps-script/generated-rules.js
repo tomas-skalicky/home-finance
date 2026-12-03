@@ -41,6 +41,7 @@ var HomeFinanceRules = (() => {
     definitionToRow: () => definitionToRow,
     detectExtraColumns: () => detectExtraColumns,
     draftNotice: () => draftNotice,
+    draftPush: () => draftPush,
     dueDateInPeriod: () => dueDateInPeriod,
     finalDependentRanges: () => finalDependentRanges,
     findColumns: () => findColumns,
@@ -50,7 +51,9 @@ var HomeFinanceRules = (() => {
     incomeExpensesChanges: () => incomeExpensesChanges,
     isIsoDate: () => isIsoDate,
     monthIndex: () => monthIndex,
+    namedRangesFor: () => namedRangesFor,
     normalizeHeader: () => normalizeHeader,
+    overduePush: () => overduePush,
     ownerAlert: () => ownerAlert,
     parseAmount: () => parseAmount,
     parseDate: () => parseDate,
@@ -58,12 +61,14 @@ var HomeFinanceRules = (() => {
     parts: () => parts,
     periodFromText: () => periodFromText,
     periodKey: () => periodKey,
+    problemPush: () => problemPush,
     proposeRecurring: () => proposeRecurring,
     readDefinitions: () => readDefinitions,
     readReceivables: () => readReceivables,
     receivablesPayablesChanges: () => receivablesPayablesChanges,
     tenantDraft: () => tenantDraft,
-    toIso: () => toIso
+    toIso: () => toIso,
+    validateRows: () => validateRows
   });
 
   // packages/rules/src/columns.ts
@@ -529,6 +534,95 @@ var HomeFinanceRules = (() => {
         context.draftUrl
       ].join("\n")
     };
+  }
+  function overduePush(definition, result, context) {
+    const what = context.details ? `${definition.counterparty}: ${describe(definition)}` : "Jedna z hlídaných plateb";
+    return {
+      title: "Platba po splatnosti",
+      message: `${what} za ${result.periodKey} je ${result.daysOverdue} dní po splatnosti (${formatDateCs(result.dueDate)}).${context.details ? "" : " Podrobnosti jsou v e-mailu nebo v tabulce."}`,
+      tags: ["warning", "moneybag"],
+      priority: 4,
+      click: context.spreadsheetUrl
+    };
+  }
+  function draftPush(definition, result, context) {
+    return {
+      title: "Koncept připomenutí připraven",
+      message: `${context.details ? `Pro ${definition.counterparty}` : "Pro nájemce"} za ${result.periodKey} je v Gmailu koncept připomenutí. Nebyl odeslán: zkontrolujte ho a odešlete sami.`,
+      tags: ["email"],
+      priority: 3,
+      click: context.draftUrl
+    };
+  }
+  function problemPush(message) {
+    return { title: "Kontrola plateb neproběhla", message, tags: ["rotating_light"], priority: 4 };
+  }
+
+  // packages/rules/src/validation.ts
+  function namedRangesFor(sheet) {
+    const { definition } = DEPENDENT_SHEETS[sheet];
+    const names = "taxCategoryRangeByDocumentType" in definition ? [...Object.values(definition.taxCategoryRangeByDocumentType), ...Object.values(definition.transactionTypeRangeByTaxCategoryCode)] : definition.dependentColumns.flatMap((c) => Object.values(c.rangeNameByItemType));
+    return [...new Set(names)];
+  }
+  var isEmpty2 = (v) => normalizeHeader(v) === "";
+  function validateRows(sheet, headerRow, dataRows, lists, rootValues, firstDataRowNumber) {
+    const { definition, rootKey } = DEPENDENT_SHEETS[sheet];
+    const changesFor = DEPENDENT_SHEETS[sheet].changes;
+    const headers = definition.headers;
+    const lookup2 = findColumns(headerRow, headers);
+    if (!lookup2.ok) return lookup2;
+    const columns = lookup2.columns;
+    const extra = sheet === "receivablesPayables" ? detectExtraColumns(headerRow) : null;
+    const rows = dataRows.map((row, i) => {
+      const issues = [];
+      const value = (key) => normalizeHeader(row[columns[key].index]);
+      const root = value(rootKey);
+      if (root !== "" && rootValues && !rootValues.includes(root)) {
+        issues.push({ kind: "not-allowed", columnKey: rootKey, header: headers[rootKey], value: root, allowed: [...rootValues] });
+      }
+      const queue = [rootKey];
+      const seen = /* @__PURE__ */ new Set();
+      const checked = /* @__PURE__ */ new Set([rootKey]);
+      while (queue.length > 0) {
+        const parent = queue.shift();
+        if (seen.has(parent)) continue;
+        seen.add(parent);
+        const parentValue = value(parent);
+        for (const change of changesFor(parent, parentValue)) {
+          const child = change.columnKey;
+          checked.add(child);
+          const childValue = value(child);
+          if (change.kind === "range") {
+            const allowed = lists.get(change.rangeName);
+            if (childValue === "") issues.push({ kind: "missing", columnKey: child, header: headers[child] });
+            else if (allowed && !allowed.includes(childValue)) {
+              issues.push({ kind: "not-allowed", columnKey: child, header: headers[child], value: childValue, allowed: [...allowed] });
+            }
+          }
+          queue.push(child);
+        }
+      }
+      if (root === "") {
+        for (const key of Object.keys(headers)) {
+          if (key !== rootKey && !isEmpty2(row[columns[key].index])) {
+            issues.push({ kind: "missing-parent", columnKey: key, header: headers[key], value: value(key), parentHeader: headers[rootKey] });
+          }
+        }
+      }
+      if (extra) {
+        const at = (index) => index === null ? null : row[index];
+        const due = at(extra.dueDate);
+        if (extra.dueDate !== null && !isEmpty2(due) && parseDate(due) === null) {
+          issues.push({ kind: "not-a-date", header: normalizeHeader(headerRow[extra.dueDate]), value: normalizeHeader(due) });
+        }
+        const amount = at(extra.amount);
+        if (extra.amount !== null && !isEmpty2(amount) && parseAmount(amount) === null) {
+          issues.push({ kind: "not-a-number", header: normalizeHeader(headerRow[extra.amount]), value: normalizeHeader(amount) });
+        }
+      }
+      return { rowNumber: firstDataRowNumber + i, issues };
+    });
+    return { ok: true, rows };
   }
   return __toCommonJS(index_exports);
 })();

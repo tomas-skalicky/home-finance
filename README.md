@@ -26,6 +26,7 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 - [ADR-0004](docs/adr/0004-vue-instead-of-react.md): Vue instead of React
 - [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md): the Android app picks spreadsheets in the phone's browser
 - [ADR-0006](docs/adr/0006-overdue-receivable-alerts.md): alerts for overdue receivables
+- [ADR-0007](docs/adr/0007-push-notifications-via-ntfy.md): push notifications through ntfy
 
 ## Setup after cloning
 

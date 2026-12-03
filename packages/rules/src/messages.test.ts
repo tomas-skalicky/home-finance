@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AlertDefinition, OverdueResult } from "./alerts";
-import { draftNotice, formatAmountCs, formatDateCs, ownerAlert, tenantDraft } from "./messages";
+import { draftNotice, draftPush, formatAmountCs, formatDateCs, overduePush, ownerAlert, problemPush, tenantDraft } from "./messages";
 
 const definition: AlertDefinition = {
   active: true,
@@ -60,5 +60,35 @@ describe("overdue e-mails", () => {
     expect(notice.subject).toBe("Koncept e-mailu nájemci připraven: Nájemce A, 2026-04");
     expect(notice.body).toContain("Nebyl odeslán.");
     expect(notice.body).toContain("https://mail.google.com/d");
+  });
+});
+
+
+// covers: SCN-PUSH
+describe("push notifications", () => {
+  it("say only that a payment is overdue unless details are allowed", () => {
+    const push = overduePush(definition, result, { details: false, spreadsheetUrl: "https://docs.google.com/x" });
+    expect(push).toEqual({
+      title: "Platba po splatnosti",
+      message: "Jedna z hlídaných plateb za 2026-04 je 10 dní po splatnosti (15. 4. 2026). Podrobnosti jsou v e-mailu nebo v tabulce.",
+      tags: ["warning", "moneybag"],
+      priority: 4,
+      click: "https://docs.google.com/x",
+    });
+    expect(push.message).not.toContain("Nájemce A");
+    expect(push.message).not.toContain("15 000");
+  });
+
+  it("name the tenant and amount when details are allowed", () => {
+    const push = overduePush(definition, result, { details: true, spreadsheetUrl: "u" });
+    expect(push.message).toBe("Nájemce A: Nájemné (měsíčně, 15 000,00 Kč) za 2026-04 je 10 dní po splatnosti (15. 4. 2026).");
+  });
+
+  it("point to the unsent draft, and report problems", () => {
+    expect(draftPush(definition, result, { details: false, draftUrl: "https://mail.google.com/d" })).toMatchObject({
+      message: "Pro nájemce za 2026-04 je v Gmailu koncept připomenutí. Nebyl odeslán: zkontrolujte ho a odešlete sami.",
+      click: "https://mail.google.com/d",
+    });
+    expect(problemPush("Chybí list.")).toEqual({ title: "Kontrola plateb neproběhla", message: "Chybí list.", tags: ["rotating_light"], priority: 4 });
   });
 });

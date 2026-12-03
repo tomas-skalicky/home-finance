@@ -77,3 +77,34 @@ export function draftNotice(definition: AlertDefinition, result: Overdue, contex
     ].join("\n"),
   };
 }
+
+// Push notifications (ADR-0007), published to an ntfy topic. The push service sees the text, so
+// by default it names no tenant and no amount; with `details` it does.
+export type Push = { title: string; message: string; tags: string[]; priority: 3 | 4; click?: string };
+
+export function overduePush(definition: AlertDefinition, result: Overdue, context: { details: boolean; spreadsheetUrl: string }): Push {
+  const what = context.details
+    ? `${definition.counterparty}: ${describe(definition)}`
+    : "Jedna z hlídaných plateb";
+  return {
+    title: "Platba po splatnosti",
+    message: `${what} za ${result.periodKey} je ${result.daysOverdue} dní po splatnosti (${formatDateCs(result.dueDate)}).${context.details ? "" : " Podrobnosti jsou v e-mailu nebo v tabulce."}`,
+    tags: ["warning", "moneybag"],
+    priority: 4,
+    click: context.spreadsheetUrl,
+  };
+}
+
+export function draftPush(definition: AlertDefinition, result: Overdue, context: { details: boolean; draftUrl: string }): Push {
+  return {
+    title: "Koncept připomenutí připraven",
+    message: `${context.details ? `Pro ${definition.counterparty}` : "Pro nájemce"} za ${result.periodKey} je v Gmailu koncept připomenutí. Nebyl odeslán: zkontrolujte ho a odešlete sami.`,
+    tags: ["email"],
+    priority: 3,
+    click: context.draftUrl,
+  };
+}
+
+export function problemPush(message: string): Push {
+  return { title: "Kontrola plateb neproběhla", message, tags: ["rotating_light"], priority: 4 };
+}

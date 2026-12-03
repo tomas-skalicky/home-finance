@@ -2,7 +2,10 @@
 
 Where the **project number**, **client ID**, **client secret** and **API key** of the Google Cloud project are used, step by step. The decision behind this is [ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md).
 
-> **Status:** the web flow for reading (steps 1–5 and 12–17) is implemented in [`app/src/google/`](../app/src/google/) and verified with a real sign-in. The page's connection test runs it. Writing (steps 18–19) and Android (steps 6–11) are still planned.
+> **Status:** reading is implemented in [`app/src/google/`](../app/src/google/). The page's connection test runs it. Writing (steps 18–19) is still planned.
+>
+> - **Web** (steps 1–5 and 12–17): verified with a real sign-in, on the dev server and on GitHub Pages.
+> - **Android** (steps 6–17, with Picker in the phone's browser, see [below](#android-picking-in-the-phones-browser)): verified on a phone, except the browser page's redirect sign-in. Google had not applied the new redirect URIs yet. An earlier version of that page, which used a popup, picked a spreadsheet and handed it back to the app.
 
 In this document, `<user>` is the GitHub account that owns the repository, in lower case. The web app runs at `https://<user>.github.io/home-finance/`.
 
@@ -89,6 +92,31 @@ sequenceDiagram
 | **Token expiry** | | | |
 | | App → Google | Web: **client ID** with `prompt: ""`. Android: `authorize` again | After about an hour, the app fetches a new token. No consent screen appears because consent was already given. |
 
+## Android: picking in the phone's browser
+
+Google Picker cannot run inside the Android app's web view: besides the access token, it needs a Google login session in the browser. So on Android, steps 12–15 run in the phone's browser instead ([ADR-0005](adr/0005-android-picks-spreadsheets-in-the-browser.md)):
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor You
+    participant App as Android app
+    participant Browser as Phone's browser (web app)
+    participant Google as Google sign-in
+    participant Picker as Google Picker
+
+    App->>Browser: open WEB_APP_URL?pickForApp=1&state=one-time value
+    Browser->>Google: redirect sign-in<br/>uses CLIENT ID, redirect_uri = the web app, state
+    Google-->>Browser: back to the web app, access_token in the URL fragment
+    Browser->>Picker: PickerBuilder.build()<br/>uses API KEY and PROJECT NUMBER + access_token
+    You->>Picker: Select a spreadsheet
+    Picker-->>Browser: spreadsheet ID
+    Browser->>App: io.github.tomasskalicky.homefinance://picked?id, name, state
+    Note over App: Accepted only if state matches.<br/>Reads the file with the app's own token (steps 16–17)
+```
+
+A file picked through the web client is readable with the Android client's token: `drive.file` access belongs to the Cloud project.
+
 ## Where the client secret would be used (not here)
 
 - **A server** exchanges an authorization code for a refresh token: `POST https://oauth2.googleapis.com/token` with `code`, `client_id` and `client_secret`. GitHub Pages has no server, so this never happens.
@@ -107,12 +135,14 @@ The project number is also used outside the app: you enter it to link the Apps S
 3. **OAuth consent screen:** user type External, publishing status "Testing", add yourself as a test user, scope `.../auth/drive.file`.
 4. **OAuth client "Web application":**
    - Authorized JavaScript origins: `https://<user>.github.io` and `http://localhost:5173`.
-   - No redirect URIs: the token model uses a popup.
+   - Authorized redirect URIs: `https://<user>.github.io/home-finance/` and `http://localhost:5173/home-finance/`. Only the Android "pick for the app" page uses them ([ADR-0005](adr/0005-android-picks-spreadsheets-in-the-browser.md)); the web sign-in uses a popup. Google compares them exactly, including the trailing slash. Changes can take a few minutes to apply.
    - Copy the client ID. Leave the client secret where it is.
 5. **API key:**
-   - Application restriction: HTTP referrers `https://<user>.github.io/home-finance/*` and `http://localhost:5173/*`.
+   - Application restriction: HTTP referrers `https://<user>.github.io/*`, `http://localhost:5173/*` and `https://localhost/*` (the Android app).
+   - Use origins only, without a path such as `/home-finance/`. Browsers send Google Picker only the page's origin as the referrer, so an entry with a path never matches, and Picker says the developer key is invalid.
+   - Changes take up to 5 minutes to apply.
    - API restriction: Google Picker API.
-6. **OAuth client "Android"** (later, when the APK exists): package name and SHA-1 of the debug key and of the release key, one client each.
+6. **OAuth client "Android"**: package name `io.github.tomasskalicky.homefinance` and the SHA-1 of the signing key, one client per key (debug and release). The debug key's SHA-1: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
 
 ### GitHub
 

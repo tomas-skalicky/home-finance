@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // End-to-end check of ADR-0003 on a real deployment: sign in, select a spreadsheet in Google Picker,
 // read it through the Sheets API. Use the demo spreadsheet with made-up data.
-import { computed, onMounted, ref } from "vue";
+import { Capacitor } from "@capacitor/core";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { getGoogleConfig } from "../config";
 import { type AccessToken, preloadSignIn, requestAccessToken, revokeAccessToken } from "../google/auth";
 import { type PickedFile, pickSpreadsheet, preloadPicker } from "../google/picker";
@@ -9,6 +10,11 @@ import { SheetsApiError, a1Range, getSpreadsheetSummary, getValues, type Spreads
 import { loadSavedSpreadsheet, saveSpreadsheet } from "../settings";
 
 const PREVIEW_CELLS = "A1:H10";
+// Google Picker needs the browser's Google session, which the Android app's web view lacks,
+// so the app picks in the phone's browser instead (see ADR-0005).
+const isNative = Capacitor.isNativePlatform();
+const webAppUrl = import.meta.env.VITE_WEB_APP_URL?.trim() || null;
+let stopListening: (() => void) | null = null;
 
 const config = getGoogleConfig();
 const token = ref<AccessToken | null>(null);
@@ -23,12 +29,23 @@ const tokenExpiry = computed(() =>
   token.value?.expiresAt.toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" }),
 );
 
-onMounted(() => {
+onMounted(async () => {
   if (!config) return;
+  if (isNative) {
+    const { listenForPickedSpreadsheet } = await import("../google/pickerNative");
+    stopListening = await listenForPickedSpreadsheet((picked) => {
+      spreadsheet.value = picked;
+      saveSpreadsheet(picked);
+      if (token.value) void run(loadSummary);
+    });
+    return;
+  }
   // Errors surface again when the user clicks, so they can be ignored here.
   preloadSignIn().catch(() => {});
   preloadPicker().catch(() => {});
 });
+
+onUnmounted(() => stopListening?.());
 
 async function run(action: () => Promise<void>) {
   busy.value = true;
@@ -66,6 +83,13 @@ function signOut() {
 
 function pick() {
   if (!config || !token.value) return;
+  if (isNative) {
+    return run(async () => {
+      if (!webAppUrl) throw new Error("VITE_WEB_APP_URL is not set, so the browser cannot be opened");
+      const { openPickerInBrowser } = await import("../google/pickerNative");
+      await openPickerInBrowser(webAppUrl);
+    });
+  }
   const accessToken = token.value.value;
   return run(async () => {
     const picked = await pickSpreadsheet({
@@ -111,6 +135,10 @@ function reload() {
     <p class="hint">
       Ověří přihlášení, výběr tabulky v Google Picker a čtení přes Sheets API. Vyberte demo tabulku s
       vymyšlenými daty. Data se jen zobrazí, nikam se neukládají.
+    </p>
+
+    <p v-if="config && isNative" class="hint">
+      Tabulka se vybírá v prohlížeči telefonu, kde jste přihlášeni ke Google. Po výběru se vrátíte sem.
     </p>
 
     <p v-if="!config" class="hint">Nejdřív doplňte všechny tři hodnoty výše.</p>

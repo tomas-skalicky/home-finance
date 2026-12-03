@@ -2,7 +2,7 @@
 
 An Android and web app for keeping tax records of rented properties (Czech, later Slovak) **alongside Google Sheets**. The sheets stay the only data store: the app reads and writes them directly and keeps no copy of any record.
 
-> **Status:** early setup. The app is a skeleton that GitHub Pages deploys from `main`. It can sign in to Google, select a spreadsheet in Google Picker and read it; there are no real screens yet.
+> **Status:** early setup. The app is a skeleton that GitHub Pages deploys from `main`, and a debug APK for Android. Both can sign in to Google, select a spreadsheet in Google Picker and read it; there are no real screens yet.
 
 ## Contents
 
@@ -21,6 +21,7 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 - [ADR-0002](docs/adr/0002-react-typescript-capacitor.md): React + TypeScript + Capacitor (React superseded by ADR-0004)
 - [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md): GitHub Pages hosting and Google sign-in without a server
 - [ADR-0004](docs/adr/0004-vue-instead-of-react.md): Vue instead of React
+- [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md): the Android app picks spreadsheets in the phone's browser
 
 ## Setup after cloning
 
@@ -44,7 +45,23 @@ An Android and web app for keeping tax records of rented properties (Czech, late
 
    Then open `http://localhost:5173/home-finance/`. Fill in `app/.env` as described in [Google credentials](docs/google-credentials.md).
 
-5. **Apps Script (optional):** install [clasp](https://github.com/google/clasp), copy `.clasp.json.example` to `.clasp.json` and fill in your Script ID. `.clasp.json` is ignored by Git.
+5. **Android app (optional)** needs JDK 21 and the Android SDK (platform 36). Set `JAVA_HOME` and `ANDROID_HOME`, and set `VITE_WEB_APP_URL` in `app/.env` (see [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md)). Then:
+
+   ```bash
+   npm run build:android
+   cd app/android && ./gradlew assembleDebug
+   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+   To test against the dev server on this computer, set `VITE_WEB_APP_URL=http://localhost:5173/home-finance/`, run `npm run dev`, and forward the port to the phone:
+
+   ```bash
+   adb reverse tcp:5173 tcp:5173
+   ```
+
+   The Google setup for Android (OAuth client with the signing key's SHA-1, API key referrer `https://localhost/*`) is in [Google credentials](docs/google-credentials.md).
+
+6. **Apps Script (optional):** install [clasp](https://github.com/google/clasp), copy `.clasp.json.example` to `.clasp.json` and fill in your Script ID. `.clasp.json` is ignored by Git.
 
 ## Privacy
 

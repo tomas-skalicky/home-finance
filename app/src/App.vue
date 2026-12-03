@@ -1,12 +1,22 @@
 <script setup lang="ts">
+import { Capacitor } from "@capacitor/core";
+import { PICK_FOR_APP_PARAM } from "./appLink";
 import ConnectionTest from "./components/ConnectionTest.vue";
+import PickForApp from "./components/PickForApp.vue";
 import { googleConfigEntries, isSet } from "./config";
+import { takeRedirectResult } from "./google/auth";
 
 const missing = googleConfigEntries.filter((entry) => !isSet(entry));
+// The Android app opens the web app in the phone's browser to pick a spreadsheet (see ADR-0005).
+// Only that page uses redirect sign-in, so a redirect result also means "pick for the app".
+const native = Capacitor.isNativePlatform();
+const redirect = native ? null : takeRedirectResult();
+const pickForApp = !native && (redirect !== null || new URLSearchParams(location.search).has(PICK_FOR_APP_PARAM));
 </script>
 
 <template>
-  <main>
+  <PickForApp v-if="pickForApp" :redirect="redirect" />
+  <main v-else>
     <h1>Domácí finance</h1>
     <p>Daňová evidence pronajímaných nemovitostí. Aplikace je zatím ve vývoji.</p>
 

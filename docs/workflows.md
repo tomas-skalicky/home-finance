@@ -39,7 +39,9 @@ CI fails when a generated file is out of date: the Apps Script rules bundle (`np
 
 ### SCN-DEP-POLICY: Dependency policy
 
-Only versions published **at least 14 days ago** are used, unless a newer version fixes a vulnerability with a **CVSS score of 7 or more**. An advisory without a score counts by its severity: critical 9.0, high 7.5, moderate 5.0, low 3.0. Some major versions are held back, each with a reason in [`scripts/dependency-policy.mjs`](../scripts/dependency-policy.mjs) (`HOLDS`): TypeScript below 7 because vue-tsc does not support it yet, `@types/node` below 23 because CI runs Node.js 22.
+Only versions published **at least 14 days ago** are used, unless a newer version fixes a vulnerability with a **CVSS score of 7 or more**. An advisory without a score counts by its severity: critical 9.0, high 7.5, moderate 5.0, low 3.0. Some major versions are held back, each with a reason in [`scripts/dependency-policy.mjs`](../scripts/dependency-policy.mjs) (`HOLDS`): TypeScript below 7 because vue-tsc does not support it yet, `@types/node` below 23 because the project runs Node.js 22.
+
+Every version is **pinned exactly** ([ADR-0009](adr/0009-exact-version-pins.md)): dependencies in the three `package.json` files and `overrides` carry no `~` or `^`, `.npmrc` sets `save-exact=true` so `npm install <pkg>` writes an exact version too, and a unit test fails on any range. Node.js is pinned in [`.nvmrc`](../.nvmrc): every workflow reads it (`node-version-file`), `engines.node` repeats it, and `engine-strict=true` makes `npm install` and `npm ci` refuse any other Node.js version. The automation does not upgrade Node.js; change `.nvmrc` and `engines.node` together by hand (the test checks that they match).
 
 ```mermaid
 flowchart TD
@@ -85,8 +87,8 @@ sequenceDiagram
     end
 ```
 
-- **Security audit**: `npm audit fix` from versions old enough; then, for vulnerabilities scoring 7 or more, any fix; for those whose fix the depending package does not allow, an `overrides` entry in the root `package.json`. What stays open is listed in the PR and the run summary. A passing run is merged.
-- **Dependency upgrade**: each direct dependency to its newest allowed version (keeping `~` or `^`), then the lockfile from versions old enough. If the checks fail, it retries without major versions. The PR is left for the owner.
+- **Security audit**: `npm audit fix` from versions old enough; then, for vulnerabilities scoring 7 or more, any fix. That moves transitive dependencies only, because direct ones are pinned exactly: a vulnerable direct dependency is pinned to the newest allowed version of its current major instead. For a serious transitive vulnerability whose fix the depending package does not allow, an exact `overrides` entry in the root `package.json`. What stays open is listed in the PR and the run summary. A passing run is merged.
+- **Dependency upgrade**: each direct dependency pinned to its newest allowed version, then the lockfile from versions old enough. While any pin is newer than the cut-off (a security fix, or a version pinned by hand), npm cannot resolve it with `--before`, so only the changed dependencies move and the report names those pins. If the checks fail, it retries without major versions. The PR is left for the owner.
 - Both share a concurrency group, so they never change the lockfile at the same time. An open automation PR is updated by the next run instead of opening another.
 - Why the dispatching: pull requests, pushes and merges made with the workflow's own token do not start other workflows. Dispatching them does.
 

@@ -43,9 +43,10 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 
 3. **Use a GitHub noreply email address** for commits in this repository. The pre-commit hook enforces it, and the pre-push hook and CI check the whole history. Merge pull requests with a **merge commit** (preferred) or **"Rebase and merge"**; squash merging is turned off (see [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md)).
 
-4. **Run the app locally** (Node.js 22.12 or newer):
+4. **Run the app locally** with exactly the Node.js version in [`.nvmrc`](.nvmrc); `npm install` refuses any other ([ADR-0009](docs/adr/0009-exact-version-pins.md)). With nvm:
 
    ```bash
+   nvm install
    npm install
    cp app/.env.example app/.env
    npm run dev

@@ -277,3 +277,38 @@ table.sheet tbody tr:hover {
   align-items: center;
   gap: 0.4rem;
 }
+
+.validation {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  margin: 0.5rem 0;
+}
+
+table.sheet tr.invalid td {
+  background: color-mix(in srgb, var(--missing) 10%, transparent);
+}
+
+table.sheet td.issues ul {
+  margin: 0;
+  padding-left: 1rem;
+  white-space: normal;
+  min-width: 16rem;
+  color: var(--missing);
+}
+
+.row-actions {
+  display: flex;
+  gap: 0.3rem;
+}
+
+.row-actions button {
+  padding: 0.15rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+button.danger {
+  border-color: var(--missing);
+  color: var(--missing);
+}

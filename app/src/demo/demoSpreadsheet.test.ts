@@ -14,6 +14,7 @@ import {
 } from "./demoSpreadsheet";
 import { TENANT_EMAILS, detectExtraColumns, proposeRecurring, readReceivables } from "@home-finance/rules";
 
+// covers: SCN-DEMO
 describe("demo spreadsheet", () => {
   it("has every header the rules require", () => {
     expect(findColumns(DEMO_INCOME_HEADERS, INCOME_EXPENSES.headers).ok).toBe(true);
@@ -69,6 +70,7 @@ describe("demo spreadsheet", () => {
   });
 });
 
+// covers: SCN-DEMO, SCN-ALERT-PROPOSE
 describe("demo for alerts", () => {
   it("puts the tenants in column J and their e-mails in column K of Seznamy", () => {
     const columns = listColumns();

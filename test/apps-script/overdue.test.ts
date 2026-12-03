@@ -12,7 +12,9 @@ const ALERTS_HEADER = ["Aktivní", "Odběratel", "Typ pohledávky", "Částka", 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 const rent = (tenant: string, due: Date, paid: string) => [due, "Pohledávka", "Nájemné", tenant, "Krátkodobá", 15000, due, paid];
 
-function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withEmails?: boolean } = {}) {
+type Push = { url: string; headers: Record<string, string>; body: Record<string, unknown> };
+
+function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withEmails?: boolean; properties?: Record<string, string>; pushStatus?: number } = {}) {
   const sheets: Record<string, Grid> = {};
   const blank = () => ["", "", "", "", "", "", "", ""];
   sheets["Pohledávky a závazky"] = options.receivables === undefined
@@ -42,6 +44,7 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
   });
 
   const mails: Sent[] = [];
+  const pushes: Push[] = [];
   const drafts: { mime: string }[] = [];
   const triggers: { handler: string; hour?: number; deleted?: boolean }[] = [{ handler: "checkOverdueReceivables" }, { handler: "somethingElse" }];
 
@@ -75,6 +78,14 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
       }),
     },
     Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: (name: string) => options.properties?.[name] ?? null }) },
+    UrlFetchApp: {
+      fetch: (url: string, request: { method: string; contentType: string; headers: Record<string, string>; payload: string; muteHttpExceptions: boolean }) => {
+        expect(request).toMatchObject({ method: "post", contentType: "application/json", muteHttpExceptions: true });
+        pushes.push({ url, headers: request.headers, body: JSON.parse(request.payload) });
+        return { getResponseCode: () => options.pushStatus ?? 200 };
+      },
+    },
     MailApp: { sendEmail: (to: string, subject: string, body: string) => mails.push({ to, subject, body }) },
     Gmail: {
       Users: {
@@ -107,9 +118,10 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; withE
     context.__now = now;
     runInContext("OverdueAlerts.run(__now)", context);
   };
-  return { sheets, mails, drafts, triggers, run, context };
+  return { sheets, mails, drafts, pushes, triggers, run, context };
 }
 
+// covers: SCN-OVERDUE-NOTIFY, SCN-OVERDUE-CHECK
 describe("daily overdue check", () => {
   let env: ReturnType<typeof setup>;
   beforeEach(() => {
@@ -178,5 +190,69 @@ describe("daily overdue check", () => {
       ["somethingElse", undefined],
       ["checkOverdueReceivables", 7],
     ]);
+  });
+});
+
+// covers: SCN-PUSH
+describe("push notifications", () => {
+  const april25 = d(2026, 4, 25);
+
+  it("are off by default: only e-mails", () => {
+    const env = setup();
+    env.run(april25);
+    expect(env.pushes).toEqual([]);
+    expect(env.mails).toHaveLength(3);
+  });
+
+  it("replace e-mails when only push is chosen, without names or amounts", () => {
+    const env = setup({ properties: { NOTIFY_CHANNELS: "push", NTFY_TOPIC: "secret-topic" } });
+    env.run(april25);
+    expect(env.mails).toEqual([]);
+    expect(env.drafts).toHaveLength(1);
+    expect(env.pushes.map((p) => [p.url, p.body.topic, p.body.title])).toEqual([
+      ["https://ntfy.sh", "secret-topic", "Platba po splatnosti"],
+      ["https://ntfy.sh", "secret-topic", "Koncept připomenutí připraven"],
+      ["https://ntfy.sh", "secret-topic", "Platba po splatnosti"],
+    ]);
+    expect(env.pushes[0]!.body.click).toBe("https://docs.google.com/spreadsheets/d/demo");
+    expect(env.pushes[1]!.body.click).toBe("https://mail.google.com/mail/#drafts?compose=msg-1");
+    expect(JSON.stringify(env.pushes)).not.toContain("Nájemce");
+    expect(env.pushes[0]!.headers).toEqual({});
+  });
+
+  it("go alongside e-mails when both are chosen, with details and a token when configured", () => {
+    const env = setup({
+      properties: { NOTIFY_CHANNELS: "email, push", NTFY_TOPIC: "t", NTFY_SERVER: "https://ntfy.example.com/", NTFY_TOKEN: "tk", NTFY_DETAILS: "true" },
+    });
+    env.run(april25);
+    expect(env.mails).toHaveLength(3);
+    expect(env.pushes).toHaveLength(3);
+    expect(env.pushes[0]!.url).toBe("https://ntfy.example.com");
+    expect(env.pushes[0]!.headers).toEqual({ Authorization: "Bearer tk" });
+    expect(env.pushes[0]!.body.message).toContain("Nájemce A");
+  });
+
+  it("fall back to e-mail without a topic, or when the push fails", () => {
+    const noTopic = setup({ properties: { NOTIFY_CHANNELS: "push" } });
+    noTopic.run(april25);
+    expect(noTopic.pushes).toEqual([]);
+    expect(noTopic.mails).toHaveLength(3);
+
+    const failing = setup({ properties: { NOTIFY_CHANNELS: "push", NTFY_TOPIC: "t" }, pushStatus: 500 });
+    failing.run(april25);
+    expect(failing.pushes).toHaveLength(3);
+    expect(failing.mails.map((m) => m.subject)).toEqual([
+      "Platba po splatnosti: Nájemce A, Nájemné 2026-04",
+      "Koncept e-mailu nájemci připraven: Nájemce A, 2026-04",
+      "Platba po splatnosti: Nájemce C, Nájemné 2026-04",
+    ]);
+  });
+
+  it("report a check that could not run", () => {
+    const broken = setup({ properties: { NOTIFY_CHANNELS: "push", NTFY_TOPIC: "t" } });
+    broken.sheets["Pohledávky a závazky"]![5] = RECEIVABLES_HEADER.filter((h) => h !== "Splatnost");
+    broken.run(april25);
+    expect(broken.mails).toEqual([]);
+    expect(broken.pushes.map((p) => p.body.title)).toEqual(["Kontrola plateb neproběhla"]);
   });
 });

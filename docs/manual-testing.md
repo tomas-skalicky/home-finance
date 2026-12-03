@@ -1,0 +1,121 @@
+# Manual testing
+
+How to run everything locally, and how to check each scenario by hand. Use only the demo spreadsheet or a copy with made-up data, never the real records ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). Automated coverage per scenario is in the [test matrix](test-matrix.md).
+
+## Run everything locally
+
+```mermaid
+flowchart LR
+    clone[Clone + setup<br/>README] --> install[npm install]
+    install --> env[app/.env with the<br/>three Google values]
+    env --> verify[npm run verify<br/>all automated checks]
+    env --> dev[npm run dev<br/>localhost:5173/home-finance/]
+    dev --> demo[Settings → sign in →<br/>Vytvořit demo tabulku]
+    demo --> checklist[Checklist below]
+```
+
+1. Set up the repository as described in the [README](../README.md#setup-after-cloning) (hooks, `.denylist`, `app/.env`).
+2. Run all automated checks the way CI does:
+
+   ```bash
+   npm run verify
+   ```
+
+   It runs typecheck, the Apps Script bundle, unit and Apps Script tests, the web and Android builds, the end-to-end tests and the secret scan. End-to-end tests use the installed Google Chrome; without it, run `npx playwright install chromium` once.
+3. Start the app:
+
+   ```bash
+   npm run dev
+   ```
+
+   Open `http://localhost:5173/home-finance/`. Port 5173 is fixed because it is the origin registered with Google.
+4. In "Nastavení", sign in and click "Vytvořit demo tabulku". Use this spreadsheet for everything below.
+
+Single parts:
+
+| What | Command |
+|---|---|
+| Unit and Apps Script tests | `npm test` |
+| End-to-end tests (fake Google, no account) | `npm run e2e` |
+| One end-to-end file, with the browser visible | `npx playwright test -c e2e e2e/editDelete.spec.ts --headed --project=desktop` |
+| Typecheck | `npm run typecheck` |
+| Production build served locally | `npm run build:e2e -w app` then `npm run preview:e2e -w app` (port 5174; Google sign-in does not accept this origin) |
+
+## Checklist per scenario
+
+Each item names the scenario it checks. Expected results are in quotes as the app shows them, in Czech.
+
+**Access**
+- [ ] [SCN-SIGNIN-WEB] "Přihlásit se přes Google" → Google's window → "Přihlášeno, platnost do …". Close the window instead: "Chyba: The Google sign-in window was closed".
+- [ ] [SCN-PICK-WEB] "Vybrat tabulku" → Picker lists your spreadsheets → pick the demo → "Vybraná tabulka: …". Open Picker again and close it: the selection stays.
+- [ ] [SCN-DEMO] "Vytvořit demo tabulku" → a new spreadsheet in Drive with "Příjmy a výdaje", "Pohledávky a závazky", "Seznamy"; it is selected.
+- [ ] [SCN-LANGUAGE] Switch to "Slovenčina": navigation reads "Príjmy a výdavky"; reload: still Slovak.
+- [ ] [SCN-SESSION-EXPIRED] Wait more than an hour (or revoke access in your Google account), open a list: "Platnost přihlášení vypršela. Přihlaste se znovu."
+
+**Records**
+- [ ] [SCN-LIST] "Příjmy a výdaje": 6 demo rows, dates and amounts formatted in Czech. Search "nájemné": "Zobrazeno 2 z 6".
+- [ ] [SCN-SHEET-STRUCTURE] In a copy of the demo, rename the header "Popis transakce": the list says "V listu „Příjmy a výdaje“ chybí sloupce: Popis transakce."
+- [ ] [SCN-VALIDATE-DATA] "Kontrola dat: všechny řádky odpovídají pravidlům." Then type "PD" into the tax category of an expense row directly in the sheet, reload: "1 řádek s chybou", the row is marked with the reasons, "Jen řádky s chybou" shows only it.
+- [ ] [SCN-ADD-ROW] "Přidat řádek": dependent fields are locked until the previous one is chosen; saving empty says "Vyberte hodnotu."; a saved row appears at the end and its cells in the sheet have the matching dropdowns.
+- [ ] [SCN-EDIT-ROW] "Upravit" on a row: the chain is prefilled; change the transaction type and the note, save: "Řádek … byl uložen." Put a formula into a cell of that row first: the field is read-only and the formula stays. Change the row in the sheet while the form is open, then save: "Řádek … se mezitím změnil…", nothing written.
+- [ ] [SCN-DELETE-ROW] "Smazat" → confirmation → "Zrušit" keeps the row; confirm: "Řádek … byl smazán.", rows below moved up.
+- [ ] [SCN-ONEDIT] Directly in the sheet (spreadsheet with the Apps Script), change "Druh dokladu" of a row: the tax category and transaction type are cleared and get the right lists.
+
+**Overdue receivables**
+- [ ] [SCN-ALERT-PROPOSE] "Upozornění": proposals for both demo tenants with their evidence and e-mail addresses.
+- [ ] [SCN-ALERT-SAVE] Tick both, save: "Uloženo: 2"; a sheet "Upozornění" exists with two rows; each shows today's status. Enter due day 40: "Zadejte celé číslo od 1 do 31."
+- [ ] [SCN-ALERT-MANAGE] "Vypnout" → "neaktivní", the sheet says "ne"; "Smazat" → confirmation → the definition is gone.
+- [ ] [SCN-OVERDUE-CHECK] The status shown under each saved definition matches the table: an unpaid receivable after due date + grace days is "… dní po splatnosti".
+- [ ] [SCN-OVERDUE-NOTIFY] See [Apps Script](#apps-script) below.
+- [ ] [SCN-PUSH] See [Apps Script](#apps-script) below.
+
+## Apps Script
+
+The script is bound to the real spreadsheet, so test on a **copy**: in Google Sheets, File → Make a copy copies the script with it. Replace the copy's data with made-up rows, or start from the demo spreadsheet's sheets.
+
+1. Deploy your local code to the copy's script: put the copy's Script ID into `.clasp.json`, then
+
+   ```bash
+   npm run build:apps-script
+   ```
+
+   ```bash
+   clasp push
+   ```
+
+2. [SCN-ONEDIT] Edit the type columns in the copy and watch the dependent dropdowns change.
+3. [SCN-OVERDUE-NOTIFY] In the copy, save alert definitions with the app, make one receivable unpaid and past due + grace days. In the Apps Script editor, run `checkOverdueReceivables`. Expected:
+   - an e-mail "Platba po splatnosti: …",
+   - a draft in Gmail to the tenant's address from "Seznamy" K (not sent),
+   - a second e-mail "Koncept e-mailu nájemci připraven: …",
+   - "Upozorněno za období" filled in; running again sends nothing new.
+4. [SCN-PUSH] Install the ntfy app, subscribe to a long random topic, set the script properties `NTFY_TOPIC` and `NOTIFY_CHANNELS=push` ([ADR-0007](adr/0007-push-notifications-via-ntfy.md)), clear "Upozorněno za období", and run again: a push "Platba po splatnosti" without names or amounts; tapping it opens the spreadsheet.
+5. Delete the test drafts in Gmail, and switch the copy's trigger off if you installed one.
+
+The automated harness (`test/apps-script/`) covers the same logic with fake services; this manual run checks the real Google services, scopes and permissions.
+
+## Android
+
+Needs JDK 21, the Android SDK and a phone with USB debugging ([README](../README.md#setup-after-cloning), step 5).
+
+1. In `app/.env` set `VITE_WEB_APP_URL=http://localhost:5173/home-finance/`, start `npm run dev`, and forward the port:
+
+   ```bash
+   adb reverse tcp:5173 tcp:5173
+   ```
+
+2. Build and install:
+
+   ```bash
+   npm run build:android
+   ```
+
+   ```bash
+   cd app/android && ./gradlew assembleDebug && adb install -r app/build/outputs/apk/debug/app-debug.apk
+   ```
+
+3. [SCN-SIGNIN-ANDROID] "Přihlásit se přes Google" → Android's account sheet → consent → "Přihlášeno".
+4. [SCN-PICK-ANDROID] "Vybrat tabulku" → the phone's browser opens the "Výběr tabulky pro aplikaci" page → sign in there → Picker → pick → back in the app, the spreadsheet is selected and the lists load. Firefox may ask once whether docs.google.com may use its cookies; allow it.
+5. Repeat the record checks above on the phone.
+
+To inspect the app's web view from the computer, open `chrome://inspect` in Chrome while the phone is connected (debug builds only).

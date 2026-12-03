@@ -24,6 +24,7 @@ function row(counterparty: string, dueDate: string | null, options: Partial<Rece
 const monthly = (counterparty: string, months: string[], day = 15, amount = 15000) =>
   months.map((m) => row(counterparty, `${m}-${String(day).padStart(2, "0")}`, { amount }));
 
+// covers: SCN-ALERT-PROPOSE
 describe("detectExtraColumns and readReceivables", () => {
   it("finds due date, amount and paid by header text", () => {
     expect(detectExtraColumns(HEADER)).toEqual({ dueDate: 6, amount: 5, paid: 7 });
@@ -61,6 +62,7 @@ describe("detectExtraColumns and readReceivables", () => {
   });
 });
 
+// covers: SCN-ALERT-PROPOSE
 describe("proposeRecurring", () => {
   it("finds a monthly rent with its due day and amount", () => {
     const rows = monthly("Nájemce A", ["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"]);
@@ -125,6 +127,7 @@ const definition: AlertDefinition = {
   note: "",
 };
 
+// covers: SCN-OVERDUE-CHECK
 describe("periods and due dates", () => {
   it("names periods", () => {
     expect(periodKey("monthly", "2026-04-30")).toBe("2026-04");
@@ -139,6 +142,7 @@ describe("periods and due dates", () => {
   });
 });
 
+// covers: SCN-OVERDUE-CHECK
 describe("checkOverdue", () => {
   const april = (options: Partial<ReceivableRow> = {}) => row("Nájemce A", "2026-04-15", options);
 
@@ -189,6 +193,7 @@ describe("checkOverdue", () => {
   });
 });
 
+// covers: SCN-ALERT-SAVE
 describe("definitions sheet", () => {
   it("writes and reads a definition back", () => {
     const row = definitionToRow({ ...definition, dueMonth: null, lastAlertedPeriod: "2026-03" });

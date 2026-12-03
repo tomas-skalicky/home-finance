@@ -5,6 +5,8 @@ name: CI
 on:
   push:
   pull_request:
+  # Started by the dependency automation for its pull requests (docs/workflows.md).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -25,6 +27,9 @@ jobs:
       - run: npm run typecheck
 
       - run: npm test
+
+      - name: Test matrix is up to date
+        run: node scripts/generate-test-matrix.mjs --check
 
       - name: Apps Script rules bundle is up to date
         run: |

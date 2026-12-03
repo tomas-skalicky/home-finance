@@ -1,12 +1,13 @@
 // Daily check of overdue receivables (ADR-0006). For every active definition in the sheet
 // "Upozornění" whose receivable is past due date + grace days and not paid (or not recorded):
-//   1. e-mails the owner an alert,
+//   1. notifies the owner (e-mail, push, or both; see Notifier below and ADR-0007),
 //   2. creates a Gmail draft to the tenant (address: "Seznamy" column K), never sent automatically,
-//   3. e-mails the owner a separate notice about that draft,
+//   3. notifies the owner separately about that draft,
 //   4. writes the period into "Upozorněno za období", so each period is alerted once.
 // All decisions and texts come from HomeFinanceRules (packages/rules).
 //
 // Setup, once: run installDailyOverdueCheck() from the Apps Script editor and allow the access.
+// Push (optional): set the script properties described in Notifier.
 
 // Entry point of the daily trigger.
 function checkOverdueReceivables() {
@@ -26,7 +27,7 @@ const OverdueAlerts = (() => {
   function run(now) {
     const R = HomeFinanceRules;
     const spreadsheet = SpreadsheetApp.getActive();
-    const owner = Session.getEffectiveUser().getEmail();
+    const notifier = Notifier.create(Session.getEffectiveUser().getEmail());
 
     const alertsSheet = spreadsheet.getSheetByName(R.ALERTS.sheetName);
     if (!alertsSheet) {
@@ -36,13 +37,13 @@ const OverdueAlerts = (() => {
     const alertValues = alertsSheet.getDataRange().getValues();
     const definitions = R.readDefinitions(alertValues[0] || [], alertValues.slice(1));
     if (!definitions.ok) {
-      problem(owner, `List „${R.ALERTS.sheetName}“ nemá sloupce: ${definitions.missingHeaders.join(", ")}.`);
+      notifier.problem(`List „${R.ALERTS.sheetName}“ nemá sloupce: ${definitions.missingHeaders.join(", ")}.`);
       return;
     }
 
     const receivablesSheet = spreadsheet.getSheetByName(R.RECEIVABLES_PAYABLES.sheetName);
     if (!receivablesSheet) {
-      problem(owner, `Tabulka nemá list „${R.RECEIVABLES_PAYABLES.sheetName}“.`);
+      notifier.problem(`Tabulka nemá list „${R.RECEIVABLES_PAYABLES.sheetName}“.`);
       return;
     }
     const headerRowNumber = R.RECEIVABLES_PAYABLES.headerRowNumber;
@@ -50,12 +51,12 @@ const OverdueAlerts = (() => {
     const header = values[headerRowNumber - 1] || [];
     const extra = R.detectExtraColumns(header);
     if (extra.dueDate === null) {
-      problem(owner, `V listu „${R.RECEIVABLES_PAYABLES.sheetName}“ chybí sloupec se splatností (název obsahuje „splatn“).`);
+      notifier.problem(`V listu „${R.RECEIVABLES_PAYABLES.sheetName}“ chybí sloupec se splatností (název obsahuje „splatn“).`);
       return;
     }
     const receivables = R.readReceivables(header, values.slice(headerRowNumber), extra, headerRowNumber + 1);
     if (!receivables.ok) {
-      problem(owner, `V listu „${R.RECEIVABLES_PAYABLES.sheetName}“ chybí sloupce: ${receivables.missingHeaders.join(", ")}.`);
+      notifier.problem(`V listu „${R.RECEIVABLES_PAYABLES.sheetName}“ chybí sloupce: ${receivables.missingHeaders.join(", ")}.`);
       return;
     }
 
@@ -70,14 +71,19 @@ const OverdueAlerts = (() => {
       if (result.status !== "overdue") continue;
 
       const tenantEmail = emails.get(definition.counterparty) || null;
-      const alert = R.ownerAlert(definition, result, { tenantEmail, spreadsheetUrl: spreadsheet.getUrl() });
-      MailApp.sendEmail(owner, alert.subject, alert.body);
+      const spreadsheetUrl = spreadsheet.getUrl();
+      notifier.send(
+        R.ownerAlert(definition, result, { tenantEmail, spreadsheetUrl }),
+        R.overduePush(definition, result, { details: notifier.details, spreadsheetUrl }),
+      );
 
       if (tenantEmail) {
         const draft = R.tenantDraft(definition, result);
         const draftUrl = createDraft(tenantEmail, draft.subject, draft.body);
-        const notice = R.draftNotice(definition, result, { tenantEmail, draftUrl });
-        MailApp.sendEmail(owner, notice.subject, notice.body);
+        notifier.send(
+          R.draftNotice(definition, result, { tenantEmail, draftUrl }),
+          R.draftPush(definition, result, { details: notifier.details, draftUrl }),
+        );
       }
 
       alertsSheet.getRange(definition.rowNumber, lastAlertedColumn).setValue(result.periodKey);
@@ -121,11 +127,73 @@ const OverdueAlerts = (() => {
     return `https://mail.google.com/mail/#drafts?compose=${draft.message.id}`;
   }
 
-  // Tells the owner once per day why the check could not run.
-  function problem(owner, message) {
-    Logger.log(`${message} => Abort ❌`);
-    MailApp.sendEmail(owner, "Kontrola plateb po splatnosti neproběhla", `${message}\n\nOpravte prosím tabulku; kontrola se zopakuje zítra.`);
+  return { run };
+})();
+
+// Delivers the owner's notifications by e-mail, by push, or both (ADR-0007). Configured in the
+// script properties (Apps Script editor → Project settings → Script properties):
+//   NOTIFY_CHANNELS  "email" (default), "push", or "email,push"
+//   NTFY_TOPIC       the ntfy topic to publish to; required for push. Treat it like a password.
+//   NTFY_SERVER      default https://ntfy.sh; a self-hosted ntfy server works the same way
+//   NTFY_TOKEN       optional access token, for a protected topic
+//   NTFY_DETAILS     "true" to include tenant names and amounts in pushes (default: no details,
+//                    because the push service sees the text)
+// Without a topic, push falls back to e-mail. A push that fails is sent by e-mail instead.
+const Notifier = (() => {
+  function create(owner) {
+    const properties = PropertiesService.getScriptProperties();
+    const channels = String(properties.getProperty("NOTIFY_CHANNELS") || "email")
+      .split(",")
+      .map((c) => c.trim().toLowerCase())
+      .filter(Boolean);
+    const topic = String(properties.getProperty("NTFY_TOPIC") || "").trim();
+    const server = String(properties.getProperty("NTFY_SERVER") || "https://ntfy.sh").trim().replace(/\/+$/, "");
+    const token = String(properties.getProperty("NTFY_TOKEN") || "").trim();
+    const pushOn = channels.includes("push") && topic !== "";
+    const emailOn = channels.includes("email") || !pushOn;
+    if (channels.includes("push") && topic === "") Logger.log("NOTIFY_CHANNELS asks for push but NTFY_TOPIC is empty => e-mail instead");
+
+    function email(message) {
+      MailApp.sendEmail(owner, message.subject, message.body);
+    }
+
+    // Publishes through ntfy's JSON API, which carries UTF-8 text safely.
+    function push(message) {
+      const headers = token ? { Authorization: `Bearer ${token}` } : {};
+      const response = UrlFetchApp.fetch(server, {
+        method: "post",
+        contentType: "application/json",
+        headers,
+        payload: JSON.stringify(Object.assign({ topic }, message)),
+        muteHttpExceptions: true,
+      });
+      const code = response.getResponseCode();
+      if (code < 200 || code >= 300) throw new Error(`ntfy answered ${code}`);
+    }
+
+    function send(emailMessage, pushMessage) {
+      if (pushOn) {
+        try {
+          push(pushMessage);
+        } catch (e) {
+          Logger.log(`Push failed (${e.message}) => e-mail instead`);
+          if (!emailOn) email(emailMessage);
+        }
+      }
+      if (emailOn) email(emailMessage);
+    }
+
+    // Tells the owner why the check could not run.
+    function problem(text) {
+      Logger.log(`${text} => Abort ❌`);
+      send(
+        { subject: "Kontrola plateb po splatnosti neproběhla", body: `${text}\n\nOpravte prosím tabulku; kontrola se zopakuje zítra.` },
+        HomeFinanceRules.problemPush(text),
+      );
+    }
+
+    return { send, problem, details: String(properties.getProperty("NTFY_DETAILS") || "").trim().toLowerCase() === "true" };
   }
 
-  return { run };
+  return { create };
 })();

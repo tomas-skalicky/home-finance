@@ -170,3 +170,28 @@ export function validationSource(rule: DataValidation | null): { kind: "list"; v
   if (condition.type === "ONE_OF_RANGE" && values[0]) return { kind: "range", range: values[0].replace(/^=/, "") };
   return null;
 }
+
+// A row's cells as entered: formulas as "=…" text, other cells as their values. Used to keep
+// formula cells out of edits.
+export async function getRowFormulas(accessToken: string, spreadsheetId: string, sheetTitle: string, rowNumber: number): Promise<string[]> {
+  const query = new URLSearchParams({ valueRenderOption: "FORMULA" });
+  const range = a1Range(sheetTitle, `A${rowNumber}:ZZ${rowNumber}`);
+  const data = await getJson<{ values?: unknown[][] }>(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?${query}`);
+  return (data.values?.[0] ?? []).map((v) => String(v ?? ""));
+}
+
+// Writes single cells, each interpreted as if typed into the sheet.
+export async function updateCells(accessToken: string, spreadsheetId: string, cells: { range: string; value: string }[]): Promise<void> {
+  if (cells.length === 0) return;
+  await requestJson(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`, {
+    method: "POST",
+    body: { valueInputOption: "USER_ENTERED", data: cells.map((c) => ({ range: c.range, values: [[c.value]] })) },
+  });
+}
+
+// Deletes one row of a sheet; the rows below move up.
+export async function deleteRow(accessToken: string, spreadsheetId: string, sheetId: number, rowNumber: number): Promise<void> {
+  await batchUpdate(accessToken, spreadsheetId, [
+    { deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: rowNumber - 1, endIndex: rowNumber } } },
+  ]);
+}

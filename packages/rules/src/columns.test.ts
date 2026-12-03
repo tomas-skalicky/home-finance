@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { columnNumberToLetter, findColumns, normalizeHeader } from "./columns";
 
+// covers: SCN-ONEDIT, SCN-SHEET-STRUCTURE
 describe("columnNumberToLetter", () => {
   it.each([
     [1, "A"],
@@ -20,6 +21,7 @@ describe("columnNumberToLetter", () => {
   });
 });
 
+// covers: SCN-SHEET-STRUCTURE
 describe("normalizeHeader", () => {
   it("collapses whitespace and line breaks", () => {
     expect(normalizeHeader("  Daňový /\n Nedaňový ")).toBe("Daňový / Nedaňový");
@@ -31,6 +33,7 @@ describe("normalizeHeader", () => {
   });
 });
 
+// covers: SCN-SHEET-STRUCTURE, SCN-ONEDIT
 describe("findColumns", () => {
   const headers = { documentType: "Druh dokladu", amount: "Částka" };
 

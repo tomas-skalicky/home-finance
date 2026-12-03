@@ -33,6 +33,7 @@ const ALL_RANGES = [
 const edit = (sheet: string, row: number, column: number, value: unknown, extra = {}) =>
   runEdit({ sheets: SHEETS, namedRanges: ALL_RANGES, edit: { sheet, row, column, value, ...extra } });
 
+// covers: SCN-ONEDIT
 describe("Příjmy a výdaje", () => {
   it("document type sets the tax category list and blocks the transaction type", () => {
     expect(edit(INCOME.name, 7, 2, "Příjem")).toEqual([
@@ -72,6 +73,7 @@ describe("Příjmy a výdaje", () => {
   });
 });
 
+// covers: SCN-ONEDIT
 describe("Pohledávky a závazky", () => {
   it("item type sets all three dependent lists", () => {
     expect(edit(RECEIVABLES.name, 9, 2, "Pohledávka")).toEqual([
@@ -96,6 +98,7 @@ describe("Pohledávky a závazky", () => {
   });
 });
 
+// covers: SCN-ONEDIT
 it("ignores sheets without a handler", () => {
   expect(edit(OTHER.name, 2, 1, "Příjem")).toEqual([]);
 });

@@ -7,7 +7,7 @@ import type { Route } from "@playwright/test";
 export const TEST_TOKEN = "e2e-token";
 
 type CellValue = string | number | boolean;
-type Cell = { value: CellValue; format?: "date" | "number" };
+type Cell = { value: CellValue; format?: "date" | "number"; formula?: string };
 type Rule = { condition: { type: string; values?: { userEnteredValue?: string }[] }; strict?: boolean };
 type Grid = { r1: number; c1: number; r2: number; c2: number };
 
@@ -121,6 +121,10 @@ export class FakeSheets {
         const grid = gridFrom(range);
         for (let r = grid.r1; r <= Math.min(grid.r2, grid.r1 + 600); r++)
           for (let c = grid.c1; c <= grid.c2; c++) sheet.validations.set(key(r, c), rule);
+      } else if (request.deleteDimension) {
+        const { sheetId, dimension, startIndex, endIndex } = request.deleteDimension.range;
+        if (dimension !== "ROWS") throw new HttpError(400, "Only rows can be deleted in the fake");
+        this.deleteRows(this.sheetById(spreadsheet, sheetId), startIndex + 1, endIndex - startIndex);
       } else if (request.addSheet) {
         const title = request.addSheet.properties.title;
         spreadsheet.sheets.push({ sheetId: 1000 + spreadsheet.sheets.length, title, cells: new Map(), validations: new Map() });
@@ -128,6 +132,27 @@ export class FakeSheets {
         throw new HttpError(400, `Unsupported batchUpdate request: ${Object.keys(request).join(", ")}`);
       }
     }
+  }
+
+  // Deletes rows; cells and dropdowns below move up, like in Sheets.
+  private deleteRows(sheet: FakeSheet, firstRow: number, count: number) {
+    for (const map of [sheet.cells, sheet.validations] as Map<string, unknown>[]) {
+      const moved = new Map<string, unknown>();
+      for (const [k, v] of map) {
+        const [r, c] = k.split(",").map(Number) as [number, number];
+        if (r < firstRow) moved.set(k, v);
+        else if (r >= firstRow + count) moved.set(key(r - count, c), v);
+      }
+      map.clear();
+      for (const [k, v] of moved) map.set(k, v);
+    }
+  }
+
+  // Puts a formula into a cell (its value stays as given), for tests of formula cells.
+  setFormula(spreadsheetId: string, title: string, a1: string, formula: string, value: CellValue) {
+    const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
+    const { sheet, grid } = this.resolve(spreadsheet, `${quote(title)}!${a1}`);
+    sheet.cells.set(key(grid.r1, grid.c1), { value, formula });
   }
 
   private sheetById(spreadsheet: FakeSpreadsheet, sheetId: number): FakeSheet {
@@ -158,7 +183,7 @@ export class FakeSheets {
   }
 
   // Values of a range, with trailing empty rows and cells removed, like Sheets.
-  read(spreadsheet: FakeSpreadsheet, range: string, raw: boolean): { range: string; values: CellValue[][] } {
+  read(spreadsheet: FakeSpreadsheet, range: string, raw: boolean, formulas = false): { range: string; values: CellValue[][] } {
     const { sheet, grid } = this.resolve(spreadsheet, range);
     const used = [...sheet.cells.keys()].map((k) => k.split(",").map(Number) as [number, number]);
     const lastRow = Math.min(grid.r2, Math.max(grid.r1, ...used.map(([r]) => r)));
@@ -168,7 +193,7 @@ export class FakeSheets {
       const row: CellValue[] = [];
       for (let c = grid.c1; c <= lastColumn; c++) {
         const cell = sheet.cells.get(key(r, c));
-        row.push(raw ? (cell?.value ?? "") : formatted(cell));
+        row.push(formulas && cell?.formula ? cell.formula : raw ? (cell?.value ?? "") : formatted(cell));
       }
       while (row.length > 0 && row[row.length - 1] === "") row.pop();
       values.push(row);
@@ -248,6 +273,11 @@ export class FakeSheets {
         }
         return respond({ sheets: [{ properties: { sheetId: sheet.sheetId, title: sheet.title }, data: [{ rowData: [{ values }] }] }] });
       }
+      if (method === "POST" && rest === "values:batchUpdate") {
+        const userEntered = body.valueInputOption === "USER_ENTERED";
+        for (const item of body.data) this.write(spreadsheet, item.range, item.values, userEntered);
+        return respond({ totalUpdatedCells: body.data.length });
+      }
       if (method === "GET" && rest === "values:batchGet") {
         const valueRanges = url.searchParams.getAll("ranges").map((r) => this.read(spreadsheet, r, false));
         return respond({ valueRanges });
@@ -258,7 +288,8 @@ export class FakeSheets {
         const range = valuesAction ? target.slice(0, -":append".length) : target;
         const userEntered = url.searchParams.get("valueInputOption") === "USER_ENTERED";
         if (method === "GET") {
-          return respond(this.read(spreadsheet, range!, url.searchParams.get("valueRenderOption") === "UNFORMATTED_VALUE"));
+          const render = url.searchParams.get("valueRenderOption");
+          return respond(this.read(spreadsheet, range!, render === "UNFORMATTED_VALUE", render === "FORMULA"));
         }
         if (method === "POST" && valuesAction === "append") {
           return respond({ updates: { updatedRange: this.append(spreadsheet, range!, body.values, userEntered) } });

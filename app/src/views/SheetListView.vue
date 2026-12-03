@@ -1,13 +1,23 @@
 <script setup lang="ts">
-// Read-only list of one sheet: every column the sheet has, from the header row down.
-// The required columns are checked by header text (@home-finance/rules), so the list works with
-// any column order and with extra columns. Nothing is cached (ADR-0001).
-import { DEPENDENT_SHEETS, type DependentSheet, columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
+// One sheet as a list: every column from the header row down, with search, a check of every row
+// against the dropdown rules (@home-finance/rules), and adding, editing and deleting rows.
+// Nothing is cached (ADR-0001).
+import {
+  DEPENDENT_SHEETS,
+  type DependentSheet,
+  type RowIssue,
+  type RowValidation,
+  columnNumberToLetter,
+  findColumns,
+  namedRangesFor,
+  normalizeHeader,
+  validateRows,
+} from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import AddRowForm from "../components/AddRowForm.vue";
+import RowForm, { type EditTarget } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
-import { SheetsApiError, a1Range, getValues } from "../google/sheets";
+import { SheetsApiError, a1Range, deleteRow, getRangeLists, getRowFormulas, getSheetInfo, getValues, validationSource } from "../google/sheets";
 import { useSession } from "../session";
 
 const props = defineProps<{ title: string; sheet: DependentSheet }>();
@@ -16,25 +26,46 @@ const definition = computed(() => DEPENDENT_SHEETS[props.sheet].definition);
 const { t } = useI18n();
 const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
 
+type Row = { rowNumber: number; cells: string[] };
 const headers = ref<string[]>([]);
-const rows = ref<string[][]>([]);
+const rows = ref<Row[]>([]);
 const loaded = ref(false);
 const problem = ref<string | null>(null);
 const filter = ref("");
-const adding = ref(false);
-const savedRow = ref<number | null>(null);
+const onlyInvalid = ref(false);
+const validation = ref(new Map<number, RowIssue[]>());
+const sheetId = ref<number | null>(null);
 
-function onSaved(rowNumber: number) {
-  adding.value = false;
-  savedRow.value = rowNumber;
-  void load();
-}
+const adding = ref(false);
+const editing = ref<EditTarget | null>(null);
+const confirmDelete = ref<Row | null>(null);
+const status = ref<string | null>(null);
+
+const invalidCount = computed(() => [...validation.value.values()].filter((issues) => issues.length > 0).length);
 
 const filtered = computed(() => {
   const needle = filter.value.trim().toLocaleLowerCase();
-  if (!needle) return rows.value;
-  return rows.value.filter((row) => row.some((cell) => cell.toLocaleLowerCase().includes(needle)));
+  return rows.value.filter(
+    (row) =>
+      (!onlyInvalid.value || (validation.value.get(row.rowNumber)?.length ?? 0) > 0) &&
+      (!needle || row.cells.some((cell) => cell.toLocaleLowerCase().includes(needle))),
+  );
 });
+
+function issueText(issue: RowIssue): string {
+  switch (issue.kind) {
+    case "not-allowed":
+      return t("validation.issue.notAllowed", { header: issue.header, value: issue.value, allowed: issue.allowed.slice(0, 8).join(", ") });
+    case "missing":
+      return t("validation.issue.missing", { header: issue.header });
+    case "missing-parent":
+      return t("validation.issue.missingParent", { header: issue.header, parent: issue.parentHeader });
+    case "not-a-date":
+      return t("validation.issue.notADate", { header: issue.header, value: issue.value });
+    case "not-a-number":
+      return t("validation.issue.notANumber", { header: issue.header, value: issue.value });
+  }
+}
 
 function load() {
   if (!ready.value || !spreadsheet.value) return;
@@ -63,18 +94,97 @@ function load() {
     const width = Math.max(headerRow.length, ...dataRows.map((r) => r.length));
     headers.value = Array.from({ length: width }, (_, i) => normalizeHeader(headerRow[i]) || columnNumberToLetter(i + 1));
     rows.value = dataRows
-      .map((r) => Array.from({ length: width }, (_, i) => String(r[i] ?? "")))
-      .filter((r) => r.some((cell) => cell.trim() !== ""));
+      .map((r, i) => ({ rowNumber: headerRowNumber + 1 + i, cells: Array.from({ length: width }, (_, c) => String(r[c] ?? "")) }))
+      .filter((r) => r.cells.some((cell) => cell.trim() !== ""));
     loaded.value = true;
+
+    // Check every row against the lists its dropdowns use.
+    const info = await withToken((accessToken) => getSheetInfo(accessToken, id, sheetName, headerRowNumber + 1));
+    sheetId.value = info.sheetId;
+    const rootIndex = lookup.columns[DEPENDENT_SHEETS[props.sheet].rootKey]!.index;
+    const source = validationSource(info.validations[rootIndex] ?? null);
+    const rangeNames = namedRangesFor(props.sheet);
+    const lists = await withToken((accessToken) =>
+      getRangeLists(accessToken, id, [...rangeNames, ...(source?.kind === "range" ? [source.range] : [])]),
+    );
+    const listMap = new Map(rangeNames.map((name, i) => [name, lists[i] ?? []]));
+    const rootValues = source?.kind === "list" ? source.values : source?.kind === "range" ? (lists[rangeNames.length] ?? null) : null;
+    const result = validateRows(props.sheet, headerRow, dataRows, listMap, rootValues, headerRowNumber + 1);
+    validation.value = new Map(result.ok ? result.rows.map((r: RowValidation) => [r.rowNumber, r.issues]) : []);
   });
+}
+
+function closeForms() {
+  adding.value = false;
+  editing.value = null;
+  confirmDelete.value = null;
+}
+
+function startAdd() {
+  closeForms();
+  status.value = null;
+  adding.value = true;
+}
+
+function startEdit(row: Row) {
+  if (!spreadsheet.value) return;
+  closeForms();
+  status.value = null;
+  const id = spreadsheet.value.id;
+  void run(async () => {
+    const formulas = await withToken((accessToken) => getRowFormulas(accessToken, id, definition.value.sheetName, row.rowNumber));
+    editing.value = { rowNumber: row.rowNumber, values: [...row.cells], formulas: row.cells.map((_, i) => (formulas[i] ?? "").startsWith("=")) };
+  });
+}
+
+function startDelete(row: Row) {
+  closeForms();
+  status.value = null;
+  confirmDelete.value = row;
+}
+
+function doDelete() {
+  const row = confirmDelete.value;
+  if (!row || !spreadsheet.value || sheetId.value === null) return;
+  const id = spreadsheet.value.id;
+  const targetSheetId = sheetId.value;
+  void run(async () => {
+    // Delete only if the row still holds what the user saw; otherwise it may be another row by now.
+    const [current = []] = await withToken((accessToken) =>
+      getValues(accessToken, id, a1Range(definition.value.sheetName, `A${row.rowNumber}:ZZ${row.rowNumber}`)),
+    );
+    const trim = (r: string[]) => {
+      const copy = r.map((v) => String(v ?? "").trim());
+      while (copy.length > 0 && copy[copy.length - 1] === "") copy.pop();
+      return JSON.stringify(copy);
+    };
+    if (trim(current) !== trim(row.cells)) {
+      status.value = null;
+      problem.value = t("form.conflict", { row: row.rowNumber });
+      confirmDelete.value = null;
+      return;
+    }
+    await withToken((accessToken) => deleteRow(accessToken, id, targetSheetId, row.rowNumber));
+    confirmDelete.value = null;
+    await load();
+    status.value = t("list.deleted", { row: row.rowNumber });
+  });
+}
+
+function onSaved(rowNumber: number) {
+  closeForms();
+  void (async () => {
+    await load();
+    status.value = t("form.saved", { row: rowNumber });
+  })();
 }
 
 // Load when signed in with a spreadsheet, and again whenever the spreadsheet changes.
 watch(
   [() => token.value !== null, spreadsheetVersion, () => props.sheet],
   () => {
-    adding.value = false;
-    savedRow.value = null;
+    closeForms();
+    status.value = null;
     void load();
   },
   { immediate: true },
@@ -94,19 +204,37 @@ watch(
     <div class="toolbar">
       <input v-model="filter" type="search" :placeholder="t('list.filterPlaceholder')" :aria-label="t('list.filter')" />
       <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
-      <button type="button" :disabled="busy || !loaded || adding" @click="(adding = true), (savedRow = null)">{{ t("form.add") }}</button>
+      <button type="button" :disabled="busy || !loaded || adding" @click="startAdd">{{ t("form.add") }}</button>
     </div>
 
-    <AddRowForm v-if="adding && loaded" :sheet="sheet" :headers="headers" @saved="onSaved" @cancel="adding = false" />
-    <p v-if="savedRow !== null" class="ok" role="status">{{ t("form.saved", { row: savedRow }) }}</p>
+    <RowForm v-if="adding && loaded" :sheet="sheet" :headers="headers" @saved="onSaved" @cancel="adding = false" />
+    <RowForm v-if="editing && loaded" :key="editing.rowNumber" :sheet="sheet" :headers="headers" :edit="editing" @saved="onSaved" @cancel="editing = null" />
+    <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
+      <p>{{ t("list.confirmDelete", { row: confirmDelete.rowNumber }) }}</p>
+      <p class="hint">{{ confirmDelete.cells.filter((c) => c.trim()).join(" · ") }}</p>
+      <p class="actions">
+        <button type="button" class="danger" :disabled="busy" @click="doDelete">{{ t("list.delete") }}</button>
+        <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
+      </p>
+    </div>
 
+    <p v-if="status" class="ok" role="status">{{ status }}</p>
     <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
     <SessionError :error="error" />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
 
     <template v-if="loaded">
+      <section class="validation" :aria-label="t('validation.title')">
+        <!-- The explicit space keeps "title: result" readable for screen readers too. -->
+        <strong>{{ t("validation.title") }}:</strong>{{ " " }}
+        <span v-if="invalidCount === 0" class="ok">{{ t("validation.ok") }}</span>
+        <template v-else>
+          <span class="missing">{{ t("validation.problems", invalidCount) }}</span>
+          <label class="choice"><input v-model="onlyInvalid" type="checkbox" /> {{ t("validation.onlyInvalid") }}</label>
+        </template>
+      </section>
       <p class="hint">
-        <template v-if="filter.trim()">{{ t("list.shown", { shown: filtered.length, total: rows.length }) }}</template>
+        <template v-if="filter.trim() || onlyInvalid">{{ t("list.shown", { shown: filtered.length, total: rows.length }) }}</template>
         <template v-else>{{ t("list.count", rows.length) }}</template>
       </p>
       <p v-if="rows.length === 0" class="hint">{{ t("list.empty") }}</p>
@@ -115,12 +243,26 @@ watch(
         <table class="sheet">
           <thead>
             <tr>
+              <th scope="col">#</th>
               <th v-for="(header, i) in headers" :key="i" scope="col">{{ header }}</th>
+              <th scope="col">{{ t("validation.column") }}</th>
+              <th scope="col">{{ t("list.actions") }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="(row, r) in filtered" :key="r">
-              <td v-for="(cell, c) in row" :key="c">{{ cell }}</td>
+            <tr v-for="row in filtered" :key="row.rowNumber" :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0 }">
+              <td class="hint">{{ row.rowNumber }}</td>
+              <td v-for="(cell, c) in row.cells" :key="c">{{ cell }}</td>
+              <td class="issues">
+                <span v-if="(validation.get(row.rowNumber)?.length ?? 0) === 0" class="ok" :aria-label="t('validation.rowOk')">✓</span>
+                <ul v-else>
+                  <li v-for="(issue, i) in validation.get(row.rowNumber)" :key="i">{{ issueText(issue) }}</li>
+                </ul>
+              </td>
+              <td class="row-actions">
+                <button type="button" :disabled="busy" @click="startEdit(row)">{{ t("list.edit") }}</button>
+                <button type="button" :disabled="busy" @click="startDelete(row)">{{ t("list.delete") }}</button>
+              </td>
             </tr>
           </tbody>
         </table>

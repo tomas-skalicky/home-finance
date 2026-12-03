@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures";
 // The page the Android app opens in the phone's browser (ADR-0005).
 const STATE = "validStateValue1234567";
 
+// covers: SCN-PICK-ANDROID
 test("signs in by redirect, picks and hands the file back to the app", async ({ page, app, demoId }) => {
   await app.fake({ pick: { id: demoId, name: "Demo" } });
   let signInUrl: URL | null = null;
@@ -29,6 +30,7 @@ test("signs in by redirect, picks and hands the file back to the app", async ({ 
   expect(page.url()).not.toContain("access_token");
 });
 
+// covers: SCN-PICK-ANDROID
 test("rejects a link without a valid state", async ({ page, app }) => {
   await app.goto();
   await page.goto("./?pickForApp=1&state=bad");

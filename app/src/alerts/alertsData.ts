@@ -1,5 +1,5 @@
 // Loads what the alerts view needs from the spreadsheet: the receivables, the saved definitions
-// (with the tenants' e-mail addresses, ADR-0009) and the tenants' names. All parsing and decisions
+// (with the tenants' e-mail addresses, ADR-0010) and the tenants' names. All parsing and decisions
 // are in @home-finance/rules.
 import {
   ALERTS,
@@ -77,7 +77,7 @@ export async function loadTenants(withToken: Call, spreadsheetId: string): Promi
 }
 
 // Adds missing headers at the end of the header row of "Upozornění", e.g. "E-mail nájemce" in a
-// sheet made before ADR-0009. Existing columns stay where they are; columns are found by header.
+// sheet made before ADR-0010. Existing columns stay where they are; columns are found by header.
 export async function addMissingHeaders(withToken: Call, spreadsheetId: string, header: string[], missing: string[]) {
   let width = header.length;
   while (width > 0 && normalizeHeader(header[width - 1]) === "") width--;

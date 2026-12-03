@@ -2,7 +2,7 @@
 // made-up data only. Required headers and named ranges come from @home-finance/rules, so the demo
 // always matches the rules. The other columns (date, amount, …) are an assumed layout for testing.
 // The sheet "Upozornění" is not part of the demo: the app creates it when the first alert is saved,
-// and the tenants' e-mail addresses are entered there (ADR-0009).
+// and the tenants' e-mail addresses are entered there (ADR-0010).
 import { INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES } from "@home-finance/rules";
 
 export const DEMO_TITLE = "Domácí finance – demo (vymyšlená data)";

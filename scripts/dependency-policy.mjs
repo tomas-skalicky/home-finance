@@ -2,6 +2,8 @@
 // Applies the dependency policy (docs/workflows.md, "Dependency policy"):
 //   - Use only versions published at least MIN_AGE_DAYS days ago,
 //   - unless the version fixes a vulnerability with a CVSS score of SECURITY_SCORE or more.
+// Every version it writes is exact ("1.2.3", no "~" or "^"): direct dependencies in the workspace
+// manifests and overrides alike (ADR-0009).
 //
 // Usage:
 //   node scripts/dependency-policy.mjs audit   [--dry-run]              fix vulnerabilities
@@ -37,7 +39,8 @@ export function compareVersions(a, b) {
   const y = parseVersion(b);
   return x.major - y.major || x.minor - y.minor || x.patch - y.patch;
 }
-// "~1.2.3" → { prefix: "~", version: "1.2.3" }; other forms (">=", "*", "workspace") → null.
+// "1.2.3" → { prefix: "", version: "1.2.3" }. A leftover "~" or "^" is accepted (and replaced by an
+// exact version when the dependency is upgraded); other forms (">=", "*", "workspace") → null.
 export function parseSpec(spec) {
   const m = /^([~^]?)(\d+\.\d+\.\d+)$/.exec(String(spec).trim());
   return m ? { prefix: m[1], version: m[2] } : null;
@@ -75,6 +78,48 @@ export function allowedVersions(times, { allowRecent, before }) {
     .filter(([version, time]) => parseVersion(version)?.pre === null && (allowRecent || new Date(time) <= before))
     .map(([version]) => version)
     .sort(compareVersions);
+}
+
+// Newest allowed version in the same major as `current` and newer than it, or null. Direct
+// dependencies are pinned exactly, so "npm audit fix" cannot move them; this picks the version the
+// audit pins instead, staying within the major like "npm audit fix" without --force.
+export function sameMajorFix(times, current, { allowRecent, before }) {
+  const { major } = parseVersion(current);
+  const target = allowedVersions(times, { allowRecent, before })
+    .filter((v) => parseVersion(v).major === major)
+    .at(-1);
+  return target && compareVersions(target, current) > 0 ? target : null;
+}
+
+// Pins newer than the cut-off. "npm install/update --before" cannot resolve an exact version
+// published after the cut-off, so the lockfile refresh skips --before while any exists.
+export function recentPins(pins, timesOf, before) {
+  return pins.filter(({ name, version }) => {
+    const time = timesOf(name)[version];
+    return time !== undefined && new Date(time) > before;
+  });
+}
+
+// ---------- manifests ----------
+const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+const writeJson = (path, value) => writeFileSync(path, JSON.stringify(value, null, 2) + "\n");
+// Every registry dependency of the workspace manifests: { manifestPath, field, name, spec }.
+function directDependencies() {
+  return WORKSPACE_MANIFESTS.flatMap((manifestPath) => {
+    const manifest = readJson(manifestPath);
+    return ["dependencies", "devDependencies"].flatMap((field) =>
+      Object.entries(manifest[field] ?? {})
+        .filter(([name]) => !name.startsWith("@home-finance/"))
+        .map(([name, spec]) => ({ manifestPath, field, name, spec })),
+    );
+  });
+}
+// Exact versions pinned now: direct dependencies and root overrides.
+function currentPins() {
+  const overrides = Object.entries(readJson("package.json").overrides ?? {}).map(([name, spec]) => ({ name, spec }));
+  return [...directDependencies(), ...overrides]
+    .map(({ name, spec }) => ({ name, version: parseSpec(spec)?.version }))
+    .filter((p, i, all) => p.version && all.findIndex((q) => q.name === p.name && q.version === p.version) === i);
 }
 
 // Vulnerabilities from npm audit, each with its highest score (CVSS, or the severity's score).
@@ -140,22 +185,43 @@ function audit({ dryRun }) {
   npm(["audit", "fix", `--before=${before.toISOString()}`], { allowFailure: true });
   // 2. Serious ones: any fix within the allowed ranges, however recent.
   if (auditVulnerabilities().some((v) => v.score >= SECURITY_SCORE)) npm(["audit", "fix"], { allowFailure: true });
-  // 3. Serious ones still open need a version outside the allowed range: override it.
+  // 3. Direct dependencies are pinned exactly, so npm audit fix leaves them: pin each vulnerable one
+  //    to the newest allowed version of its major (any recent one for a serious vulnerability).
+  const pinned = [];
+  const directVulns = auditVulnerabilities().filter((x) => x.isDirect);
+  for (const dep of directDependencies()) {
+    const v = directVulns.find((x) => x.name === dep.name);
+    const current = parseSpec(dep.spec)?.version;
+    if (!v || !current) continue;
+    const target = sameMajorFix(publishTimes(dep.name), current, { allowRecent: v.score >= SECURITY_SCORE, before });
+    if (!target) continue;
+    const manifest = readJson(dep.manifestPath);
+    manifest[dep.field][dep.name] = target;
+    writeJson(dep.manifestPath, manifest);
+    pinned.push(`\`${dep.name}\` ${dep.spec} → ${target} (${dep.manifestPath})`);
+  }
+  if (pinned.length > 0) npm(["install"]);
+  // 4. Serious ones still open need a version outside the range the depending package allows:
+  //    override it with an exact version.
   const overrides = [];
   for (const v of auditVulnerabilities().filter((x) => x.score >= SECURITY_SCORE && !x.isDirect)) {
     const latest = allowedVersions(publishTimes(v.name), { allowRecent: true, before }).at(-1);
     if (!latest) continue;
-    const root = JSON.parse(readFileSync("package.json", "utf8"));
-    root.overrides = { ...(root.overrides ?? {}), [v.name]: `^${latest}` };
-    writeFileSync("package.json", JSON.stringify(root, null, 2) + "\n");
+    const root = readJson("package.json");
+    root.overrides = { ...(root.overrides ?? {}), [v.name]: latest };
+    writeJson("package.json", root);
     // "npm install" keeps the locked version despite a new override; "npm update" applies it.
     npm(["update", v.name]);
-    overrides.push(`\`${v.name}\` → \`^${latest}\``);
+    overrides.push(`\`${v.name}\` → \`${latest}\``);
   }
 
   const remaining = auditVulnerabilities();
   say(`### Result`);
   say();
+  if (pinned.length > 0) {
+    say(`Direct dependencies pinned to a fixed version: ${pinned.join(", ")}.`);
+    say();
+  }
   if (overrides.length > 0) {
     say(`Overrides added in the root \`package.json\` (a fix outside the range the depending package allows): ${overrides.join(", ")}. Remove each once the depending package allows the fixed version.`);
     say();
@@ -182,7 +248,7 @@ function upgrade({ dryRun, noMajor }) {
   let usesRecent = false;
 
   for (const manifestPath of WORKSPACE_MANIFESTS) {
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const manifest = readJson(manifestPath);
     for (const field of ["dependencies", "devDependencies"]) {
       for (const [name, spec] of Object.entries(manifest[field] ?? {})) {
         if (name.startsWith("@home-finance/")) continue;
@@ -204,11 +270,11 @@ function upgrade({ dryRun, noMajor }) {
         }
         if (allowRecent && new Date(publishTimes(name)[target]) > before) usesRecent = true;
         const major = parseVersion(target).major !== current.major;
-        changes.push(`| \`${name}\` | ${manifestPath} | ${spec} | ${parsed.prefix}${target} | ${major ? "major" : ""}${allowRecent ? " security" : ""} |`);
-        manifest[field][name] = `${parsed.prefix}${target}`;
+        changes.push(`| \`${name}\` | ${manifestPath} | ${spec} | ${target} | ${major ? "major" : ""}${allowRecent ? " security" : ""} |`);
+        manifest[field][name] = target;
       }
     }
-    if (!dryRun) writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + "\n");
+    if (!dryRun) writeJson(manifestPath, manifest);
   }
 
   if (changes.length === 0) say("All direct dependencies are up to date under the policy. ✅");
@@ -227,14 +293,19 @@ function upgrade({ dryRun, noMajor }) {
     say("_Dry run: nothing changed._");
     return finish(false);
   }
-  // Refresh the lockfile, transitive dependencies included, from versions old enough. A security
-  // upgrade to a recent version cannot be resolved with --before, so then only the changed ones move.
-  if (usesRecent) npm(["install"]);
+  // Refresh the lockfile, transitive dependencies included, from versions old enough. An exact pin
+  // newer than the cut-off (a security fix, or one pinned by hand) cannot be resolved with --before,
+  // so then only the changed ones move.
+  const recent = usesRecent ? [] : recentPins(currentPins(), publishTimes, before);
+  if (usesRecent || recent.length > 0) npm(["install"]);
   else {
     npm(["install", `--before=${before.toISOString()}`]);
     npm(["update", `--before=${before.toISOString()}`]);
   }
-  say("Lockfile refreshed" + (usesRecent ? " (a security fix newer than the cut-off is included)." : " with transitive dependencies from versions old enough."));
+  if (usesRecent) say("Lockfile refreshed (a security fix newer than the cut-off is included).");
+  else if (recent.length > 0) {
+    say(`Lockfile refreshed for the changed dependencies only: transitive dependencies were not refreshed, because these pins are newer than the cut-off: ${recent.map((p) => `\`${p.name}\` ${p.version}`).join(", ")}.`);
+  } else say("Lockfile refreshed with transitive dependencies from versions old enough.");
   return finish(packageFilesChanged());
 }
 

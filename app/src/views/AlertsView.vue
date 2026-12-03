@@ -2,7 +2,7 @@
 // Overdue-receivable alerts (ADR-0006): proposes alert definitions (at least one per tenant) from
 // the owner's receivables in "Pohledávky a závazky" (never from liabilities), lets the user check and
 // save them, add and edit definitions with every field (including the tenant's e-mail address,
-// ADR-0009), switch them off or delete them, and shows what the daily Apps Script job would do today
+// ADR-0010), switch them off or delete them, and shows what the daily Apps Script job would do today
 // for each saved one, a page at a time. Everything is computed in the browser.
 import {
   type AlertDefinition,
@@ -225,7 +225,7 @@ function toDefinition(item: Editable): AlertDefinition | null {
   return result.ok ? result.definition : null;
 }
 
-// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail nájemce", ADR-0009).
+// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail nájemce", ADR-0010).
 function fixHeaders() {
   if (!spreadsheet.value) return;
   const id = spreadsheet.value.id;

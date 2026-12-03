@@ -242,7 +242,7 @@ var HomeFinanceRules = (() => {
     headers: {
       active: "Aktivní",
       counterparty: "Odběratel",
-      // The tenant's address for the reminder draft (ADR-0009). May be empty: then no draft is made.
+      // The tenant's address for the reminder draft (ADR-0010). May be empty: then no draft is made.
       tenantEmail: "E-mail nájemce",
       itemSubtype: "Typ pohledávky",
       amount: "Částka",

@@ -111,7 +111,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 |---|---|---|
 | All records | The spreadsheet | Read fresh on every screen; never cached |
 | Alert definitions | Sheet "Upozornění" in the same spreadsheet | Created by the app, read by Apps Script |
-| Tenants' e-mail addresses | Sheet "Upozornění", column "E-mail nájemce" | One per alert definition ([ADR-0009](adr/0009-tenant-emails-in-alert-definitions.md)) |
+| Tenants' e-mail addresses | Sheet "Upozornění", column "E-mail nájemce" | One per alert definition ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)) |
 | Dropdown lists | Sheet "Seznamy", one named range (`bereich__…`) per list | Edited by the app through the named ranges |
 | Access token | App memory only | About 1 hour; no refresh token ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | Selected spreadsheet (ID, name), language | The device's local storage | The only things the app stores |
@@ -128,5 +128,5 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Vue instead of React | [0004](adr/0004-vue-instead-of-react.md) |
 | Android picks spreadsheets in the phone's browser | [0005](adr/0005-android-picks-spreadsheets-in-the-browser.md) |
 | Alerts for overdue receivables | [0006](adr/0006-overdue-receivable-alerts.md) |
-| Tenants' e-mail addresses in the alert definitions; proposals only for receivables | [0009](adr/0009-tenant-emails-in-alert-definitions.md) |
+| Tenants' e-mail addresses in the alert definitions; proposals only for receivables | [0010](adr/0010-tenant-emails-in-alert-definitions.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

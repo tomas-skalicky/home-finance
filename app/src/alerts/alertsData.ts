@@ -80,9 +80,7 @@ export async function loadTenants(withToken: Call, spreadsheetId: string): Promi
   if (!Number.isFinite(firstRow) || range.values.length === 0) return result;
   const lastRow = firstRow + range.values.length - 1;
   const column = TENANT_EMAILS.column;
-  const { values } = await withToken((t) =>
-    getRawValues(t, spreadsheetId, a1Range(TENANT_EMAILS.sheetName, `${column}${firstRow}:${column}${lastRow}`)),
-  );
+  const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(TENANT_EMAILS.sheetName, `${column}${firstRow}:${column}${lastRow}`)));
   range.values.forEach((row, i) => {
     const name = String(row[0] ?? "").trim();
     const email = String(values[i]?.[0] ?? "").trim();
@@ -119,9 +117,7 @@ export async function saveDefinitions(withToken: Call, spreadsheetId: string, sh
 async function assertSameDefinition(withToken: Call, spreadsheetId: string, header: string[], definition: AlertDefinition & { rowNumber: number }) {
   const lookup = findColumns(header, ALERTS.headers);
   if (!lookup.ok) throw new Error(`Missing columns: ${lookup.missingHeaders.join(", ")}`);
-  const { values } = await withToken((t) =>
-    getRawValues(t, spreadsheetId, a1Range(ALERTS.sheetName, `A${definition.rowNumber}:ZZ${definition.rowNumber}`)),
-  );
+  const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(ALERTS.sheetName, `A${definition.rowNumber}:ZZ${definition.rowNumber}`)));
   const row = values[0] ?? [];
   const same =
     normalizeHeader(row[lookup.columns.counterparty.index]) === definition.counterparty &&
@@ -132,7 +128,13 @@ async function assertSameDefinition(withToken: Call, spreadsheetId: string, head
 
 export class DefinitionMovedError extends Error {}
 
-export async function setDefinitionActive(withToken: Call, spreadsheetId: string, header: string[], definition: AlertDefinition & { rowNumber: number }, active: boolean) {
+export async function setDefinitionActive(
+  withToken: Call,
+  spreadsheetId: string,
+  header: string[],
+  definition: AlertDefinition & { rowNumber: number },
+  active: boolean,
+) {
   const columns = await assertSameDefinition(withToken, spreadsheetId, header, definition);
   const cell = a1Range(ALERTS.sheetName, `${columnNumberToLetter(columns.active.number)}${definition.rowNumber}`);
   await withToken((t) => updateCells(t, spreadsheetId, [{ range: cell, value: active ? "ano" : "ne" }], "RAW"));

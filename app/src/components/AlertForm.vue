@@ -58,9 +58,7 @@ function submit() {
   if (lastAlertedPeriod && !isPeriodKey(form.period, lastAlertedPeriod)) {
     errors.lastAlertedPeriod = t(`alerts.form.periodFormat.${form.period}`);
   }
-  const duplicate = props.existing.find(
-    (d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== props.definition?.rowNumber,
-  );
+  const duplicate = props.existing.find((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== props.definition?.rowNumber);
   if (counterparty && itemSubtype && duplicate) errors.counterparty = t("alerts.form.duplicate", { tenant: counterparty, type: itemSubtype });
   if (Object.keys(errors).length > 0) return;
   emit("save", {
@@ -130,7 +128,12 @@ function submit() {
       </label>
       <label>
         <span>{{ t("alerts.form.lastAlertedPeriod") }}</span>
-        <input v-model="form.lastAlertedPeriod" type="text" :placeholder="t(`alerts.form.periodPlaceholder.${form.period}`)" :aria-invalid="errors.lastAlertedPeriod ? 'true' : undefined" />
+        <input
+          v-model="form.lastAlertedPeriod"
+          type="text"
+          :placeholder="t(`alerts.form.periodPlaceholder.${form.period}`)"
+          :aria-invalid="errors.lastAlertedPeriod ? 'true' : undefined"
+        />
         <small class="hint">{{ t("alerts.form.lastAlertedHint") }}</small>
         <small v-if="errors.lastAlertedPeriod" class="error">{{ errors.lastAlertedPeriod }}</small>
       </label>

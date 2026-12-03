@@ -19,8 +19,7 @@ const ALLOWLIST_FILE = ".secret-scan-allowlist";
 const NOREPLY_EMAIL_SUFFIX = "@users.noreply.github.com";
 // GitHub commits web merges as "GitHub <noreply@github.com>"; Claude Code adds a co-author trailer.
 const OTHER_ALLOWED_EMAILS = ["noreply@github.com", "noreply@anthropic.com"];
-const isAllowedEmail = (email) =>
-  email.toLowerCase().endsWith(NOREPLY_EMAIL_SUFFIX) || OTHER_ALLOWED_EMAILS.includes(email.toLowerCase());
+const isAllowedEmail = (email) => email.toLowerCase().endsWith(NOREPLY_EMAIL_SUFFIX) || OTHER_ALLOWED_EMAILS.includes(email.toLowerCase());
 
 // Files that must never be committed, whatever they contain.
 const FORBIDDEN_PATHS = [".clasp.json", ".clasprc.json", DENYLIST_FILE];
@@ -51,7 +50,10 @@ function gitBuffer(...args) {
 
 // Lower case without diacritics, so "Nováková" in the denylist also catches "novakova".
 function fold(text) {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
 }
 
 function mask(value) {
@@ -164,14 +166,13 @@ function checkCommitEmail() {
 function checkCommitEmails() {
   const findings = [];
   const log = git("log", "--all", "--format=%h%x00%ae%x00%ce%x00%B%x1e");
-  for (const record of log.split("\x1e").map((r) => r.trim()).filter(Boolean)) {
+  for (const record of log
+    .split("\x1e")
+    .map((r) => r.trim())
+    .filter(Boolean)) {
     const [hash, authorEmail, committerEmail, message] = record.split("\0");
     const coAuthorEmails = [...message.matchAll(/^co-authored-by:.*<([^>]+)>/gim)].map((m) => m[1]);
-    for (const [role, email] of [
-      ["author", authorEmail],
-      ["committer", committerEmail],
-      ...coAuthorEmails.map((e) => ["co-author", e]),
-    ]) {
+    for (const [role, email] of [["author", authorEmail], ["committer", committerEmail], ...coAuthorEmails.map((e) => ["co-author", e])]) {
       if (!isAllowedEmail(email)) {
         findings.push(`commit ${hash}: ${role} email ${mask(email)} is not a noreply address`);
       }
@@ -189,10 +190,7 @@ function main() {
     case "--staged": {
       const denylist = requireDenylist();
       const paths = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z").split("\0").filter(Boolean);
-      findings = [
-        ...checkCommitEmail(),
-        ...scanFiles(paths, (path) => gitBuffer("show", `:${path}`), { allowlist, denylist }),
-      ];
+      findings = [...checkCommitEmail(), ...scanFiles(paths, (path) => gitBuffer("show", `:${path}`), { allowlist, denylist })];
       break;
     }
     case "--message": {
@@ -222,9 +220,7 @@ function main() {
   if (findings.length > 0) {
     console.error("✋ Blocked: this would publish IDs, secrets or personal data (see ADR-0001):");
     for (const finding of findings) console.error(`  - ${finding}`);
-    console.error(
-      `If a finding is a false positive, add it to ${ALLOWLIST_FILE} ("token:<value>" or "path:<file>").`,
-    );
+    console.error(`If a finding is a false positive, add it to ${ALLOWLIST_FILE} ("token:<value>" or "path:<file>").`);
     process.exit(1);
   }
   console.log(`✅ Secret scan (${mode}): no IDs, secrets or personal data found.`);

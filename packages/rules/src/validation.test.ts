@@ -16,12 +16,38 @@ const ROOT = ["Příjem", "Výdaj", "Závěrkový"];
 // covers: SCN-VALIDATE-DATA
 describe("validateRows", () => {
   it("accepts rows whose values follow the dropdown chain, and empty rows", () => {
-    const result = validateRows("incomeExpenses", INCOME_HEADER, [["1. 1. 2026", "Příjem", "PD", "Nájemné", "100"], ["", "", "", "", ""]], LISTS, ROOT, 4);
-    expect(result).toEqual({ ok: true, rows: [{ rowNumber: 4, issues: [] }, { rowNumber: 5, issues: [] }] });
+    const result = validateRows(
+      "incomeExpenses",
+      INCOME_HEADER,
+      [
+        ["1. 1. 2026", "Příjem", "PD", "Nájemné", "100"],
+        ["", "", "", "", ""],
+      ],
+      LISTS,
+      ROOT,
+      4,
+    );
+    expect(result).toEqual({
+      ok: true,
+      rows: [
+        { rowNumber: 4, issues: [] },
+        { rowNumber: 5, issues: [] },
+      ],
+    });
   });
 
   it("reports values the chain does not allow, and missing choices", () => {
-    const result = validateRows("incomeExpenses", INCOME_HEADER, [["", "Výdaj", "PD", "Nájemné", ""], ["", "Příjem", "PN", "", ""]], LISTS, ROOT, 4);
+    const result = validateRows(
+      "incomeExpenses",
+      INCOME_HEADER,
+      [
+        ["", "Výdaj", "PD", "Nájemné", ""],
+        ["", "Příjem", "PN", "", ""],
+      ],
+      LISTS,
+      ROOT,
+      4,
+    );
     expect(result.ok && result.rows[0]!.issues).toEqual([
       { kind: "not-allowed", columnKey: "taxCategoryCode", header: "Daňový / Nedaňový", value: "PD", allowed: ["VD", "VN"] },
     ]);
@@ -30,7 +56,17 @@ describe("validateRows", () => {
   });
 
   it("reports an unknown root value and dependent values without a root", () => {
-    const result = validateRows("incomeExpenses", INCOME_HEADER, [["", "Jiný", "", "", ""], ["", "", "PD", "", ""]], LISTS, ROOT, 4);
+    const result = validateRows(
+      "incomeExpenses",
+      INCOME_HEADER,
+      [
+        ["", "Jiný", "", "", ""],
+        ["", "", "PD", "", ""],
+      ],
+      LISTS,
+      ROOT,
+      4,
+    );
     expect(result.ok && result.rows[0]!.issues[0]).toMatchObject({ kind: "not-allowed", columnKey: "documentType", value: "Jiný" });
     expect(result.ok && result.rows[1]!.issues).toEqual([
       { kind: "missing-parent", columnKey: "taxCategoryCode", header: "Daňový / Nedaňový", value: "PD", parentHeader: "Druh dokladu" },

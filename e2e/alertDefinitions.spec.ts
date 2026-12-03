@@ -6,7 +6,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 const form = (page: Page) => page.locator("form.add-row").filter({ has: page.getByRole("heading", { name: /Nové upozornění|Úprava upozornění/ }) });
-const field = (page: Page, label: string) => form(page).locator("label").filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[()]/g, "\\$&")}$`) }) }).locator("input, select");
+const field = (page: Page, label: string) =>
+  form(page)
+    .locator("label")
+    .filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[()]/g, "\\$&")}$`) }) })
+    .locator("input, select");
 
 async function openAlerts(page: Page, app: { ready(): Promise<void> }) {
   await app.ready();

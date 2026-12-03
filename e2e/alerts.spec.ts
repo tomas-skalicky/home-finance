@@ -38,7 +38,16 @@ test("saves confirmed proposals and shows today's status", async ({ page, app, s
 
   await expect(page.getByText("Uloženo: 2")).toBeVisible();
   expect(sheets.row(demoId, "Upozornění", 1)).toEqual([
-    "Aktivní", "Odběratel", "Typ pohledávky", "Částka", "Opakování", "Den splatnosti", "Měsíc splatnosti", "Tolerance (dny)", "Upozorněno za období", "Poznámka",
+    "Aktivní",
+    "Odběratel",
+    "Typ pohledávky",
+    "Částka",
+    "Opakování",
+    "Den splatnosti",
+    "Měsíc splatnosti",
+    "Tolerance (dny)",
+    "Upozorněno za období",
+    "Poznámka",
   ]);
   expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "Nájemné", 15000, "měsíčně", 15, "", 5]);
   expect(sheets.row(demoId, "Upozornění", 3)).toEqual(["ano", "Nájemce B (demo)", "Nájemné", 12000, "měsíčně", 10, "", 3]);

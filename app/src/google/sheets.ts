@@ -53,10 +53,7 @@ export function a1Range(sheetTitle: string, cells: string): string {
 }
 
 export async function getValues(accessToken: string, spreadsheetId: string, range: string): Promise<string[][]> {
-  const data = await getJson<{ values?: string[][] }>(
-    accessToken,
-    `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`,
-  );
+  const data = await getJson<{ values?: string[][] }>(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}`);
   return data.values ?? [];
 }
 
@@ -136,7 +133,10 @@ export async function getRangeLists(accessToken: string, spreadsheetId: string, 
     `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values:batchGet?${query}`,
   );
   return ranges.map((_, i) =>
-    (data.valueRanges?.[i]?.values ?? []).flat().map((v) => String(v).trim()).filter((v) => v !== ""),
+    (data.valueRanges?.[i]?.values ?? [])
+      .flat()
+      .map((v) => String(v).trim())
+      .filter((v) => v !== ""),
   );
 }
 
@@ -178,7 +178,10 @@ export function validationSource(rule: DataValidation | null): { kind: "list"; v
 export async function getRowFormulas(accessToken: string, spreadsheetId: string, sheetTitle: string, rowNumber: number): Promise<string[]> {
   const query = new URLSearchParams({ valueRenderOption: "FORMULA" });
   const range = a1Range(sheetTitle, `A${rowNumber}:ZZ${rowNumber}`);
-  const data = await getJson<{ values?: unknown[][] }>(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?${query}`);
+  const data = await getJson<{ values?: unknown[][] }>(
+    accessToken,
+    `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?${query}`,
+  );
   return (data.values?.[0] ?? []).map((v) => String(v ?? ""));
 }
 

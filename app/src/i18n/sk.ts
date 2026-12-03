@@ -77,7 +77,8 @@ const sk: typeof cs = {
     },
   },
   alerts: {
-    intro: "Aplikácia nájde v hárku „Pohledávky a závazky“ pravidelné pohľadávky a navrhne k nim upozornenia. Návrhy skontrolujte, upravte a uložte. Uložené upozornenia kontroluje raz denne Apps Script: keď platba po splatnosti a tolerancii chýba, pošle vám e-mail a pripraví koncept e-mailu nájomcovi.",
+    intro:
+      "Aplikácia nájde v hárku „Pohledávky a závazky“ pravidelné pohľadávky a navrhne k nim upozornenia. Návrhy skontrolujte, upravte a uložte. Uložené upozornenia kontroluje raz denne Apps Script: keď platba po splatnosti a tolerancii chýba, pošle vám e-mail a pripraví koncept e-mailu nájomcovi.",
     columns: "Stĺpce v hárku „Pohledávky a závazky“",
     columnsHint: "Stĺpce sa hľadajú podľa názvu. Ak je niektorý nesprávny, vyberte správny.",
     column: { dueDate: "Splatnosť", amount: "Suma", paid: "Uhradené" },

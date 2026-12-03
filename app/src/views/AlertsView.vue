@@ -115,7 +115,17 @@ const problem = ref<string | null>(null);
 const savedCount = ref<number | null>(null);
 
 // Editable proposals; numbers are edited as text and checked on save.
-type Editable = { selected: boolean; proposal: Proposal; amount: string; period: Period; dueDay: string; dueMonth: string; graceDays: string; note: string; errors: Record<string, string> };
+type Editable = {
+  selected: boolean;
+  proposal: Proposal;
+  amount: string;
+  period: Period;
+  dueDay: string;
+  dueMonth: string;
+  graceDays: string;
+  note: string;
+  errors: Record<string, string>;
+};
 const editable = ref<Editable[]>([]);
 
 const today = (() => {
@@ -151,16 +161,16 @@ function rebuildProposals() {
     saved: saved.value.definitions,
     defaultSubtype: receivableTypes.value[0] ?? "Nájemné",
   }).map((proposal) => ({
-      selected: proposal.confidence === "high",
-      proposal,
-      amount: proposal.amount === null ? "" : String(proposal.amount),
-      period: proposal.period,
-      dueDay: String(proposal.dueDay),
-      dueMonth: proposal.dueMonth === null ? "" : String(proposal.dueMonth),
-      graceDays: String(proposal.graceDays),
-      note: "",
-      errors: {},
-    }));
+    selected: proposal.confidence === "high",
+    proposal,
+    amount: proposal.amount === null ? "" : String(proposal.amount),
+    period: proposal.period,
+    dueDay: String(proposal.dueDay),
+    dueMonth: proposal.dueMonth === null ? "" : String(proposal.dueMonth),
+    graceDays: String(proposal.graceDays),
+    note: "",
+    errors: {},
+  }));
 }
 
 function load() {
@@ -240,7 +250,12 @@ function save() {
 
 function evidenceText(proposal: Proposal): string {
   if (proposal.occurrences === 0 || !proposal.firstDueDate || !proposal.lastDueDate) return t("alerts.evidenceNone");
-  const params = { count: proposal.occurrences, first: formatDate(proposal.firstDueDate), last: formatDate(proposal.lastDueDate), unpaid: proposal.unpaidCount };
+  const params = {
+    count: proposal.occurrences,
+    first: formatDate(proposal.firstDueDate),
+    last: formatDate(proposal.lastDueDate),
+    unpaid: proposal.unpaidCount,
+  };
   return proposal.confidence === "low" ? t("alerts.evidenceFew", params) : t("alerts.evidence", params);
 }
 
@@ -312,8 +327,8 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         <p v-if="saved.definitions.length === 0" class="hint">{{ t("alerts.none") }}</p>
         <ul v-else class="cards">
           <li v-for="definition in saved.definitions" :key="definition.rowNumber">
-            <strong>{{ definition.counterparty }}</strong> · {{ definition.itemSubtype }} ·
-            {{ formatAmount(definition.amount) }} · {{ t(`alerts.period.${definition.period}`) }}, {{ t("alerts.field.dueDay").toLowerCase() }} {{ definition.dueDay }}
+            <strong>{{ definition.counterparty }}</strong> · {{ definition.itemSubtype }} · {{ formatAmount(definition.amount) }} ·
+            {{ t(`alerts.period.${definition.period}`) }}, {{ t("alerts.field.dueDay").toLowerCase() }} {{ definition.dueDay }}
             <br />
             <span class="hint">{{ statusText(definition) }}</span>
             <br />
@@ -323,8 +338,10 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             <p v-if="definition.note" class="hint">{{ definition.note }}</p>
             <p class="actions">
               <button type="button" :disabled="busy" @click="openEdit(definition)">{{ t("alerts.edit") }}</button>
-              <button type="button" :disabled="busy" @click="toggle(definition)">{{ definition.active ? t("alerts.deactivate") : t("alerts.activate") }}</button>
-              <button type="button" :disabled="busy" @click="(confirmDelete = definition), (manageStatus = null)">{{ t("alerts.delete") }}</button>
+              <button type="button" :disabled="busy" @click="toggle(definition)">
+                {{ definition.active ? t("alerts.deactivate") : t("alerts.activate") }}
+              </button>
+              <button type="button" :disabled="busy" @click="((confirmDelete = definition), (manageStatus = null))">{{ t("alerts.delete") }}</button>
             </p>
             <div v-if="confirmDelete?.rowNumber === definition.rowNumber" role="alertdialog" :aria-label="t('alerts.delete')">
               <p>{{ t("alerts.confirmDelete", { tenant: definition.counterparty, type: definition.itemSubtype }) }}</p>
@@ -352,7 +369,9 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
               {{ evidenceText(item.proposal) }}
               <br />
               <small :class="emails.get(item.proposal.counterparty) ? 'ok' : 'missing'">
-                {{ emails.get(item.proposal.counterparty) ? t("alerts.email.ok", { email: emails.get(item.proposal.counterparty) }) : t("alerts.email.missing") }}
+                {{
+                  emails.get(item.proposal.counterparty) ? t("alerts.email.ok", { email: emails.get(item.proposal.counterparty) }) : t("alerts.email.missing")
+                }}
               </small>
             </p>
             <div class="fields">

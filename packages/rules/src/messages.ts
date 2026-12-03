@@ -83,9 +83,7 @@ export function draftNotice(definition: AlertDefinition, result: Overdue, contex
 export type Push = { emoji: string; title: string; message: string; silent: boolean; link?: { label: string; url: string } };
 
 export function overduePush(definition: AlertDefinition, result: Overdue, context: { details: boolean; spreadsheetUrl: string }): Push {
-  const what = context.details
-    ? `${definition.counterparty}: ${describe(definition)}`
-    : "Jedna z hlídaných plateb";
+  const what = context.details ? `${definition.counterparty}: ${describe(definition)}` : "Jedna z hlídaných plateb";
   return {
     emoji: "⚠️",
     title: "Platba po splatnosti",

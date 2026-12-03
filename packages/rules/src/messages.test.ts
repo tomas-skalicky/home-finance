@@ -63,7 +63,6 @@ describe("overdue e-mails", () => {
   });
 });
 
-
 // covers: SCN-PUSH
 describe("push notifications", () => {
   it("say only that a payment is overdue unless details are allowed", () => {

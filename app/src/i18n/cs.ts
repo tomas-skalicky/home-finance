@@ -75,7 +75,8 @@ export default {
     },
   },
   alerts: {
-    intro: "Aplikace najde v listu „Pohledávky a závazky“ pravidelné pohledávky a navrhne k nim upozornění. Návrhy zkontrolujte, upravte a uložte. Uložená upozornění kontroluje jednou denně Apps Script: když platba po splatnosti a toleranci chybí, pošle vám e-mail a připraví koncept e-mailu nájemci.",
+    intro:
+      "Aplikace najde v listu „Pohledávky a závazky“ pravidelné pohledávky a navrhne k nim upozornění. Návrhy zkontrolujte, upravte a uložte. Uložená upozornění kontroluje jednou denně Apps Script: když platba po splatnosti a toleranci chybí, pošle vám e-mail a připraví koncept e-mailu nájemci.",
     columns: "Sloupce v listu „Pohledávky a závazky“",
     columnsHint: "Sloupce se hledají podle názvu. Pokud je některý špatně, vyberte správný.",
     column: { dueDate: "Splatnost", amount: "Částka", paid: "Uhrazeno" },

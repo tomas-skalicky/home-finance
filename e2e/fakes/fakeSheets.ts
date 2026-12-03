@@ -77,7 +77,10 @@ function formatted(cell: Cell | undefined): CellValue {
 }
 
 class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -119,8 +122,7 @@ export class FakeSheets {
         const { range, rule } = request.setDataValidation;
         const sheet = this.sheetById(spreadsheet, range.sheetId);
         const grid = gridFrom(range);
-        for (let r = grid.r1; r <= Math.min(grid.r2, grid.r1 + 600); r++)
-          for (let c = grid.c1; c <= grid.c2; c++) sheet.validations.set(key(r, c), rule);
+        for (let r = grid.r1; r <= Math.min(grid.r2, grid.r1 + 600); r++) for (let c = grid.c1; c <= grid.c2; c++) sheet.validations.set(key(r, c), rule);
       } else if (request.deleteDimension) {
         const { sheetId, dimension, startIndex, endIndex } = request.deleteDimension.range;
         if (dimension !== "ROWS") throw new HttpError(400, "Only rows can be deleted in the fake");
@@ -240,7 +242,8 @@ export class FakeSheets {
   async handle(route: Route) {
     const request = route.request();
     try {
-      if (this.expired || request.headers().authorization !== `Bearer ${TEST_TOKEN}`) throw new HttpError(401, "Request had invalid authentication credentials.");
+      if (this.expired || request.headers().authorization !== `Bearer ${TEST_TOKEN}`)
+        throw new HttpError(401, "Request had invalid authentication credentials.");
       const url = new URL(request.url());
       const path = decodeURIComponent(url.pathname).replace(/^\/v4\/spreadsheets\/?/, "");
       const method = request.method();
@@ -263,7 +266,10 @@ export class FakeSheets {
       if (method === "GET" && rest === "" && !action) {
         const ranges = url.searchParams.getAll("ranges");
         if (ranges.length === 0) {
-          return respond({ properties: { title: spreadsheet.title }, sheets: spreadsheet.sheets.map((s) => ({ properties: { sheetId: s.sheetId, title: s.title } })) });
+          return respond({
+            properties: { title: spreadsheet.title },
+            sheets: spreadsheet.sheets.map((s) => ({ properties: { sheetId: s.sheetId, title: s.title } })),
+          });
         }
         const { sheet, grid } = this.resolve(spreadsheet, ranges[0]);
         const values = [];

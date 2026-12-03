@@ -112,10 +112,7 @@ const OverdueAlerts = (() => {
       if (tenantEmail) {
         const draft = R.tenantDraft(definition, result);
         const draftUrl = createDraft(tenantEmail, draft.subject, draft.body);
-        notifier.send(
-          R.draftNotice(definition, result, { tenantEmail, draftUrl }),
-          R.draftPush(definition, result, { details: notifier.details, draftUrl }),
-        );
+        notifier.send(R.draftNotice(definition, result, { tenantEmail, draftUrl }), R.draftPush(definition, result, { details: notifier.details, draftUrl }));
       }
 
       // As text: Sheets would turn "2026-04" into a date, and the period would never match again.
@@ -184,7 +181,11 @@ const Notifier = (() => {
   function create(owner) {
     const properties = PropertiesService.getScriptProperties();
     const property = (name) => String(properties.getProperty(name) || "").trim();
-    const channels = property("NOTIFY_CHANNELS").toLowerCase().split(",").map((c) => c.trim()).filter(Boolean);
+    const channels = property("NOTIFY_CHANNELS")
+      .toLowerCase()
+      .split(",")
+      .map((c) => c.trim())
+      .filter(Boolean);
     if (channels.length === 0) channels.push("email");
     const token = property("TELEGRAM_BOT_TOKEN");
     const chatId = property("TELEGRAM_CHAT_ID");

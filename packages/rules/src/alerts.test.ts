@@ -16,7 +16,16 @@ import {
   readReceivables,
 } from "./alerts";
 
-const HEADER = ["Datum vzniku", "Pohledávka / Závazek", "Typ pohledávky / závazku", "Odběratel / Dodavatel", "Druh pohledávky / závazku", "Částka", "Splatnost", "Uhrazeno"];
+const HEADER = [
+  "Datum vzniku",
+  "Pohledávka / Závazek",
+  "Typ pohledávky / závazku",
+  "Odběratel / Dodavatel",
+  "Druh pohledávky / závazku",
+  "Částka",
+  "Splatnost",
+  "Uhrazeno",
+];
 
 let rowNumber = 7;
 function row(counterparty: string, dueDate: string | null, options: Partial<ReceivableRow> = {}): ReceivableRow {
@@ -86,10 +95,7 @@ describe("proposeRecurring", () => {
   });
 
   it("tolerates one missing month and prefers the recent amount", () => {
-    const rows = [
-      ...monthly("Nájemce B", ["2025-10", "2025-11"], 10, 12000),
-      ...monthly("Nájemce B", ["2026-01", "2026-02", "2026-03"], 10, 12500),
-    ];
+    const rows = [...monthly("Nájemce B", ["2025-10", "2025-11"], 10, 12000), ...monthly("Nájemce B", ["2026-01", "2026-02", "2026-03"], 10, 12500)];
     expect(proposeRecurring(rows)[0]).toMatchObject({ period: "monthly", amount: 12500, confidence: "medium" });
   });
 
@@ -210,7 +216,12 @@ describe("proposeAlerts", () => {
   const singleC = [row("Nájemce C", "2026-03-20", { amount: 9000, itemSubtype: "Nájemné", paid: false })];
 
   it("proposes at least one alert for every tenant", () => {
-    const proposals = proposeAlerts({ rows: [...recurringA, ...singleC], tenants: ["Nájemce A", "Nájemce B", "Nájemce C"], saved: [], defaultSubtype: "Nájemné" });
+    const proposals = proposeAlerts({
+      rows: [...recurringA, ...singleC],
+      tenants: ["Nájemce A", "Nájemce B", "Nájemce C"],
+      saved: [],
+      defaultSubtype: "Nájemné",
+    });
     expect(proposals.map((p) => [p.counterparty, p.confidence, p.amount, p.dueDay, p.occurrences])).toEqual([
       ["Nájemce A", "medium", 15000, 15, 3],
       // No receivables at all: the default type and due day, no amount.
@@ -225,7 +236,10 @@ describe("proposeAlerts", () => {
     const proposals = proposeAlerts({
       rows: [...recurringA, ...singleC],
       tenants: ["Nájemce A", "Nájemce C"],
-      saved: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné" }, { counterparty: "Nájemce C", itemSubtype: "Služby" }],
+      saved: [
+        { counterparty: "Nájemce A", itemSubtype: "Nájemné" },
+        { counterparty: "Nájemce C", itemSubtype: "Služby" },
+      ],
       defaultSubtype: "Nájemné",
     });
     expect(proposals).toEqual([]);

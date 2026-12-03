@@ -104,9 +104,7 @@ function load() {
     const rootIndex = lookup.columns[DEPENDENT_SHEETS[props.sheet].rootKey]!.index;
     const source = validationSource(info.validations[rootIndex] ?? null);
     const rangeNames = namedRangesFor(props.sheet);
-    const lists = await withToken((accessToken) =>
-      getRangeLists(accessToken, id, [...rangeNames, ...(source?.kind === "range" ? [source.range] : [])]),
-    );
+    const lists = await withToken((accessToken) => getRangeLists(accessToken, id, [...rangeNames, ...(source?.kind === "range" ? [source.range] : [])]));
     const listMap = new Map(rangeNames.map((name, i) => [name, lists[i] ?? []]));
     const rootValues = source?.kind === "list" ? source.values : source?.kind === "range" ? (lists[rangeNames.length] ?? null) : null;
     const result = validateRows(props.sheet, headerRow, dataRows, listMap, rootValues, headerRowNumber + 1);

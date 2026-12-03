@@ -6,26 +6,61 @@ import { loadAppsScript } from "./harness";
 type Grid = unknown[][];
 type Sent = { to: string; subject: string; body: string };
 
-const RECEIVABLES_HEADER = ["Datum vzniku", "Pohledávka / Závazek", "Typ pohledávky / závazku", "Odběratel / Dodavatel", "Druh pohledávky / závazku", "Částka", "Splatnost", "Uhrazeno"];
-const ALERTS_HEADER = ["Aktivní", "Odběratel", "E-mail nájemce", "Typ pohledávky", "Částka", "Opakování", "Den splatnosti", "Měsíc splatnosti", "Tolerance (dny)", "Upozorněno za období", "Poznámka"];
+const RECEIVABLES_HEADER = [
+  "Datum vzniku",
+  "Pohledávka / Závazek",
+  "Typ pohledávky / závazku",
+  "Odběratel / Dodavatel",
+  "Druh pohledávky / závazku",
+  "Částka",
+  "Splatnost",
+  "Uhrazeno",
+];
+const ALERTS_HEADER = [
+  "Aktivní",
+  "Odběratel",
+  "E-mail nájemce",
+  "Typ pohledávky",
+  "Částka",
+  "Opakování",
+  "Den splatnosti",
+  "Měsíc splatnosti",
+  "Tolerance (dny)",
+  "Upozorněno za období",
+  "Poznámka",
+];
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 const rent = (tenant: string, due: Date, paid: string) => [due, "Pohledávka", "Nájemné", tenant, "Krátkodobá", 15000, due, paid];
 
 type Push = { url: string; body: Record<string, unknown> };
 
-function setup(options: { alerts?: Grid | null; receivables?: Grid | null; properties?: Record<string, string>; pushStatus?: number; pushError?: string; updates?: unknown } = {}) {
+function setup(
+  options: {
+    alerts?: Grid | null;
+    receivables?: Grid | null;
+    properties?: Record<string, string>;
+    pushStatus?: number;
+    pushError?: string;
+    updates?: unknown;
+  } = {},
+) {
   const sheets: Record<string, Grid> = {};
   const blank = () => ["", "", "", "", "", "", "", ""];
-  sheets["Pohledávky a závazky"] = options.receivables === undefined
-    ? [
-        ["Pohledávky a závazky"], blank(), blank(), blank(), blank(),
-        RECEIVABLES_HEADER,
-        rent("Nájemce A", d(2026, 4, 15), "ne"),
-        rent("Nájemce B", d(2026, 4, 10), "ano"),
-        rent("Nájemce C", d(2026, 3, 15), "ano"),
-      ]
-    : options.receivables!;
+  sheets["Pohledávky a závazky"] =
+    options.receivables === undefined
+      ? [
+          ["Pohledávky a závazky"],
+          blank(),
+          blank(),
+          blank(),
+          blank(),
+          RECEIVABLES_HEADER,
+          rent("Nájemce A", d(2026, 4, 15), "ne"),
+          rent("Nájemce B", d(2026, 4, 10), "ano"),
+          rent("Nájemce C", d(2026, 3, 15), "ano"),
+        ]
+      : options.receivables!;
   if (options.alerts !== null) {
     sheets["Upozornění"] = options.alerts ?? [
       ALERTS_HEADER,
@@ -36,7 +71,11 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; prope
     ];
   }
   // The old place of the tenants' e-mails ("Seznamy", column K, before ADR-0010): no longer read.
-  sheets["Seznamy"] = [["Odběratelé", "E-mail"], ["Nájemce A", "old-a@example.com"], ["Nájemce C", "old-c@example.com"]].map((r) => {
+  sheets["Seznamy"] = [
+    ["Odběratelé", "E-mail"],
+    ["Nájemce A", "old-a@example.com"],
+    ["Nájemce C", "old-c@example.com"],
+  ].map((r) => {
     const row: unknown[] = Array(11).fill("");
     row[9] = r[0];
     row[10] = r[1];
@@ -93,7 +132,8 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; prope
       fetch: (url: string, request: { method?: string; contentType?: string; payload?: string; muteHttpExceptions: boolean }) => {
         expect(request.muteHttpExceptions).toBe(true);
         const answer = (status: number, body: unknown) => ({ getResponseCode: () => status, getContentText: () => JSON.stringify(body) });
-        if (url.endsWith("/getUpdates")) return answer((options.updates as { error_code?: number } | undefined)?.error_code ?? 200, options.updates ?? { ok: true, result: [] });
+        if (url.endsWith("/getUpdates"))
+          return answer((options.updates as { error_code?: number } | undefined)?.error_code ?? 200, options.updates ?? { ok: true, result: [] });
         expect(request).toMatchObject({ method: "post", contentType: "application/json" });
         pushes.push({ url, body: JSON.parse(request.payload!) });
         if (options.pushError) throw new Error(options.pushError);
@@ -123,7 +163,12 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; prope
       deleteTrigger: (trigger: { t: { deleted?: boolean } }) => (trigger.t.deleted = true),
       newTrigger: (handler: string) => {
         const created: { handler: string; hour?: number } = { handler };
-        const builder = { timeBased: () => builder, everyDays: () => builder, atHour: (h: number) => ((created.hour = h), builder), create: () => triggers.push(created) };
+        const builder = {
+          timeBased: () => builder,
+          everyDays: () => builder,
+          atHour: (h: number) => ((created.hour = h), builder),
+          create: () => triggers.push(created),
+        };
         return builder;
       },
     },
@@ -201,7 +246,10 @@ describe("daily overdue check", () => {
     older.run(d(2026, 4, 25));
     expect(older.drafts).toEqual([]);
     expect(older.mails).toEqual([
-      expect.objectContaining({ subject: "Kontrola plateb po splatnosti neproběhla", body: expect.stringContaining("List „Upozornění“ nemá sloupce: E-mail nájemce.") }),
+      expect.objectContaining({
+        subject: "Kontrola plateb po splatnosti neproběhla",
+        body: expect.stringContaining("List „Upozornění“ nemá sloupce: E-mail nájemce."),
+      }),
     ]);
   });
 
@@ -216,7 +264,11 @@ describe("daily overdue check", () => {
     broken.sheets["Pohledávky a závazky"]![5] = RECEIVABLES_HEADER.filter((h) => h !== "Splatnost");
     broken.run(d(2026, 4, 25));
     expect(broken.mails).toEqual([
-      expect.objectContaining({ to: "owner@example.com", subject: "Kontrola plateb po splatnosti neproběhla", body: expect.stringContaining("chybí sloupec se splatností") }),
+      expect.objectContaining({
+        to: "owner@example.com",
+        subject: "Kontrola plateb po splatnosti neproběhla",
+        body: expect.stringContaining("chybí sloupec se splatností"),
+      }),
     ]);
   });
 

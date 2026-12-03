@@ -78,7 +78,10 @@ function formatted(cell: Cell | undefined): CellValue {
 }
 
 class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -120,8 +123,7 @@ export class FakeSheets {
         const { range, rule } = request.setDataValidation;
         const sheet = this.sheetById(spreadsheet, range.sheetId);
         const grid = gridFrom(range);
-        for (let r = grid.r1; r <= Math.min(grid.r2, grid.r1 + 600); r++)
-          for (let c = grid.c1; c <= grid.c2; c++) sheet.validations.set(key(r, c), rule);
+        for (let r = grid.r1; r <= Math.min(grid.r2, grid.r1 + 600); r++) for (let c = grid.c1; c <= grid.c2; c++) sheet.validations.set(key(r, c), rule);
       } else if (request.deleteDimension) {
         const { sheetId, dimension, startIndex, endIndex } = request.deleteDimension.range;
         if (dimension !== "ROWS") throw new HttpError(400, "Only rows can be deleted in the fake");
@@ -226,9 +228,9 @@ export class FakeSheets {
     if (named) return { sheet: this.sheetByTitle(spreadsheet, named.sheet), grid: named };
     const match = /^(?:'((?:[^']|'')+)'|([^!]+))?!?([A-Z]+)(\d+)?(?::([A-Z]+)(\d+)?)?$/.exec(range);
     if (!match) throw new HttpError(400, `Unable to parse range: ${range}`);
-    const title = match[1]?.replace(/''/g, "'") ?? match[2] ?? spreadsheet.sheets[0]!.title;
+    const title = match[1]?.replace(/''/g, "'") ?? match[2] ?? spreadsheet.sheets[0].title;
     const sheet = this.sheetByTitle(spreadsheet, title);
-    const c1 = letterToColumn(match[3]!);
+    const c1 = letterToColumn(match[3]);
     const r1 = match[4] ? Number(match[4]) : 1;
     const c2 = match[5] ? letterToColumn(match[5]) : c1;
     const r2 = match[6] ? Number(match[6]) : match[5] ? Number.POSITIVE_INFINITY : r1;
@@ -257,7 +259,7 @@ export class FakeSheets {
       while (row.length > 0 && row[row.length - 1] === "") row.pop();
       values.push(row);
     }
-    while (values.length > 0 && values[values.length - 1]!.length === 0) values.pop();
+    while (values.length > 0 && values[values.length - 1].length === 0) values.pop();
     const address = `${quote(sheet.title)}!${columnToLetter(grid.c1)}${grid.r1}:${columnToLetter(lastColumn)}${Math.max(grid.r1, grid.r1 + values.length - 1)}`;
     return { range: address, values };
   }
@@ -279,7 +281,7 @@ export class FakeSheets {
     const usedRows = [...sheet.cells.keys()].map((k) => Number(k.split(",")[0])).filter((r) => r >= grid.r1);
     const row = Math.max(grid.r1, ...usedRows) + 1;
     this.write(spreadsheet, `${quote(sheet.title)}!A${row}`, values, userEntered);
-    return `${quote(sheet.title)}!A${row}:${columnToLetter(values[0]!.length)}${row}`;
+    return `${quote(sheet.title)}!A${row}:${columnToLetter(values[0].length)}${row}`;
   }
 
   // Raw values of a sheet's row, for assertions.
@@ -299,7 +301,8 @@ export class FakeSheets {
   async handle(route: Route) {
     const request = route.request();
     try {
-      if (this.expired || request.headers().authorization !== `Bearer ${TEST_TOKEN}`) throw new HttpError(401, "Request had invalid authentication credentials.");
+      if (this.expired || request.headers().authorization !== `Bearer ${TEST_TOKEN}`)
+        throw new HttpError(401, "Request had invalid authentication credentials.");
       const url = new URL(request.url());
       const path = decodeURIComponent(url.pathname).replace(/^\/v4\/spreadsheets\/?/, "");
       const method = request.method();
@@ -311,8 +314,8 @@ export class FakeSheets {
         return respond({ spreadsheetId: created.id, properties: { title: created.title } });
       }
       const [id, rest = ""] = splitOnce(path, "/");
-      const [spreadsheetId, action] = splitOnce(id!, ":");
-      const spreadsheet = this.spreadsheets.get(spreadsheetId!);
+      const [spreadsheetId, action] = splitOnce(id, ":");
+      const spreadsheet = this.spreadsheets.get(spreadsheetId);
       if (!spreadsheet) throw new HttpError(404, "Requested entity was not found.");
 
       if (method === "POST" && action === "batchUpdate") {
@@ -334,9 +337,13 @@ export class FakeSheets {
               endColumnIndex: r.c2,
             },
           }));
-          return respond({ properties: { title: spreadsheet.title }, sheets: spreadsheet.sheets.map((s) => ({ properties: { sheetId: s.sheetId, title: s.title } })), namedRanges });
+          return respond({
+            properties: { title: spreadsheet.title },
+            sheets: spreadsheet.sheets.map((s) => ({ properties: { sheetId: s.sheetId, title: s.title } })),
+            namedRanges,
+          });
         }
-        const { sheet, grid } = this.resolve(spreadsheet, ranges[0]!);
+        const { sheet, grid } = this.resolve(spreadsheet, ranges[0]);
         const values = [];
         for (let c = 1; c <= Math.min(grid.c2, 60); c++) {
           const rule = sheet.validations.get(key(grid.r1, c));
@@ -360,13 +367,13 @@ export class FakeSheets {
         const userEntered = url.searchParams.get("valueInputOption") === "USER_ENTERED";
         if (method === "GET") {
           const render = url.searchParams.get("valueRenderOption");
-          return respond(this.read(spreadsheet, range!, render === "UNFORMATTED_VALUE", render === "FORMULA"));
+          return respond(this.read(spreadsheet, range, render === "UNFORMATTED_VALUE", render === "FORMULA"));
         }
         if (method === "POST" && valuesAction === "append") {
-          return respond({ updates: { updatedRange: this.append(spreadsheet, range!, body.values, userEntered) } });
+          return respond({ updates: { updatedRange: this.append(spreadsheet, range, body.values, userEntered) } });
         }
         if (method === "PUT") {
-          this.write(spreadsheet, range!, body.values, userEntered);
+          this.write(spreadsheet, range, body.values, userEntered);
           return respond({ updatedRange: range });
         }
       }

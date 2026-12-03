@@ -26,7 +26,19 @@ export const ALERTS = {
   },
 } as const;
 export type AlertKey = keyof typeof ALERTS.headers;
-export const ALERT_COLUMN_ORDER: AlertKey[] = ["active", "counterparty", "tenantEmail", "itemSubtype", "amount", "period", "dueDay", "dueMonth", "graceDays", "lastAlertedPeriod", "note"];
+export const ALERT_COLUMN_ORDER: AlertKey[] = [
+  "active",
+  "counterparty",
+  "tenantEmail",
+  "itemSubtype",
+  "amount",
+  "period",
+  "dueDay",
+  "dueMonth",
+  "graceDays",
+  "lastAlertedPeriod",
+  "note",
+];
 
 // A plausible e-mail address: something@domain.tld, without spaces. Gmail checks the rest.
 export function isEmailAddress(text: unknown): boolean {
@@ -324,9 +336,10 @@ export function checkOverdue(definition: AlertDefinition, rows: readonly Receiva
 }
 
 // Reads alert definitions from the "Upozornění" sheet's rows (below its header row).
-export function readDefinitions(headerRow: readonly unknown[], dataRows: readonly (readonly unknown[])[]):
-  | { ok: true; definitions: (AlertDefinition & { rowNumber: number })[] }
-  | { ok: false; missingHeaders: string[] } {
+export function readDefinitions(
+  headerRow: readonly unknown[],
+  dataRows: readonly (readonly unknown[])[],
+): { ok: true; definitions: (AlertDefinition & { rowNumber: number })[] } | { ok: false; missingHeaders: string[] } {
   const lookup = findColumns(headerRow, ALERTS.headers);
   if (!lookup.ok) return lookup;
   const c = lookup.columns;

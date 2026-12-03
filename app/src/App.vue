@@ -60,12 +60,7 @@ onUnmounted(() => window.removeEventListener("hashchange", onHashChange));
         <p class="hint">{{ t("app.subtitle") }}</p>
       </div>
       <nav :aria-label="t('nav.label')">
-        <a
-          v-for="name in VIEWS"
-          :key="name"
-          :href="`#/${name}`"
-          :aria-current="view === name ? 'page' : undefined"
-        >
+        <a v-for="name in VIEWS" :key="name" :href="`#/${name}`" :aria-current="view === name ? 'page' : undefined">
           {{ t(NAV_KEYS[name]) }}
         </a>
       </nav>

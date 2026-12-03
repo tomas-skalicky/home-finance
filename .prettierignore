@@ -1,0 +1,7 @@
+# Files Prettier leaves alone (ADR-0011). It also skips everything in .gitignore.
+# Generated or managed by tools.
+package-lock.json
+apps-script/generated-rules.js
+app/android/
+# Markdown: Prettier would re-pad every table row whenever one cell grows, and docs/test-matrix.md is generated.
+*.md

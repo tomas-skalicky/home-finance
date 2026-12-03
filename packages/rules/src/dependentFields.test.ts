@@ -27,9 +27,7 @@ describe("incomeExpensesChanges", () => {
       { columnKey: "taxCategoryCode", kind: "unknown", value: "Něco jiného" },
       { columnKey: "transactionType", kind: "blocked" },
     ]);
-    expect(incomeExpensesChanges("taxCategoryCode", "XX")).toEqual([
-      { columnKey: "transactionType", kind: "unknown", value: "XX" },
-    ]);
+    expect(incomeExpensesChanges("taxCategoryCode", "XX")).toEqual([{ columnKey: "transactionType", kind: "unknown", value: "XX" }]);
   });
 
   it("empty values and the transaction type itself change nothing", () => {
@@ -40,9 +38,7 @@ describe("incomeExpensesChanges", () => {
   });
 
   it("does not treat inherited object keys as configured values", () => {
-    expect(incomeExpensesChanges("taxCategoryCode", "toString")).toEqual([
-      { columnKey: "transactionType", kind: "unknown", value: "toString" },
-    ]);
+    expect(incomeExpensesChanges("taxCategoryCode", "toString")).toEqual([{ columnKey: "transactionType", kind: "unknown", value: "toString" }]);
   });
 });
 

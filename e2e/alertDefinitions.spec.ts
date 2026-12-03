@@ -6,7 +6,11 @@ test.beforeEach(async ({ page }) => {
 });
 
 const form = (page: Page) => page.locator("form.add-row").filter({ has: page.getByRole("heading", { name: /Nové upozornění|Úprava upozornění/ }) });
-const field = (page: Page, label: string) => form(page).locator("label").filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[()]/g, "\\$&")}$`) }) }).locator("input, select");
+const field = (page: Page, label: string) =>
+  form(page)
+    .locator("label")
+    .filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[()]/g, "\\$&")}$`) }) })
+    .locator("input, select");
 
 async function openAlerts(page: Page, app: { ready(): Promise<void> }) {
   await app.ready();
@@ -44,7 +48,19 @@ test("adds an alert with every field, checking the values first", async ({ page,
   await form(page).getByRole("button", { name: "Uložit" }).click();
   await expect(page.getByText("Upozornění pro Nájemce C (demo) bylo přidáno.")).toBeVisible();
   // Stored as given: the period stays text, the amount a number.
-  expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ne", "Nájemce C (demo)", "najemce.c@example.com", "Služby", 1500.5, "čtvrtletně", 10, 1, 7, "2026-Q1", "čtvrtletní služby"]);
+  expect(sheets.row(demoId, "Upozornění", 2)).toEqual([
+    "ne",
+    "Nájemce C (demo)",
+    "najemce.c@example.com",
+    "Služby",
+    1500.5,
+    "čtvrtletně",
+    10,
+    1,
+    7,
+    "2026-Q1",
+    "čtvrtletní služby",
+  ]);
   const card = page.locator(".cards li").filter({ hasText: "Nájemce C (demo)" });
   await expect(card).toContainText("neaktivní");
   await expect(card).toContainText("E-mail nájemce: najemce.c@example.com");
@@ -95,7 +111,19 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
   await form(page).getByRole("button", { name: "Uložit" }).click();
 
   await expect(page.getByText("Upozornění pro Nájemce A (demo) bylo uloženo.")).toBeVisible();
-  expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "novy.najemce@example.com", "Nájemné", 16000, "měsíčně", 15, "", 12, "2026-03", "nová nájemní smlouva"]);
+  expect(sheets.row(demoId, "Upozornění", 2)).toEqual([
+    "ano",
+    "Nájemce A (demo)",
+    "novy.najemce@example.com",
+    "Nájemné",
+    16000,
+    "měsíčně",
+    15,
+    "",
+    12,
+    "2026-03",
+    "nová nájemní smlouva",
+  ]);
   // 12 days' grace: on 25 April the April deadline is still ahead, so March is checked, and the
   // edited "Upozorněno za období" says March was already alerted.
   await expect(card).toContainText("2026-03: upozornění už bylo odesláno.");

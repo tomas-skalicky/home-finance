@@ -1,8 +1,12 @@
 import { expect, test, type Page } from "./fixtures";
 
 const field = (page: Page, label: string) =>
-  page.locator(".add-row label").filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[/()]/g, "\\$&")}$`) }) }).locator("select, input");
-const row = (page: Page, rowNumber: number) => page.locator("table.sheet tbody tr").filter({ has: page.locator("td:first-child", { hasText: new RegExp(`^${rowNumber}$`) }) });
+  page
+    .locator(".add-row label")
+    .filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[/()]/g, "\\$&")}$`) }) })
+    .locator("select, input");
+const row = (page: Page, rowNumber: number) =>
+  page.locator("table.sheet tbody tr").filter({ has: page.locator("td:first-child", { hasText: new RegExp(`^${rowNumber}$`) }) });
 
 // covers: SCN-VALIDATE-DATA
 test("shows that the demo data follows the rules, and reports a faulty row", async ({ page, app, sheets, demoId }) => {
@@ -12,7 +16,10 @@ test("shows that the demo data follows the rules, and reports a faulty row", asy
   await expect(summary).toHaveText("Kontrola dat: všechny řádky odpovídají pravidlům.");
 
   // Row 5: an expense with an income tax category.
-  sheets.spreadsheets.get(demoId)!.sheets.find((s) => s.title === "Příjmy a výdaje")!.cells.set("5,4", { value: "PD" });
+  sheets.spreadsheets
+    .get(demoId)!
+    .sheets.find((s) => s.title === "Příjmy a výdaje")!
+    .cells.set("5,4", { value: "PD" });
   await page.getByRole("button", { name: "Načíst znovu" }).click();
   await expect(summary).toContainText("1 řádek s chybou");
   await expect(row(page, 5)).toHaveClass(/invalid/);
@@ -79,7 +86,10 @@ test("refuses to save when the row changed meanwhile", async ({ page, app, sheet
   await row(page, 6).getByRole("button", { name: "Upravit" }).click();
   await field(page, "Poznámka").fill("moje změna");
   // Someone else changes the row in the sheet.
-  sheets.spreadsheets.get(demoId)!.sheets.find((s) => s.title === "Příjmy a výdaje")!.cells.set("6,8", { value: "cizí změna" });
+  sheets.spreadsheets
+    .get(demoId)!
+    .sheets.find((s) => s.title === "Příjmy a výdaje")!
+    .cells.set("6,8", { value: "cizí změna" });
   await page.getByRole("button", { name: "Uložit" }).click();
   await expect(page.getByRole("alert")).toHaveText(/Řádek 6 se mezitím změnil/);
   expect(sheets.row(demoId, "Příjmy a výdaje", 6).at(-1)).toBe("cizí změna");

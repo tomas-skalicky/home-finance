@@ -72,7 +72,13 @@ async function applyChanges(key: string, keepValues: boolean, spreadsheetId: str
     if (change.kind === "unknown") options[change.columnKey] = "free";
   }
   if (ranges.length > 0) {
-    const lists = await withToken((token) => getRangeLists(token, spreadsheetId, ranges.map((r) => r.rangeName)));
+    const lists = await withToken((token) =>
+      getRangeLists(
+        token,
+        spreadsheetId,
+        ranges.map((r) => r.rangeName),
+      ),
+    );
     ranges.forEach((change, i) => {
       options[change.columnKey] = lists[i] ?? [];
       if (!keepValues) setValue(change.columnKey, "");
@@ -109,9 +115,7 @@ onMounted(() => {
       // No validation on the sheet: fall back to the values the rules know.
       if (rootChoices.length === 0) {
         rootChoices = Object.keys(
-          "taxCategoryRangeByDocumentType" in definition
-            ? definition.taxCategoryRangeByDocumentType
-            : definition.dependentColumns[0]!.rangeNameByItemType,
+          "taxCategoryRangeByDocumentType" in definition ? definition.taxCategoryRangeByDocumentType : definition.dependentColumns[0].rangeNameByItemType,
         );
       }
       options[rootKey] = rootChoices;
@@ -186,7 +190,13 @@ function save() {
       rowNumber = edit.rowNumber;
     } else {
       rowNumber = await withToken((token) =>
-        appendRow(token, id, sheetName, headerRowNumber, values.map((v) => v.trim())),
+        appendRow(
+          token,
+          id,
+          sheetName,
+          headerRowNumber,
+          values.map((v) => v.trim()),
+        ),
       );
     }
     const byKey = Object.fromEntries(Object.keys(columns).map((key) => [key, valueOf(key)]));

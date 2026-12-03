@@ -18,11 +18,13 @@ Guide for Claude Code sessions in this repository. It points into `docs/` instea
 
 | What | Command |
 |---|---|
-| Everything CI runs (typecheck, bundle, tests, matrix check, builds, e2e, secret scan) | `npm run verify` |
+| Everything CI runs (format check, lint, typecheck, bundle, tests, matrix check, builds, e2e, secret scan) | `npm run verify` |
 | Unit and Apps Script tests | `npm test` |
 | End-to-end tests (desktop and phone projects) | `npm run e2e` |
 | One e2e file | `npx playwright test -c e2e e2e/<file>.spec.ts --project=desktop` |
 | Typecheck (all workspaces and `e2e/`) | `npm run typecheck` |
+| Format every file with Prettier / only check | `npm run format` / `npm run format:check` |
+| Lint with ESLint (`-- --fix` fixes what it can) | `npm run lint` |
 | Rebuild the Apps Script rules bundle after changing `packages/rules` | `npm run build:apps-script` |
 | Regenerate `docs/test-matrix.md` | `npm run docs:test-matrix` |
 
@@ -34,6 +36,7 @@ proves a change, and `npm run verify` once before pushing.
 ## Conventions
 
 - **Public repository, no personal data or real IDs** in files, commits or examples (ADR-0001). Use made-up names and `example.com`. A secret scan (`scripts/check-secrets.mjs`) runs in the git hooks (`.githooks/`, needs the git-ignored `.denylist`) and in CI.
+- **Formatting and lint:** Prettier (printWidth 160) and ESLint, ADR-0011. The pre-commit hook checks the staged files and fails without changing them: run `npm run format` (and fix lint findings), stage, commit again. Switch a rule off only in `eslint.config.mjs`, with the reason next to it.
 - **Commits:** conventional commits (`feat(app): …`, `fix(rules): …`, `docs: …`, `test(e2e): …`, `ci: …`, `chore: …`) with a detailed body saying what changed and why.
 - **Pull requests** are merged as merge commits.
 - **Scenarios** live in `docs/business-logic.md` as `### SCN-…: Title`. Tests carry a `// covers: SCN-…` comment on the line above `describe`/`it`/`test`; this feeds `docs/test-matrix.md`, so run `npm run docs:test-matrix` after changing tests or scenarios (CI fails when it is stale).

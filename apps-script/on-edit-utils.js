@@ -25,9 +25,7 @@ const OnEditUtils = (() => {
   function getNamedRangeOrNull(source, rangeName, columnLetter) {
     const namedRange = source.getRangeByName(rangeName);
     if (!namedRange) {
-      Logger.log(
-        `No predefined range with name [${rangeName}] for column "${columnLetter}" found => Abort ❌`,
-      );
+      Logger.log(`No predefined range with name [${rangeName}] for column "${columnLetter}" found => Abort ❌`);
       return null;
     }
     return namedRange;
@@ -45,10 +43,7 @@ const OnEditUtils = (() => {
 
   function setDataValidation(cell, range, rowNumber, columnLetter) {
     Logger.log(`Set data validation in the cell ${columnLetter}${rowNumber}`);
-    const rule = SpreadsheetApp.newDataValidation()
-      .requireValueInRange(range, true)
-      .setAllowInvalid(false)
-      .build();
+    const rule = SpreadsheetApp.newDataValidation().requireValueInRange(range, true).setAllowInvalid(false).build();
     cell.setDataValidation(rule);
   }
 

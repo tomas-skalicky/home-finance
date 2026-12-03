@@ -14,9 +14,7 @@ const locale = computed({
   get: () => currentLocale(),
   set: (value: Locale) => setLocale(value),
 });
-const tokenExpiry = computed(() =>
-  token.value?.expiresAt.toLocaleTimeString(LOCALE_TAGS[locale.value], { hour: "2-digit", minute: "2-digit" }),
-);
+const tokenExpiry = computed(() => token.value?.expiresAt.toLocaleTimeString(LOCALE_TAGS[locale.value], { hour: "2-digit", minute: "2-digit" }));
 </script>
 
 <template>

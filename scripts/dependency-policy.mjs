@@ -127,7 +127,7 @@ export function auditVulnerabilities() {
   const report = npm(["audit", "--json"], { json: true, allowFailure: true });
   return Object.values(report.vulnerabilities ?? {}).map((v) => {
     const advisories = v.via.filter((x) => typeof x === "object");
-    const scores = advisories.map((a) => (a.cvss?.score > 0 ? a.cvss.score : SEVERITY_SCORES[a.severity] ?? 0));
+    const scores = advisories.map((a) => (a.cvss?.score > 0 ? a.cvss.score : (SEVERITY_SCORES[a.severity] ?? 0)));
     return {
       name: v.name,
       severity: v.severity,
@@ -165,7 +165,9 @@ function audit({ dryRun }) {
   const before = cutoff();
   say(`## Security audit`);
   say();
-  say(`Policy: versions published before ${before.toISOString().slice(0, 10)} (${MIN_AGE_DAYS} days), unless they fix a vulnerability with a score of ${SECURITY_SCORE} or more.`);
+  say(
+    `Policy: versions published before ${before.toISOString().slice(0, 10)} (${MIN_AGE_DAYS} days), unless they fix a vulnerability with a score of ${SECURITY_SCORE} or more.`,
+  );
   say();
   const found = auditVulnerabilities();
   if (found.length === 0) {
@@ -223,7 +225,9 @@ function audit({ dryRun }) {
     say();
   }
   if (overrides.length > 0) {
-    say(`Overrides added in the root \`package.json\` (a fix outside the range the depending package allows): ${overrides.join(", ")}. Remove each once the depending package allows the fixed version.`);
+    say(
+      `Overrides added in the root \`package.json\` (a fix outside the range the depending package allows): ${overrides.join(", ")}. Remove each once the depending package allows the fixed version.`,
+    );
     say();
   }
   if (remaining.length === 0) say("All vulnerabilities fixed. ✅");
@@ -240,9 +244,15 @@ function upgrade({ dryRun, noMajor }) {
   const before = cutoff();
   say(`## Dependency upgrade${noMajor ? " (without major versions)" : ""}`);
   say();
-  say(`Policy: versions published before ${before.toISOString().slice(0, 10)} (${MIN_AGE_DAYS} days), unless they fix a vulnerability with a score of ${SECURITY_SCORE} or more.`);
+  say(
+    `Policy: versions published before ${before.toISOString().slice(0, 10)} (${MIN_AGE_DAYS} days), unless they fix a vulnerability with a score of ${SECURITY_SCORE} or more.`,
+  );
   say();
-  const serious = new Set(auditVulnerabilities().filter((v) => v.score >= SECURITY_SCORE).map((v) => v.name));
+  const serious = new Set(
+    auditVulnerabilities()
+      .filter((v) => v.score >= SECURITY_SCORE)
+      .map((v) => v.name),
+  );
   const changes = [];
   const held = [];
   let usesRecent = false;
@@ -304,7 +314,9 @@ function upgrade({ dryRun, noMajor }) {
   }
   if (usesRecent) say("Lockfile refreshed (a security fix newer than the cut-off is included).");
   else if (recent.length > 0) {
-    say(`Lockfile refreshed for the changed dependencies only: transitive dependencies were not refreshed, because these pins are newer than the cut-off: ${recent.map((p) => `\`${p.name}\` ${p.version}`).join(", ")}.`);
+    say(
+      `Lockfile refreshed for the changed dependencies only: transitive dependencies were not refreshed, because these pins are newer than the cut-off: ${recent.map((p) => `\`${p.name}\` ${p.version}`).join(", ")}.`,
+    );
   } else say("Lockfile refreshed with transitive dependencies from versions old enough.");
   return finish(packageFilesChanged());
 }

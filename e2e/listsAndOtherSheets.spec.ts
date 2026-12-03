@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "./fixtures";
 
 const items = (page: Page) => page.locator("table.sheet tbody tr td:nth-child(2)");
-const item = (page: Page, value: string) => page.locator("table.sheet tbody tr").filter({ has: page.locator("td:nth-child(2)", { hasText: new RegExp(`^${value}$`) }) });
+const item = (page: Page, value: string) =>
+  page.locator("table.sheet tbody tr").filter({ has: page.locator("td:nth-child(2)", { hasText: new RegExp(`^${value}$`) }) });
 
 async function openLists(page: Page, app: { ready(): Promise<void> }, list: string) {
   await app.ready();
@@ -53,8 +54,17 @@ test("offers an added list item in the dropdowns of the records", async ({ page,
   await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
   await page.getByRole("button", { name: "Přidat řádek" }).click();
   const form = page.locator("form.add-row");
-  await form.locator("label").filter({ hasText: /^Pohledávka \/ Závazek/ }).locator("select").selectOption("Pohledávka");
-  await expect(form.locator("label").filter({ hasText: /^Odběratel \/ Dodavatel/ }).locator("option")).toContainText(["Nájemce E (demo)"]);
+  await form
+    .locator("label")
+    .filter({ hasText: /^Pohledávka \/ Závazek/ })
+    .locator("select")
+    .selectOption("Pohledávka");
+  await expect(
+    form
+      .locator("label")
+      .filter({ hasText: /^Odběratel \/ Dodavatel/ })
+      .locator("option"),
+  ).toContainText(["Nájemce E (demo)"]);
 });
 
 // covers: SCN-LISTS-EDIT
@@ -69,7 +79,10 @@ test("keeps the last item of a list and refuses a change when the list changed m
   await expect(items(page)).toHaveText(["Krátkodobá", "Dlouhodobá"]);
   // Someone edits the list in the sheet.
   const range = sheets.spreadsheets.get(demoId)!.namedRanges.get("bereich__druhy_pohladavok")!;
-  sheets.spreadsheets.get(demoId)!.sheets.find((s) => s.title === "Seznamy")!.cells.set(`${range.r1},${range.c1}`, { value: "Jiná" });
+  sheets.spreadsheets
+    .get(demoId)!
+    .sheets.find((s) => s.title === "Seznamy")!
+    .cells.set(`${range.r1},${range.c1}`, { value: "Jiná" });
   await page.getByLabel("Nová položka").fill("Střednědobá");
   await page.getByRole("button", { name: "Přidat položku" }).click();
   await expect(page.getByRole("alert")).toHaveText("Seznam se mezitím změnil. Nic nebylo změněno; načtěte znovu.");
@@ -98,7 +111,11 @@ const OTHER_HEADER = ["Nemovitost", "Smlouva od", "Nájemné", "Stav"];
 
 // covers: SCN-OTHER-SHEETS
 test("lists, adds, edits and deletes rows of a sheet without a page of its own", async ({ page, app, sheets, demoId }) => {
-  const sheet = sheets.addSheet(demoId, "Nájemní smlouvy", [OTHER_HEADER, ["Byt A (demo)", "1. 1. 2025", 15000, "platná"], ["Byt B (demo)", "1. 2. 2026", 12000, "platná"]]);
+  const sheet = sheets.addSheet(demoId, "Nájemní smlouvy", [
+    OTHER_HEADER,
+    ["Byt A (demo)", "1. 1. 2025", 15000, "platná"],
+    ["Byt B (demo)", "1. 2. 2026", 12000, "platná"],
+  ]);
   // The sheet's own dropdown on the status column.
   sheet.validations.set("2,4", { condition: { type: "ONE_OF_LIST", values: [{ userEnteredValue: "platná" }, { userEnteredValue: "ukončená" }] } });
 
@@ -113,7 +130,11 @@ test("lists, adds, edits and deletes rows of a sheet without a page of its own",
   // Add: the status offers the sheet's own list.
   await page.getByRole("button", { name: "Přidat řádek" }).click();
   const form = page.locator("form.add-row");
-  const field = (label: string) => form.locator("label").filter({ has: page.locator("span", { hasText: new RegExp(`^${label}$`) }) }).locator("input, select");
+  const field = (label: string) =>
+    form
+      .locator("label")
+      .filter({ has: page.locator("span", { hasText: new RegExp(`^${label}$`) }) })
+      .locator("input, select");
   await field("Nemovitost").fill("Byt C (demo)");
   await field("Smlouva od").fill("1. 4. 2026");
   await field("Nájemné").fill("9000");

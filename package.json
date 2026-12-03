@@ -12,6 +12,9 @@
     "dev": "npm run dev -w app",
     "build": "npm run build -w app",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "preview": "npm run preview -w app",
     "build:android": "npm run build:android -w app",
     "test": "npm test --workspaces --if-present && vitest run --root test",
@@ -21,9 +24,18 @@
     "docs:test-matrix": "node scripts/generate-test-matrix.mjs"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
     "@types/node": "22.20.7",
     "esbuild": "0.28.2",
-    "typescript": "6.0.3"
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-playwright": "2.12.2",
+    "eslint-plugin-vue": "10.12.1",
+    "globals": "17.14.0",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0",
+    "vue-eslint-parser": "10.4.2"
   }
 }

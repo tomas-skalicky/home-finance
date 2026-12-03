@@ -43,7 +43,17 @@ test("saves confirmed proposals and shows today's status", async ({ page, app, s
 
   await expect(page.getByText("Uloženo: 2")).toBeVisible();
   expect(sheets.row(demoId, "Upozornění", 1)).toEqual([
-    "Aktivní", "Odběratel", "E-mail nájemce", "Typ pohledávky", "Částka", "Opakování", "Den splatnosti", "Měsíc splatnosti", "Tolerance (dny)", "Upozorněno za období", "Poznámka",
+    "Aktivní",
+    "Odběratel",
+    "E-mail nájemce",
+    "Typ pohledávky",
+    "Částka",
+    "Opakování",
+    "Den splatnosti",
+    "Měsíc splatnosti",
+    "Tolerance (dny)",
+    "Upozorněno za období",
+    "Poznámka",
   ]);
   expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "najemce.a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 5]);
   expect(sheets.row(demoId, "Upozornění", 3)).toEqual(["ano", "Nájemce B (demo)", "", "Nájemné", 12000, "měsíčně", 10, "", 3]);
@@ -112,7 +122,18 @@ test("offers a tenant's saved e-mail address in further proposals for that tenan
 test("adds the e-mail column to an alerts sheet made before it existed", async ({ page, app, sheets, demoId }) => {
   const spreadsheet = sheets.spreadsheets.get(demoId)!;
   sheets.batchUpdate(spreadsheet, [{ addSheet: { properties: { title: "Upozornění" } } }]);
-  const older = ["Aktivní", "Odběratel", "Typ pohledávky", "Částka", "Opakování", "Den splatnosti", "Měsíc splatnosti", "Tolerance (dny)", "Upozorněno za období", "Poznámka"];
+  const older = [
+    "Aktivní",
+    "Odběratel",
+    "Typ pohledávky",
+    "Částka",
+    "Opakování",
+    "Den splatnosti",
+    "Měsíc splatnosti",
+    "Tolerance (dny)",
+    "Upozorněno za období",
+    "Poznámka",
+  ];
   sheets.write(spreadsheet, "'Upozornění'!A1", [older, ["ano", "Nájemce A (demo)", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""]], false);
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();

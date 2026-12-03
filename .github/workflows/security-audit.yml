@@ -1,0 +1,41 @@
+# Twice a day: fix vulnerable dependencies under the dependency policy, verify everything, open a
+# pull request (the owner is asked to review), run the workflows on it, and merge it when they pass.
+# See docs/workflows.md.
+name: Security audit
+
+on:
+  schedule:
+    - cron: "17 4,16 * * *" # 04:17 and 16:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+# Never together with the dependency upgrade: both change the lockfile.
+concurrency:
+  group: dependency-automation
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fix, verify, open and merge the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/dependency-automation.sh audit

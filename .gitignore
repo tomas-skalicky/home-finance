@@ -27,3 +27,6 @@ android/.gradle/
 *.aab
 *.keystore
 *.jks
+
+# Report written by scripts/dependency-policy.mjs
+automation-report.md

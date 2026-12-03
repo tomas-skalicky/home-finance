@@ -8,6 +8,7 @@ import { STATE_PARAM, buildPickedLink, isValidState } from "../appLink";
 import { getGoogleConfig } from "../config";
 import { type RedirectResult, redirectSignInUrl } from "../google/auth";
 import { type PickedFile, pickSpreadsheet, preloadPicker } from "../google/picker";
+import AppBrand from "./AppBrand.vue";
 
 const props = defineProps<{ redirect: RedirectResult | null }>();
 const { t } = useI18n();
@@ -63,30 +64,32 @@ function pick() {
 </script>
 
 <template>
-  <main>
-    <h1>{{ t("app.title") }}</h1>
-    <h2>{{ t("pickForApp.title") }}</h2>
+  <main class="pick-page">
+    <AppBrand />
+    <div class="card">
+      <h2>{{ t("pickForApp.title") }}</h2>
 
-    <p v-if="!config" class="error" role="alert">{{ t("common.error", { message: t("pickForApp.noConfig") }) }}</p>
-    <p v-else-if="!state" class="error" role="alert">{{ t("common.error", { message: t("pickForApp.badLink") }) }}</p>
+      <p v-if="!config" class="error" role="alert">{{ t("common.error", { message: t("pickForApp.noConfig") }) }}</p>
+      <p v-else-if="!state" class="error" role="alert">{{ t("common.error", { message: t("pickForApp.badLink") }) }}</p>
 
-    <template v-else>
-      <p class="hint">{{ t("pickForApp.hint") }}</p>
-      <ol class="steps">
-        <li>
-          <span v-if="accessToken">{{ t("pickForApp.signedIn") }}</span>
-          <button v-else type="button" :disabled="busy" @click="signIn">{{ t("account.signIn") }}</button>
-        </li>
-        <li>
-          <button type="button" :disabled="busy || !accessToken" @click="pick">{{ t("spreadsheet.pick") }}</button>
-        </li>
-        <li v-if="picked && returnLink">
-          {{ t("pickForApp.picked", { name: picked.name || picked.id }) }}
-          <a :href="returnLink">{{ t("pickForApp.backToApp") }}</a>
-        </li>
-      </ol>
-      <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
-      <p v-if="error" class="error" role="alert">{{ t("common.error", { message: error }) }}</p>
-    </template>
+      <template v-else>
+        <p class="hint">{{ t("pickForApp.hint") }}</p>
+        <ol class="steps">
+          <li>
+            <span v-if="accessToken">{{ t("pickForApp.signedIn") }}</span>
+            <button v-else type="button" class="primary" :disabled="busy" @click="signIn">{{ t("account.signIn") }}</button>
+          </li>
+          <li>
+            <button type="button" :class="{ primary: accessToken }" :disabled="busy || !accessToken" @click="pick">{{ t("spreadsheet.pick") }}</button>
+          </li>
+          <li v-if="picked && returnLink">
+            {{ t("pickForApp.picked", { name: picked.name || picked.id }) }}
+            <a :href="returnLink">{{ t("pickForApp.backToApp") }}</a>
+          </li>
+        </ol>
+        <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
+        <p v-if="error" class="error" role="alert">{{ t("common.error", { message: error }) }}</p>
+      </template>
+    </div>
   </main>
 </template>

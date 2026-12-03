@@ -61,6 +61,18 @@ const filtered = computed(() => {
   );
 });
 const pagination = usePagination(filtered);
+
+// Columns whose filled cells are all numbers (amounts, counts, years) are right-aligned, like in a
+// spreadsheet. Dates such as "15. 4. 2026" are not numbers here.
+const NUMBER = /^[-−+]?\d{1,3}(?:[\s\u00a0.,]?\d{3})*(?:[.,]\d+)?\s?(?:Kč|CZK|€|EUR|%)?$/;
+const numericColumns = computed(() => {
+  const numeric = new Set<number>();
+  headers.value.forEach((_, c) => {
+    const filled = rows.value.map((row) => (row.cells[c] ?? "").trim()).filter((cell) => cell !== "");
+    if (filled.length > 0 && filled.every((cell) => NUMBER.test(cell))) numeric.add(c);
+  });
+  return numeric;
+});
 // A new search starts again at the newest matches.
 watch([filter, onlyInvalid], () => pagination.goLast());
 
@@ -222,7 +234,7 @@ watch(
     <div class="toolbar">
       <input v-model="filter" type="search" :placeholder="t('list.filterPlaceholder')" :aria-label="t('list.filter')" />
       <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
-      <button type="button" :disabled="busy || !loaded || adding" @click="startAdd">{{ t("form.add") }}</button>
+      <button type="button" class="primary" :disabled="busy || !loaded || adding" @click="startAdd">{{ t("form.add") }}</button>
     </div>
 
     <RowForm v-if="adding && loaded" :sheet="sheet" :sheet-name="definition.sheetName" :header-row-number="definition.headerRowNumber" :headers="headers" @saved="onSaved" @cancel="adding = false" />
@@ -261,7 +273,7 @@ watch(
           <label class="choice"><input v-model="onlyInvalid" type="checkbox" /> {{ t("validation.onlyInvalid") }}</label>
         </template>
       </section>
-      <p class="hint">
+      <p class="hint list-count">
         <template v-if="filter.trim() || onlyInvalid">{{ t("list.shown", { shown: filtered.length, total: rows.length }) }}</template>
         <template v-else>{{ t("list.count", rows.length) }}</template>
       </p>
@@ -272,15 +284,15 @@ watch(
           <thead>
             <tr>
               <th scope="col">#</th>
-              <th v-for="(header, i) in headers" :key="i" scope="col">{{ header }}</th>
+              <th v-for="(header, i) in headers" :key="i" scope="col" :class="{ num: numericColumns.has(i) }">{{ header }}</th>
               <th v-if="sheet" scope="col">{{ t("validation.column") }}</th>
-              <th scope="col">{{ t("list.actions") }}</th>
+              <th scope="col" class="row-actions">{{ t("list.actions") }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="row in pagination.visible.value" :key="row.rowNumber" :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0 }">
-              <td class="hint">{{ row.rowNumber }}</td>
-              <td v-for="(cell, c) in row.cells" :key="c">{{ cell }}</td>
+              <td class="row-num">{{ row.rowNumber }}</td>
+              <td v-for="(cell, c) in row.cells" :key="c" :class="{ num: numericColumns.has(c) }">{{ cell }}</td>
               <td v-if="sheet" class="issues">
                 <span v-if="(validation.get(row.rowNumber)?.length ?? 0) === 0" class="ok" :aria-label="t('validation.rowOk')">✓</span>
                 <ul v-else>
@@ -288,8 +300,10 @@ watch(
                 </ul>
               </td>
               <td class="row-actions">
-                <button type="button" :disabled="busy" @click="startEdit(row)">{{ t("list.edit") }}</button>
-                <button type="button" :disabled="busy" @click="startDelete(row)">{{ t("list.delete") }}</button>
+                <div>
+                  <button type="button" :disabled="busy" @click="startEdit(row)">{{ t("list.edit") }}</button>
+                  <button type="button" class="ghost-danger" :disabled="busy" @click="startDelete(row)">{{ t("list.delete") }}</button>
+                </div>
               </td>
             </tr>
           </tbody>

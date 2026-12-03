@@ -1,4 +1,4 @@
-# ADR-0009: Tenants' e-mail addresses in the alert definitions
+# ADR-0010: Tenants' e-mail addresses in the alert definitions
 
 - **Status:** Accepted
 - **Date:** 2026-12-03

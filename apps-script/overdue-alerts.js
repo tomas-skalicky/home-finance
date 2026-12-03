@@ -2,7 +2,7 @@
 // "Upozornění" whose receivable is past due date + grace days and not paid (or not recorded):
 //   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and ADR-0008),
 //   2. creates a Gmail draft to the tenant (address: the definition's column "E-mail nájemce",
-//      ADR-0009), never sent automatically,
+//      ADR-0010), never sent automatically,
 //   3. notifies the owner separately about that draft,
 //   4. writes the period into "Upozorněno za období", so each period is alerted once.
 // All decisions and texts come from HomeFinanceRules (packages/rules).

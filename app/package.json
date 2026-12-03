@@ -15,24 +15,24 @@
     "preview:e2e": "vite preview --outDir dist-e2e --port 5174"
   },
   "devDependencies": {
-    "@capacitor/cli": "~8.6.3",
-    "@types/gapi": "^0.0.47",
-    "@types/google.accounts": "^0.0.18",
-    "@types/google.picker": "^0.0.52",
-    "@vitejs/plugin-vue": "^6.1.1",
-    "typescript": "~6.0.3",
-    "vite": "^8.4.1",
-    "vitest": "~5.1.2",
-    "vue-tsc": "^3.3.14"
+    "@capacitor/cli": "8.6.3",
+    "@types/gapi": "0.0.47",
+    "@types/google.accounts": "0.0.18",
+    "@types/google.picker": "0.0.52",
+    "@vitejs/plugin-vue": "6.1.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.1",
+    "vitest": "5.1.2",
+    "vue-tsc": "3.3.14"
   },
   "dependencies": {
-    "@capacitor/android": "~8.6.3",
-    "@capacitor/app": "~8.1.2",
-    "@capacitor/browser": "~8.0.5",
-    "@capacitor/core": "~8.6.3",
-    "@capgo/capacitor-social-login": "~8.7.13",
+    "@capacitor/android": "8.6.3",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/browser": "8.0.5",
+    "@capacitor/core": "8.6.3",
+    "@capgo/capacitor-social-login": "8.7.13",
     "@home-finance/rules": "0.0.0",
-    "vue": "^3.5.46",
-    "vue-i18n": "~11.4.25"
+    "vue": "3.5.46",
+    "vue-i18n": "11.4.25"
   }
 }

@@ -35,7 +35,7 @@ function setup(options: { alerts?: Grid | null; receivables?: Grid | null; prope
       ["ne", "Nájemce D", "d@example.com", "Nájemné", 15000, "měsíčně", 1, "", 5, "", ""],
     ];
   }
-  // The old place of the tenants' e-mails ("Seznamy", column K, before ADR-0009): no longer read.
+  // The old place of the tenants' e-mails ("Seznamy", column K, before ADR-0010): no longer read.
   sheets["Seznamy"] = [["Odběratelé", "E-mail"], ["Nájemce A", "old-a@example.com"], ["Nájemce C", "old-c@example.com"]].map((r) => {
     const row: unknown[] = Array(11).fill("");
     row[9] = r[0];
@@ -195,7 +195,7 @@ describe("daily overdue check", () => {
     expect(typo.logs).toContain('Nájemce A: "a(at)example.com" is not an e-mail address => no draft');
   });
 
-  it("tells the owner when the alerts sheet lacks the e-mail column (sheets made before ADR-0009)", () => {
+  it("tells the owner when the alerts sheet lacks the e-mail column (sheets made before ADR-0010)", () => {
     const older = setup();
     older.sheets["Upozornění"] = older.sheets["Upozornění"]!.map((r) => r.filter((_, i) => i !== 2));
     older.run(d(2026, 4, 25));

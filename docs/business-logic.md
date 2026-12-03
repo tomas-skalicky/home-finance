@@ -177,7 +177,7 @@ When the owner edits the spreadsheet directly, Apps Script keeps the chain consi
 
 ## Overdue receivables
 
-See [ADR-0006](adr/0006-overdue-receivable-alerts.md), [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md) and [ADR-0009](adr/0009-tenant-emails-in-alert-definitions.md).
+See [ADR-0006](adr/0006-overdue-receivable-alerts.md), [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md) and [ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
@@ -202,7 +202,7 @@ flowchart TD
 
 The owner edits and confirms proposals; they are checked (due day 1–31, due month 1–12, grace 0–60, amount a number, the e-mail address empty or an address) and saved as rows of the sheet "Upozornění", which is created if needed. Each value goes under its header, wherever the column is. For each saved definition the app shows the tenant's address (or that it is missing) and what the daily check would do today; the saved definitions are paged like every list.
 
-A sheet "Upozornění" made before the column "E-mail nájemce" existed is reported ("List „Upozornění“ nemá sloupce: E-mail nájemce."); "Doplnit chybějící sloupce" adds the missing headers at the end of its header row ([ADR-0009](adr/0009-tenant-emails-in-alert-definitions.md)). The checks are shared with the alert form: [`parseDefinitionInput`](../packages/rules/src/alerts.ts).
+A sheet "Upozornění" made before the column "E-mail nájemce" existed is reported ("List „Upozornění“ nemá sloupce: E-mail nájemce."); "Doplnit chybějící sloupce" adds the missing headers at the end of its header row ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)). The checks are shared with the alert form: [`parseDefinitionInput`](../packages/rules/src/alerts.ts).
 
 ### SCN-ALERT-ADD: Add an alert definition
 
@@ -253,7 +253,7 @@ sequenceDiagram
     end
 ```
 
-The tenant's address comes from the definition's column "E-mail nájemce" ([ADR-0009](adr/0009-tenant-emails-in-alert-definitions.md)); an empty or malformed one makes no draft, and the owner's alert names the column to fix. If a sheet or column is missing (also "E-mail nájemce" in an older "Upozornění"), the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
+The tenant's address comes from the definition's column "E-mail nájemce" ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)); an empty or malformed one makes no draft, and the owner's alert names the column to fix. If a sheet or column is missing (also "E-mail nájemce" in an older "Upozornění"), the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 

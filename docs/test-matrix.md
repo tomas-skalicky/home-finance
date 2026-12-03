@@ -209,4 +209,4 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-DEP-POLICY: Dependency policy
 
-- Unit: [dependency policy](../test/scripts/dependency-policy.test.ts#L6) (`test/scripts/dependency-policy.test.ts`)
+- Unit: [dependency policy](../test/scripts/dependency-policy.test.ts#L20) (`test/scripts/dependency-policy.test.ts`)

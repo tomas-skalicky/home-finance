@@ -133,7 +133,9 @@ if (process.argv.includes("--check")) {
   let current = "";
   try {
     current = readFileSync(path, "utf8");
-  } catch {}
+  } catch {
+    // No file yet: it is out of date, reported below.
+  }
   if (current !== content) {
     console.error(`${relative(process.cwd(), path)} is out of date. Run: npm run docs:test-matrix`);
     process.exit(1);

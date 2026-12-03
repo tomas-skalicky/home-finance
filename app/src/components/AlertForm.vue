@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Adds an alert definition, or edits a saved one; every field of the "Upozornění" row is editable.
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
-import { type AlertDefinition, PERIODS, type Period, isPeriodKey, parseAmount } from "@home-finance/rules";
+import { type AlertDefinition, PERIODS, isPeriodKey, parseAmount } from "@home-finance/rules";
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 
@@ -24,7 +24,7 @@ const form = reactive({
   counterparty: start.counterparty ?? "",
   itemSubtype: start.itemSubtype ?? props.types[0] ?? "",
   amount: start.amount === null || start.amount === undefined ? "" : String(start.amount),
-  period: (start.period ?? "monthly") as Period,
+  period: start.period ?? "monthly",
   dueDay: String(start.dueDay ?? 15),
   dueMonth: start.dueMonth === null || start.dueMonth === undefined ? "" : String(start.dueMonth),
   graceDays: String(start.graceDays ?? 5),

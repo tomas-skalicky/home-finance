@@ -10,3 +10,4 @@
 | [0006](0006-overdue-receivable-alerts.md) | Alerts for overdue receivables | Accepted; notification channel amended by 0007 and 0008 |
 | [0007](0007-push-notifications-via-ntfy.md) | Push notifications through ntfy | Superseded by 0008 |
 | [0008](0008-push-notifications-via-telegram-bot.md) | Push notifications through a Telegram bot | Accepted |
+| [0009](0009-exact-version-pins.md) | Exact version pins for dependencies and Node.js | Accepted |

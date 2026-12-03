@@ -11,6 +11,7 @@ export const EMAIL_HEADER = "E-mail odběratele";
 export const DEMO_TENANT_EMAILS: Record<string, string> = {
   "Nájemce A (demo)": "najemce.a@example.com",
   "Nájemce B (demo)": "najemce.b@example.com",
+  "Nájemce C (demo)": "najemce.c@example.com",
 };
 
 // Values of every named range the rules use, plus the two top-level type lists.
@@ -27,7 +28,7 @@ export const DEMO_LISTS: Record<string, string[]> = {
   "bereich__pohladavka_alebo_zavazok": ["Pohledávka", "Závazek"],
   "bereich__typy_pohladavok": ["Nájemné", "Služby", "Vyúčtování"],
   "bereich__typy_zavazkov": ["Energie", "Správa domu", "Opravy"],
-  "bereich__odberatelia": ["Nájemce A (demo)", "Nájemce B (demo)"],
+  "bereich__odberatelia": ["Nájemce A (demo)", "Nájemce B (demo)", "Nájemce C (demo)"],
   "bereich__dodavatelia": ["Energie Demo s.r.o.", "Správa Demo a.s."],
   "bereich__druhy_pohladavok": ["Krátkodobá", "Dlouhodobá"],
   "bereich__druhy_zavazkov": ["Krátkodobý", "Dlouhodobý"],
@@ -63,6 +64,8 @@ export const DEMO_RECEIVABLES_ROWS: (string | number)[][] = [
   rent("Nájemce A (demo)", "2026-04", 15, 15000, "ne"),
   rent("Nájemce B (demo)", "2026-04", 10, 12000, "ano"),
   ["2026-04-20", "Pohledávka", "Vyúčtování", "Nájemce B (demo)", "Krátkodobá", 2200, "2026-05-31", "ne"],
+  // A new tenant with a single receivable: no regular series yet, so the alerts propose a starting point.
+  rent("Nájemce C (demo)", "2026-04", 5, 9000, "ano"),
 ];
 
 const INCOME_ID = 1;

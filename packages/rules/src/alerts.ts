@@ -123,11 +123,13 @@ export type AlertDefinition = {
 
 export type Proposal = AlertDefinition & {
   occurrences: number;
-  firstDueDate: IsoDate;
-  lastDueDate: IsoDate;
+  // Null when the tenant has no receivable with a due date.
+  firstDueDate: IsoDate | null;
+  lastDueDate: IsoDate | null;
   unpaidCount: number;
-  // "high": at least 6 regular occurrences with one amount; "medium" otherwise.
-  confidence: "high" | "medium";
+  // "high": at least 6 regular occurrences with one amount; "medium": a regular series otherwise;
+  // "low": no regular series, a starting point for the owner to fill in.
+  confidence: "high" | "medium" | "low";
 };
 
 export const DEFAULT_GRACE_DAYS = 5;
@@ -190,6 +192,57 @@ export function proposeRecurring(rows: readonly ReceivableRow[]): Proposal[] {
     });
   }
   return proposals.sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+}
+
+export const DEFAULT_DUE_DAY = 15;
+
+// Proposals for the alerts view: every recurring series, plus at least one proposal for each tenant
+// that has neither a saved definition nor a recurring series. Such a fallback starts from the
+// tenant's latest receivable (its type, amount and due day), or, without any, from the default type
+// and due day; it is marked "low" so the owner checks it.
+export function proposeAlerts(options: {
+  rows: readonly ReceivableRow[];
+  tenants: readonly string[];
+  saved: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype">[];
+  defaultSubtype: string;
+}): Proposal[] {
+  const savedKeys = new Set(options.saved.map((d) => `${d.counterparty}\u0000${d.itemSubtype}`));
+  const savedTenants = new Set(options.saved.map((d) => d.counterparty));
+  const recurring = proposeRecurring(options.rows).filter((p) => !savedKeys.has(`${p.counterparty}\u0000${p.itemSubtype}`));
+  const covered = new Set([...savedTenants, ...recurring.map((p) => p.counterparty)]);
+  const tenants = [...new Set([...options.tenants, ...options.rows.map((r) => r.counterparty)])].filter((t) => t && !covered.has(t));
+
+  const fallbacks = tenants.map((tenant): Proposal => {
+    const own = options.rows.filter((r) => r.counterparty === tenant);
+    const dated = own.filter((r) => r.dueDate !== null).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
+    const latest = dated.at(-1) ?? own.at(-1) ?? null;
+    const subtype = mode(own.map((r) => r.itemSubtype).filter(Boolean)) ?? options.defaultSubtype;
+    return {
+      active: true,
+      counterparty: tenant,
+      itemSubtype: subtype,
+      amount: latest?.amount ?? null,
+      period: "monthly",
+      dueDay: latest?.dueDate ? parts(latest.dueDate).day : DEFAULT_DUE_DAY,
+      dueMonth: null,
+      graceDays: DEFAULT_GRACE_DAYS,
+      lastAlertedPeriod: "",
+      note: "",
+      occurrences: dated.length,
+      firstDueDate: dated[0]?.dueDate ?? null,
+      lastDueDate: latest?.dueDate ?? null,
+      unpaidCount: own.filter((r) => !r.paid).length,
+      confidence: "low",
+    };
+  });
+  return [...recurring, ...fallbacks].sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+}
+
+// Checks a period key against the definition's repetition: "2026-04", "2026-Q2" or "2026".
+export function isPeriodKey(period: Period, key: string): boolean {
+  if (period === "monthly") return /^\d{4}-(0[1-9]|1[0-2])$/.test(key);
+  if (period === "quarterly") return /^\d{4}-Q[1-4]$/.test(key);
+  return /^\d{4}$/.test(key);
 }
 
 // The period a date falls in, as a key: "2026-04" (monthly), "2026-Q2" (quarterly), "2026" (yearly).
@@ -281,11 +334,22 @@ export function readDefinitions(headerRow: readonly unknown[], dataRows: readonl
       dueDay,
       dueMonth: parseAmount(row[c.dueMonth.index]),
       graceDays: parseAmount(row[c.graceDays.index]) ?? DEFAULT_GRACE_DAYS,
-      lastAlertedPeriod: normalizeHeader(row[c.lastAlertedPeriod.index]),
+      lastAlertedPeriod: readPeriodKey(period, row[c.lastAlertedPeriod.index]),
       note: normalizeHeader(row[c.note.index]),
     });
   });
   return { ok: true, definitions };
+}
+
+// Sheets turns a typed "2026-04" into a date and "2026" into a number. Such values are read back as
+// the period they stand for, so an alerted period is not alerted again.
+function readPeriodKey(period: Period, value: unknown): string {
+  // A year typed as text comes back as a number.
+  if (typeof value === "number" && Number.isInteger(value) && value >= 1900 && value <= 9999) return String(value);
+  const text = normalizeHeader(value);
+  if (text === "" || isPeriodKey(period, text)) return text;
+  const date = parseDate(value);
+  return date ? periodKey(period, date) : text;
 }
 
 // One definition as a row for the "Upozornění" sheet, in ALERT_COLUMN_ORDER.

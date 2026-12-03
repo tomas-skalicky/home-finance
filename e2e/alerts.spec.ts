@@ -19,7 +19,12 @@ test("proposes the recurring rents with evidence and e-mail", async ({ page, app
   await expect(a.getByLabel("Den splatnosti")).toHaveValue("15");
   await expect(a.getByLabel("Částka")).toHaveValue("15000");
   await expect(proposal(page, "Nájemce B (demo)").getByLabel("Den splatnosti")).toHaveValue("10");
-  await expect(page.locator(".add-row")).toHaveCount(2);
+  // At least one proposal per tenant: C has a single receivable, so it gets a starting point.
+  await expect(page.locator(".add-row")).toHaveCount(3);
+  const c = proposal(page, "Nájemce C (demo)");
+  await expect(c).toContainText("(návrh k doplnění)");
+  await expect(c).toContainText("Jen 1× splatnost (poslední 5. 4. 2026), z toho nezaplaceno: 0.");
+  await expect(c.getByLabel("Den splatnosti")).toHaveValue("5");
 });
 
 // covers: SCN-ALERT-SAVE, SCN-OVERDUE-CHECK
@@ -41,7 +46,9 @@ test("saves confirmed proposals and shows today's status", async ({ page, app, s
   const saved = page.locator(".cards li");
   await expect(saved.filter({ hasText: "Nájemce A (demo)" })).toContainText("2026-04: 10 dní po splatnosti 15. 4. 2026. Apps Script by dnes upozornil.");
   await expect(saved.filter({ hasText: "Nájemce B (demo)" })).toContainText("2026-04: zaplaceno.");
-  await expect(page.getByText(/Žádné nové pravidelné pohledávky/)).toBeVisible();
+  // Only tenant C is left without a saved definition.
+  await expect(page.locator(".add-row")).toHaveCount(1);
+  await expect(proposal(page, "Nájemce C (demo)")).toBeVisible();
 });
 
 // covers: SCN-ALERT-SAVE

@@ -26,6 +26,7 @@ var HomeFinanceRules = (() => {
     ALERTS: () => ALERTS,
     ALERT_COLUMN_ORDER: () => ALERT_COLUMN_ORDER,
     ALERT_HEADER_ROW: () => ALERT_HEADER_ROW,
+    DEFAULT_DUE_DAY: () => DEFAULT_DUE_DAY,
     DEFAULT_GRACE_DAYS: () => DEFAULT_GRACE_DAYS,
     DEPENDENT_SHEETS: () => DEPENDENT_SHEETS,
     INCOME_EXPENSES: () => INCOME_EXPENSES,
@@ -50,6 +51,7 @@ var HomeFinanceRules = (() => {
     fromSheetsSerial: () => fromSheetsSerial,
     incomeExpensesChanges: () => incomeExpensesChanges,
     isIsoDate: () => isIsoDate,
+    isPeriodKey: () => isPeriodKey,
     monthIndex: () => monthIndex,
     namedRangesFor: () => namedRangesFor,
     normalizeHeader: () => normalizeHeader,
@@ -62,11 +64,14 @@ var HomeFinanceRules = (() => {
     periodFromText: () => periodFromText,
     periodKey: () => periodKey,
     problemPush: () => problemPush,
+    proposeAlerts: () => proposeAlerts,
     proposeRecurring: () => proposeRecurring,
     readDefinitions: () => readDefinitions,
     readReceivables: () => readReceivables,
     receivablesPayablesChanges: () => receivablesPayablesChanges,
     tenantDraft: () => tenantDraft,
+    testEmail: () => testEmail,
+    testPush: () => testPush,
     toIso: () => toIso,
     validateRows: () => validateRows
   });
@@ -336,6 +341,43 @@ var HomeFinanceRules = (() => {
     }
     return proposals.sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
   }
+  var DEFAULT_DUE_DAY = 15;
+  function proposeAlerts(options) {
+    const savedKeys = new Set(options.saved.map((d) => `${d.counterparty}\0${d.itemSubtype}`));
+    const savedTenants = new Set(options.saved.map((d) => d.counterparty));
+    const recurring = proposeRecurring(options.rows).filter((p) => !savedKeys.has(`${p.counterparty}\0${p.itemSubtype}`));
+    const covered = /* @__PURE__ */ new Set([...savedTenants, ...recurring.map((p) => p.counterparty)]);
+    const tenants = [.../* @__PURE__ */ new Set([...options.tenants, ...options.rows.map((r) => r.counterparty)])].filter((t) => t && !covered.has(t));
+    const fallbacks = tenants.map((tenant) => {
+      const own = options.rows.filter((r) => r.counterparty === tenant);
+      const dated = own.filter((r) => r.dueDate !== null).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      const latest = dated.at(-1) ?? own.at(-1) ?? null;
+      const subtype = mode(own.map((r) => r.itemSubtype).filter(Boolean)) ?? options.defaultSubtype;
+      return {
+        active: true,
+        counterparty: tenant,
+        itemSubtype: subtype,
+        amount: latest?.amount ?? null,
+        period: "monthly",
+        dueDay: latest?.dueDate ? parts(latest.dueDate).day : DEFAULT_DUE_DAY,
+        dueMonth: null,
+        graceDays: DEFAULT_GRACE_DAYS,
+        lastAlertedPeriod: "",
+        note: "",
+        occurrences: dated.length,
+        firstDueDate: dated[0]?.dueDate ?? null,
+        lastDueDate: latest?.dueDate ?? null,
+        unpaidCount: own.filter((r) => !r.paid).length,
+        confidence: "low"
+      };
+    });
+    return [...recurring, ...fallbacks].sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+  }
+  function isPeriodKey(period, key) {
+    if (period === "monthly") return /^\d{4}-(0[1-9]|1[0-2])$/.test(key);
+    if (period === "quarterly") return /^\d{4}-Q[1-4]$/.test(key);
+    return /^\d{4}$/.test(key);
+  }
   function periodKey(period, date) {
     const { year, month } = parts(date);
     if (period === "monthly") return `${year}-${String(month).padStart(2, "0")}`;
@@ -397,11 +439,18 @@ var HomeFinanceRules = (() => {
         dueDay,
         dueMonth: parseAmount(row[c.dueMonth.index]),
         graceDays: parseAmount(row[c.graceDays.index]) ?? DEFAULT_GRACE_DAYS,
-        lastAlertedPeriod: normalizeHeader(row[c.lastAlertedPeriod.index]),
+        lastAlertedPeriod: readPeriodKey(period, row[c.lastAlertedPeriod.index]),
         note: normalizeHeader(row[c.note.index])
       });
     });
     return { ok: true, definitions };
+  }
+  function readPeriodKey(period, value) {
+    if (typeof value === "number" && Number.isInteger(value) && value >= 1900 && value <= 9999) return String(value);
+    const text = normalizeHeader(value);
+    if (text === "" || isPeriodKey(period, text)) return text;
+    const date = parseDate(value);
+    return date ? periodKey(period, date) : text;
   }
   function definitionToRow(d) {
     const values = {
@@ -556,6 +605,15 @@ var HomeFinanceRules = (() => {
   }
   function problemPush(message) {
     return { title: "Kontrola plateb neproběhla", message, tags: ["rotating_light"], priority: 4 };
+  }
+  function testEmail() {
+    return {
+      subject: "Test upozornění: home-finance",
+      body: "Toto je zkušební upozornění z Apps Scriptu home-finance. Pokud ho čtete, e-mailová upozornění fungují."
+    };
+  }
+  function testPush() {
+    return { title: "Test upozornění", message: "Push upozornění z home-finance fungují.", tags: ["white_check_mark"], priority: 3 };
   }
 
   // packages/rules/src/validation.ts

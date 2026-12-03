@@ -20,8 +20,8 @@ test("lists income and expenses with search", async ({ page, app }) => {
 test("lists receivables and payables", async ({ page, app }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
-  await expect(page.getByText("10 řádků")).toBeVisible();
-  await expect(page.locator("table.sheet tbody tr")).toHaveCount(10);
+  await expect(page.getByText("11 řádků")).toBeVisible();
+  await expect(page.locator("table.sheet tbody tr")).toHaveCount(11);
 });
 
 // covers: SCN-SHEET-STRUCTURE

@@ -11,8 +11,22 @@ import {
   readDefinitions,
   readReceivables,
 } from "@home-finance/rules";
-import { columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
-import { SheetsApiError, a1Range, appendRow, batchUpdate, deleteRow, getRawValues, getSheetInfo, getSheetTitles, setValues, updateCells } from "../google/sheets";
+import { ALERT_COLUMN_ORDER, columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
+import {
+  SheetsApiError,
+  a1Range,
+  appendRow,
+  batchUpdate,
+  deleteRow,
+  getRangeLists,
+  getRawValues,
+  getSheetInfo,
+  getSheetTitles,
+  setValues,
+  updateCells,
+} from "../google/sheets";
+
+const RECEIVABLE_TYPES_RANGE = "bereich__typy_pohladavok";
 
 type Call = <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
 
@@ -48,29 +62,45 @@ export async function loadDefinitions(withToken: Call, spreadsheetId: string): P
     : { exists: true, definitions: [], missingHeaders: result.missingHeaders, header: headerText };
 }
 
-// Tenant name → e-mail, from "Seznamy" column K next to the named range of tenants.
-export async function loadTenantEmails(withToken: Call, spreadsheetId: string): Promise<Map<string, string>> {
+// Tenants (the named range bereich__odberatelia) and their e-mails from "Seznamy" column K.
+export type Tenants = { names: string[]; emails: Map<string, string> };
+
+export async function loadTenants(withToken: Call, spreadsheetId: string): Promise<Tenants> {
   const emails = new Map<string, string>();
-  let names: { range: string; values: (string | number | boolean)[][] };
+  const names: string[] = [];
+  const result = { names, emails };
+  let range: { range: string; values: (string | number | boolean)[][] };
   try {
-    names = await withToken((t) => getRawValues(t, spreadsheetId, TENANT_EMAILS.namesRangeName));
+    range = await withToken((t) => getRawValues(t, spreadsheetId, TENANT_EMAILS.namesRangeName));
   } catch (e) {
-    if (e instanceof SheetsApiError && e.status === 400) return emails;
+    if (e instanceof SheetsApiError && e.status === 400) return result;
     throw e;
   }
-  const firstRow = Number(/![A-Z]+(\d+)/.exec(names.range)?.[1] ?? NaN);
-  if (!Number.isFinite(firstRow) || names.values.length === 0) return emails;
-  const lastRow = firstRow + names.values.length - 1;
+  const firstRow = Number(/![A-Z]+(\d+)/.exec(range.range)?.[1] ?? NaN);
+  if (!Number.isFinite(firstRow) || range.values.length === 0) return result;
+  const lastRow = firstRow + range.values.length - 1;
   const column = TENANT_EMAILS.column;
   const { values } = await withToken((t) =>
     getRawValues(t, spreadsheetId, a1Range(TENANT_EMAILS.sheetName, `${column}${firstRow}:${column}${lastRow}`)),
   );
-  names.values.forEach((row, i) => {
+  range.values.forEach((row, i) => {
     const name = String(row[0] ?? "").trim();
     const email = String(values[i]?.[0] ?? "").trim();
+    if (name) names.push(name);
     if (name && email) emails.set(name, email);
   });
-  return emails;
+  return result;
+}
+
+// The receivable types the owner can choose from (named range bereich__typy_pohladavok).
+export async function loadReceivableTypes(withToken: Call, spreadsheetId: string): Promise<string[]> {
+  try {
+    const [types = []] = await withToken((t) => getRangeLists(t, spreadsheetId, [RECEIVABLE_TYPES_RANGE]));
+    return types;
+  } catch (e) {
+    if (e instanceof SheetsApiError && e.status === 400) return [];
+    throw e;
+  }
 }
 
 // Appends definitions to the "Upozornění" sheet, creating the sheet with its header row if needed.
@@ -79,8 +109,9 @@ export async function saveDefinitions(withToken: Call, spreadsheetId: string, sh
     await withToken((t) => batchUpdate(t, spreadsheetId, [{ addSheet: { properties: { title: ALERTS.sheetName, gridProperties: { frozenRowCount: 1 } } } }]));
     await withToken((t) => setValues(t, spreadsheetId, a1Range(ALERTS.sheetName, "A1"), [ALERT_HEADER_ROW]));
   }
+  // RAW: a period such as "2026-04" stays text instead of becoming a date.
   for (const definition of definitions) {
-    await withToken((t) => appendRow(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber, definitionToRow(definition)));
+    await withToken((t) => appendRow(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber, definitionToRow(definition), "RAW"));
   }
 }
 
@@ -104,7 +135,24 @@ export class DefinitionMovedError extends Error {}
 export async function setDefinitionActive(withToken: Call, spreadsheetId: string, header: string[], definition: AlertDefinition & { rowNumber: number }, active: boolean) {
   const columns = await assertSameDefinition(withToken, spreadsheetId, header, definition);
   const cell = a1Range(ALERTS.sheetName, `${columnNumberToLetter(columns.active.number)}${definition.rowNumber}`);
-  await withToken((t) => updateCells(t, spreadsheetId, [{ range: cell, value: active ? "ano" : "ne" }]));
+  await withToken((t) => updateCells(t, spreadsheetId, [{ range: cell, value: active ? "ano" : "ne" }], "RAW"));
+}
+
+// Rewrites every field of a saved definition, column by column (the owner may have reordered them).
+export async function updateDefinition(
+  withToken: Call,
+  spreadsheetId: string,
+  header: string[],
+  original: AlertDefinition & { rowNumber: number },
+  updated: AlertDefinition,
+) {
+  const columns = await assertSameDefinition(withToken, spreadsheetId, header, original);
+  const values = definitionToRow(updated);
+  const cells = ALERT_COLUMN_ORDER.map((key, i) => ({
+    range: a1Range(ALERTS.sheetName, `${columnNumberToLetter(columns[key].number)}${original.rowNumber}`),
+    value: values[i]!,
+  }));
+  await withToken((t) => updateCells(t, spreadsheetId, cells, "RAW"));
 }
 
 export async function deleteDefinition(withToken: Call, spreadsheetId: string, header: string[], definition: AlertDefinition & { rowNumber: number }) {

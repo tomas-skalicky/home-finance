@@ -148,9 +148,11 @@ export async function appendRow(
   sheetTitle: string,
   headerRowNumber: number,
   values: (string | number)[],
+  // "RAW" stores values as given, e.g. text that Sheets would otherwise read as a date.
+  valueInputOption: "USER_ENTERED" | "RAW" = "USER_ENTERED",
 ): Promise<number> {
   const range = a1Range(sheetTitle, `A${headerRowNumber}`);
-  const query = new URLSearchParams({ valueInputOption: "USER_ENTERED", insertDataOption: "OVERWRITE" });
+  const query = new URLSearchParams({ valueInputOption, insertDataOption: "OVERWRITE" });
   const data = await requestJson<{ updates?: { updatedRange?: string } }>(
     accessToken,
     `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}:append?${query}`,
@@ -180,12 +182,17 @@ export async function getRowFormulas(accessToken: string, spreadsheetId: string,
   return (data.values?.[0] ?? []).map((v) => String(v ?? ""));
 }
 
-// Writes single cells, each interpreted as if typed into the sheet.
-export async function updateCells(accessToken: string, spreadsheetId: string, cells: { range: string; value: string }[]): Promise<void> {
+// Writes single cells: as if typed into the sheet (USER_ENTERED), or stored as given (RAW).
+export async function updateCells(
+  accessToken: string,
+  spreadsheetId: string,
+  cells: { range: string; value: string | number }[],
+  valueInputOption: "USER_ENTERED" | "RAW" = "USER_ENTERED",
+): Promise<void> {
   if (cells.length === 0) return;
   await requestJson(accessToken, `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values:batchUpdate`, {
     method: "POST",
-    body: { valueInputOption: "USER_ENTERED", data: cells.map((c) => ({ range: c.range, values: [[c.value]] })) },
+    body: { valueInputOption, data: cells.map((c) => ({ range: c.range, values: [[c.value]] })) },
   });
 }
 

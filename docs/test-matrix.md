@@ -6,8 +6,8 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 11
-    "One layer" : 9
+    "Two or more layers" : 12
+    "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
 ```
@@ -28,12 +28,14 @@ pie showData title Scenarios by automated test layers
 | [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
 | [SCN-ONEDIT](business-logic.md#scn-onedit-dependent-dropdowns-when-editing-the-sheet): Dependent dropdowns when editing the sheet | ✅ 4 | ✅ 3 | — | ✅ |
-| [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 4 | — | ✅ 2 | ✅ |
+| [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 5 | — | ✅ 3 | ✅ |
 | [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alert-definitions): Save alert definitions | ✅ 1 | — | ✅ 2 | ✅ |
+| [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert-definition): Add an alert definition | — | — | ✅ 3 | ✅ |
+| [SCN-ALERT-EDIT](business-logic.md#scn-alert-edit-edit-an-alert-definition): Edit an alert definition | ✅ 1 | — | ✅ 1 | ✅ |
 | [SCN-ALERT-MANAGE](business-logic.md#scn-alert-manage-switch-off-or-delete-an-alert): Switch off or delete an alert | — | — | ✅ 1 | ✅ |
 | [SCN-OVERDUE-CHECK](business-logic.md#scn-overdue-check-decide-whether-a-receivable-is-overdue): Decide whether a receivable is overdue | ✅ 3 | ✅ 1 | ✅ 1 | ✅ |
-| [SCN-OVERDUE-NOTIFY](business-logic.md#scn-overdue-notify-daily-overdue-notifications-and-draft-to-the-tenant): Daily overdue notifications and draft to the tenant | ✅ 2 | ✅ 1 | — | ✅ |
-| [SCN-PUSH](business-logic.md#scn-push-push-notifications-instead-of-or-besides-e-mail): Push notifications instead of or besides e-mail | ✅ 1 | ✅ 1 | — | ✅ |
+| [SCN-OVERDUE-NOTIFY](business-logic.md#scn-overdue-notify-daily-overdue-notifications-and-draft-to-the-tenant): Daily overdue notifications and draft to the tenant | ✅ 3 | ✅ 1 | — | ✅ |
+| [SCN-PUSH](business-logic.md#scn-push-push-notifications-instead-of-or-besides-e-mail): Push notifications instead of or besides e-mail | ✅ 1 | ✅ 2 | — | ✅ |
 | [SCN-DEP-POLICY](workflows.md#scn-dep-policy-dependency-policy): Dependency policy | ✅ 1 | — | — | — |
 
 Counts are the annotated `describe`/`it`/`test` blocks; a `describe` usually holds several tests.
@@ -126,17 +128,30 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
 - Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L74) (`app/src/demo/demoSpreadsheet.test.ts`)
-- Unit: [detectExtraColumns and readReceivables](../packages/rules/src/alerts.test.ts#L28) (`packages/rules/src/alerts.test.ts`)
-- Unit: [proposeRecurring](../packages/rules/src/alerts.test.ts#L66) (`packages/rules/src/alerts.test.ts`)
+- Unit: [detectExtraColumns and readReceivables](../packages/rules/src/alerts.test.ts#L30) (`packages/rules/src/alerts.test.ts`)
+- Unit: [proposeRecurring](../packages/rules/src/alerts.test.ts#L68) (`packages/rules/src/alerts.test.ts`)
+- Unit: [proposeAlerts](../packages/rules/src/alerts.test.ts#L208) (`packages/rules/src/alerts.test.ts`)
 - Unit: [dates](../packages/rules/src/dates.test.ts#L5) (`packages/rules/src/dates.test.ts`)
+- End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L62) (`e2e/alertDefinitions.spec.ts`)
 - End-to-end: [proposes the recurring rents with evidence and e-mail](../e2e/alerts.spec.ts#L11) (`e2e/alerts.spec.ts`)
-- End-to-end: [lets the user pick the paid column when detection is wrong](../e2e/alerts.spec.ts#L61) (`e2e/alerts.spec.ts`)
+- End-to-end: [lets the user pick the paid column when detection is wrong](../e2e/alerts.spec.ts#L68) (`e2e/alerts.spec.ts`)
 
 ### SCN-ALERT-SAVE: Save alert definitions
 
-- Unit: [definitions sheet](../packages/rules/src/alerts.test.ts#L197) (`packages/rules/src/alerts.test.ts`)
-- End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L26) (`e2e/alerts.spec.ts`)
-- End-to-end: [checks the entered numbers before saving](../e2e/alerts.spec.ts#L48) (`e2e/alerts.spec.ts`)
+- Unit: [definitions sheet](../packages/rules/src/alerts.test.ts#L199) (`packages/rules/src/alerts.test.ts`)
+- End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L31) (`e2e/alerts.spec.ts`)
+- End-to-end: [checks the entered numbers before saving](../e2e/alerts.spec.ts#L55) (`e2e/alerts.spec.ts`)
+
+### SCN-ALERT-ADD: Add an alert definition
+
+- End-to-end: [adds an alert with every field, checking the values first](../e2e/alertDefinitions.spec.ts#L18) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [refuses a second alert for the same tenant and type](../e2e/alertDefinitions.spec.ts#L46) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L62) (`e2e/alertDefinitions.spec.ts`)
+
+### SCN-ALERT-EDIT: Edit an alert definition
+
+- Unit: [period keys](../packages/rules/src/alerts.test.ts#L240) (`packages/rules/src/alerts.test.ts`)
+- End-to-end: [edits every field of a saved alert](../e2e/alertDefinitions.spec.ts#L72) (`e2e/alertDefinitions.spec.ts`)
 
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 
@@ -144,22 +159,24 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-OVERDUE-CHECK: Decide whether a receivable is overdue
 
-- Unit: [periods and due dates](../packages/rules/src/alerts.test.ts#L131) (`packages/rules/src/alerts.test.ts`)
-- Unit: [checkOverdue](../packages/rules/src/alerts.test.ts#L146) (`packages/rules/src/alerts.test.ts`)
+- Unit: [periods and due dates](../packages/rules/src/alerts.test.ts#L133) (`packages/rules/src/alerts.test.ts`)
+- Unit: [checkOverdue](../packages/rules/src/alerts.test.ts#L148) (`packages/rules/src/alerts.test.ts`)
 - Unit: [dates](../packages/rules/src/dates.test.ts#L5) (`packages/rules/src/dates.test.ts`)
-- Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L125) (`test/apps-script/overdue.test.ts`)
-- End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L26) (`e2e/alerts.spec.ts`)
+- Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L132) (`test/apps-script/overdue.test.ts`)
+- End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L31) (`e2e/alerts.spec.ts`)
 
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
 
+- Unit: [period keys](../packages/rules/src/alerts.test.ts#L240) (`packages/rules/src/alerts.test.ts`)
 - Unit: [formatting](../packages/rules/src/messages.test.ts#L26) (`packages/rules/src/messages.test.ts`)
 - Unit: [overdue e-mails](../packages/rules/src/messages.test.ts#L36) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L125) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L132) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 
 - Unit: [push notifications](../packages/rules/src/messages.test.ts#L68) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L197) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L205) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L269) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-DEP-POLICY: Dependency policy
 

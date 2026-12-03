@@ -14,6 +14,14 @@ function checkOverdueReceivables() {
   OverdueAlerts.run(new Date());
 }
 
+// Sends a test notification through the configured channels (e-mail, push or both), to check the
+// setup without waiting for an overdue payment. Run it from the Apps Script editor.
+function sendTestNotification() {
+  const notifier = Notifier.create(Session.getEffectiveUser().getEmail());
+  notifier.send(HomeFinanceRules.testEmail(), HomeFinanceRules.testPush());
+  Logger.log("Test notification sent ✅");
+}
+
 // Creates the daily trigger (around 7:00 in the script's time zone), replacing an older one.
 function installDailyOverdueCheck() {
   for (const trigger of ScriptApp.getProjectTriggers()) {
@@ -86,7 +94,8 @@ const OverdueAlerts = (() => {
         );
       }
 
-      alertsSheet.getRange(definition.rowNumber, lastAlertedColumn).setValue(result.periodKey);
+      // As text: Sheets would turn "2026-04" into a date, and the period would never match again.
+      alertsSheet.getRange(definition.rowNumber, lastAlertedColumn).setNumberFormat("@").setValue(result.periodKey);
     }
   }
 

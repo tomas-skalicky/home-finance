@@ -312,3 +312,11 @@ button.danger {
   border-color: var(--missing);
   color: var(--missing);
 }
+
+button.link {
+  border: none;
+  padding: 0;
+  color: var(--ok);
+  text-decoration: underline;
+  font-size: 0.85rem;
+}

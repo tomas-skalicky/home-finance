@@ -7,9 +7,12 @@ import {
   DEMO_RECEIVABLES_HEADERS,
   DEMO_RECEIVABLES_ROWS,
   dateSerial,
+  DEMO_TENANT_EMAILS,
   demoSetupRequests,
   demoSpreadsheetBody,
+  listColumns,
 } from "./demoSpreadsheet";
+import { TENANT_EMAILS, detectExtraColumns, proposeRecurring, readReceivables } from "@home-finance/rules";
 
 describe("demo spreadsheet", () => {
   it("has every header the rules require", () => {
@@ -63,5 +66,25 @@ describe("demo spreadsheet", () => {
   it("converts dates to Sheets serial numbers", () => {
     expect(dateSerial("1899-12-31")).toBe(1);
     expect(dateSerial("2026-01-01")).toBe(46023);
+  });
+});
+
+describe("demo for alerts", () => {
+  it("puts the tenants in column J and their e-mails in column K of Seznamy", () => {
+    const columns = listColumns();
+    expect(columns[9]!.rangeName).toBe(TENANT_EMAILS.namesRangeName);
+    expect(columns[10]!.rangeName).toBeNull();
+    expect(columns[10]!.values).toEqual(columns[9]!.values.map((name) => DEMO_TENANT_EMAILS[name]));
+    expect(demoSpreadsheetBody().sheets[2]!.properties.title).toBe("Seznamy");
+  });
+
+  it("has two monthly rents the alerts propose", () => {
+    const result = readReceivables(DEMO_RECEIVABLES_HEADERS, DEMO_RECEIVABLES_ROWS, detectExtraColumns(DEMO_RECEIVABLES_HEADERS), 7);
+    expect(result.ok).toBe(true);
+    const proposals = proposeRecurring(result.ok ? result.rows : []);
+    expect(proposals.map((p) => [p.counterparty, p.period, p.dueDay, p.amount, p.unpaidCount])).toEqual([
+      ["Nájemce A (demo)", "monthly", 15, 15000, 1],
+      ["Nájemce B (demo)", "monthly", 10, 12000, 0],
+    ]);
   });
 });

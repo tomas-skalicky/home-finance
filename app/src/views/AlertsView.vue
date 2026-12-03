@@ -1,0 +1,286 @@
+<script setup lang="ts">
+// Overdue-receivable alerts (ADR-0006): proposes alert definitions from the recurring receivables
+// found in "Pohledávky a závazky", lets the user check and save them, and shows what the daily
+// Apps Script job would do today for each saved one. Everything is computed in the browser.
+import {
+  type AlertDefinition,
+  type ExtraColumns,
+  PERIODS,
+  type Period,
+  type Proposal,
+  checkOverdue,
+  detectExtraColumns,
+  parseAmount,
+  proposeRecurring,
+  toIso,
+} from "@home-finance/rules";
+import { computed, reactive, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import {
+  type ReceivablesSheet,
+  type SavedDefinitions,
+  loadDefinitions,
+  loadReceivablesSheet,
+  loadTenantEmails,
+  receivablesFrom,
+  saveDefinitions,
+} from "../alerts/alertsData";
+import SessionError from "../components/SessionError.vue";
+import { LOCALE_TAGS, currentLocale } from "../i18n";
+import { useSession } from "../session";
+
+defineProps<{ title: string }>();
+
+const { t } = useI18n();
+const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+
+const sheet = ref<ReceivablesSheet | null>(null);
+const extra = reactive<ExtraColumns>({ dueDate: null, amount: null, paid: null });
+const saved = ref<SavedDefinitions>({ exists: false, definitions: [], missingHeaders: [] });
+const emails = ref(new Map<string, string>());
+const problem = ref<string | null>(null);
+const savedCount = ref<number | null>(null);
+
+// Editable proposals; numbers are edited as text and checked on save.
+type Editable = { selected: boolean; proposal: Proposal; amount: string; period: Period; dueDay: string; dueMonth: string; graceDays: string; note: string; errors: Record<string, string> };
+const editable = ref<Editable[]>([]);
+
+const today = (() => {
+  const now = new Date();
+  return toIso(now.getFullYear(), now.getMonth() + 1, now.getDate());
+})();
+
+const receivables = computed(() => {
+  if (!sheet.value) return null;
+  return receivablesFrom(sheet.value, extra);
+});
+
+function formatDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y!, m! - 1, d!).toLocaleDateString(LOCALE_TAGS[currentLocale()]);
+}
+
+function formatAmount(amount: number | null): string {
+  return amount === null ? "–" : amount.toLocaleString(LOCALE_TAGS[currentLocale()], { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// New proposals: recurring series that are not saved yet (same tenant and type).
+function rebuildProposals() {
+  const result = receivables.value;
+  if (!result?.ok) {
+    editable.value = [];
+    return;
+  }
+  const existing = new Set(saved.value.definitions.map((d) => `${d.counterparty}\u0000${d.itemSubtype}`));
+  editable.value = proposeRecurring(result.rows)
+    .filter((p) => !existing.has(`${p.counterparty}\u0000${p.itemSubtype}`))
+    .map((proposal) => ({
+      selected: proposal.confidence === "high",
+      proposal,
+      amount: proposal.amount === null ? "" : String(proposal.amount),
+      period: proposal.period,
+      dueDay: String(proposal.dueDay),
+      dueMonth: proposal.dueMonth === null ? "" : String(proposal.dueMonth),
+      graceDays: String(proposal.graceDays),
+      note: "",
+      errors: {},
+    }));
+}
+
+function load() {
+  if (!ready.value || !spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  return run(async () => {
+    problem.value = null;
+    savedCount.value = null;
+    const [receivablesSheet, definitions, tenantEmails] = await Promise.all([
+      loadReceivablesSheet(withToken, id),
+      loadDefinitions(withToken, id),
+      loadTenantEmails(withToken, id),
+    ]);
+    sheet.value = receivablesSheet;
+    Object.assign(extra, detectExtraColumns(receivablesSheet.header));
+    saved.value = definitions;
+    emails.value = tenantEmails;
+    if (definitions.missingHeaders.length > 0) {
+      problem.value = t("alerts.missingSheetHeaders", { headers: definitions.missingHeaders.join(", ") });
+    }
+    rebuildProposals();
+  });
+}
+
+watch([() => token.value !== null, spreadsheetVersion], () => void load(), { immediate: true });
+watch(() => [extra.dueDate, extra.amount, extra.paid], rebuildProposals);
+
+function wholeNumber(text: string, min: number, max: number): number | null {
+  const value = parseAmount(text);
+  return value !== null && Number.isInteger(value) && value >= min && value <= max ? value : null;
+}
+
+function toDefinition(item: Editable): AlertDefinition | null {
+  item.errors = {};
+  const dueDay = wholeNumber(item.dueDay, 1, 31);
+  const graceDays = wholeNumber(item.graceDays, 0, 60);
+  const dueMonth = item.period === "monthly" ? null : wholeNumber(item.dueMonth, 1, 12);
+  const amount = item.amount.trim() === "" ? null : parseAmount(item.amount);
+  if (dueDay === null) item.errors.dueDay = t("alerts.invalidNumber", { min: 1, max: 31 });
+  if (graceDays === null) item.errors.graceDays = t("alerts.invalidNumber", { min: 0, max: 60 });
+  if (item.period !== "monthly" && dueMonth === null) item.errors.dueMonth = t("alerts.invalidNumber", { min: 1, max: 12 });
+  if (item.amount.trim() !== "" && amount === null) item.errors.amount = t("alerts.invalidAmount");
+  if (Object.keys(item.errors).length > 0) return null;
+  return {
+    active: true,
+    counterparty: item.proposal.counterparty,
+    itemSubtype: item.proposal.itemSubtype,
+    amount,
+    period: item.period,
+    dueDay: dueDay!,
+    dueMonth,
+    graceDays: graceDays!,
+    lastAlertedPeriod: "",
+    note: item.note.trim(),
+  };
+}
+
+const selectedCount = computed(() => editable.value.filter((e) => e.selected).length);
+
+function save() {
+  if (!spreadsheet.value) return;
+  const chosen = editable.value.filter((e) => e.selected);
+  const definitions = chosen.map(toDefinition);
+  if (definitions.some((d) => d === null)) return;
+  const id = spreadsheet.value.id;
+  const exists = saved.value.exists;
+  void run(async () => {
+    await saveDefinitions(withToken, id, exists, definitions as AlertDefinition[]);
+    const count = definitions.length;
+    await load();
+    savedCount.value = count;
+  });
+}
+
+function statusText(definition: AlertDefinition): string {
+  if (!definition.active) return t("alerts.status.inactive");
+  const result = receivables.value;
+  if (!result?.ok) return "";
+  const check = checkOverdue(definition, result.rows, today);
+  const params = { period: check.periodKey, due: formatDate(check.dueDate) };
+  if (check.status === "overdue") return t("alerts.status.overdue", { ...params, days: check.daysOverdue });
+  return t(`alerts.status.${check.status}`, params);
+}
+
+const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index: i, label: h || `#${i + 1}` })) ?? []);
+</script>
+
+<template>
+  <h2>{{ title }}</h2>
+
+  <!-- Shown in every state, so a sign-out caused by an expired token says why. -->
+  <SessionError v-if="!ready" :error="error" />
+  <p v-if="!ready" class="hint">
+    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
+  </p>
+
+  <template v-else>
+    <p class="hint">{{ t("alerts.intro") }}</p>
+    <div class="toolbar">
+      <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
+    </div>
+    <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
+    <SessionError :error="error" />
+    <p v-if="problem" class="error" role="alert">{{ problem }}</p>
+    <p v-if="receivables && !receivables.ok" class="error" role="alert">
+      {{ t("list.missingHeaders", { sheet: "Pohledávky a závazky", headers: receivables.missingHeaders.join(", ") }) }}
+    </p>
+
+    <template v-if="sheet">
+      <section aria-labelledby="alert-columns">
+        <h3 id="alert-columns">{{ t("alerts.columns") }}</h3>
+        <p class="hint">{{ t("alerts.columnsHint") }}</p>
+        <div class="fields">
+          <label v-for="key in ['dueDate', 'amount', 'paid'] as const" :key="key">
+            <span>{{ t(`alerts.column.${key}`) }}</span>
+            <select v-model="extra[key]" :disabled="busy">
+              <option :value="null">{{ t("alerts.notFound") }}</option>
+              <option v-for="option in headerOptions" :key="option.index" :value="option.index">{{ option.label }}</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section aria-labelledby="alert-saved">
+        <h3 id="alert-saved">{{ t("alerts.savedTitle") }}</h3>
+        <p v-if="saved.definitions.length === 0" class="hint">{{ t("alerts.none") }}</p>
+        <ul v-else class="cards">
+          <li v-for="definition in saved.definitions" :key="definition.rowNumber">
+            <strong>{{ definition.counterparty }}</strong> · {{ definition.itemSubtype }} ·
+            {{ formatAmount(definition.amount) }} · {{ t(`alerts.period.${definition.period}`) }}, {{ t("alerts.field.dueDay").toLowerCase() }} {{ definition.dueDay }}
+            <br />
+            <span class="hint">{{ statusText(definition) }}</span>
+            <br />
+            <small :class="emails.get(definition.counterparty) ? 'ok' : 'missing'">
+              {{ emails.get(definition.counterparty) ? t("alerts.email.ok", { email: emails.get(definition.counterparty) }) : t("alerts.email.missing") }}
+            </small>
+          </li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="alert-proposals">
+        <h3 id="alert-proposals">{{ t("alerts.proposals") }}</h3>
+        <p v-if="editable.length === 0" class="hint">{{ t("alerts.noProposals") }}</p>
+        <form v-else novalidate @submit.prevent="save">
+          <div v-for="(item, i) in editable" :key="i" class="add-row">
+            <label class="choice">
+              <input v-model="item.selected" type="checkbox" />
+              <strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}
+              <span :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">({{ t(`alerts.confidence.${item.proposal.confidence}`) }})</span>
+            </label>
+            <p class="hint">
+              {{ t("alerts.evidence", { count: item.proposal.occurrences, first: formatDate(item.proposal.firstDueDate), last: formatDate(item.proposal.lastDueDate), unpaid: item.proposal.unpaidCount }) }}
+              <br />
+              <small :class="emails.get(item.proposal.counterparty) ? 'ok' : 'missing'">
+                {{ emails.get(item.proposal.counterparty) ? t("alerts.email.ok", { email: emails.get(item.proposal.counterparty) }) : t("alerts.email.missing") }}
+              </small>
+            </p>
+            <div class="fields">
+              <label>
+                <span>{{ t("alerts.field.amount") }}</span>
+                <input v-model="item.amount" type="text" inputmode="decimal" :aria-invalid="item.errors.amount ? 'true' : undefined" />
+                <small v-if="item.errors.amount" class="error">{{ item.errors.amount }}</small>
+              </label>
+              <label>
+                <span>{{ t("alerts.field.period") }}</span>
+                <select v-model="item.period">
+                  <option v-for="(_, period) in PERIODS" :key="period" :value="period">{{ t(`alerts.period.${period}`) }}</option>
+                </select>
+              </label>
+              <label>
+                <span>{{ t("alerts.field.dueDay") }}</span>
+                <input v-model="item.dueDay" type="text" inputmode="numeric" :aria-invalid="item.errors.dueDay ? 'true' : undefined" />
+                <small v-if="item.errors.dueDay" class="error">{{ item.errors.dueDay }}</small>
+              </label>
+              <label v-if="item.period !== 'monthly'">
+                <span>{{ t("alerts.field.dueMonth") }}</span>
+                <input v-model="item.dueMonth" type="text" inputmode="numeric" :aria-invalid="item.errors.dueMonth ? 'true' : undefined" />
+                <small v-if="item.errors.dueMonth" class="error">{{ item.errors.dueMonth }}</small>
+              </label>
+              <label>
+                <span>{{ t("alerts.field.graceDays") }}</span>
+                <input v-model="item.graceDays" type="text" inputmode="numeric" :aria-invalid="item.errors.graceDays ? 'true' : undefined" />
+                <small v-if="item.errors.graceDays" class="error">{{ item.errors.graceDays }}</small>
+              </label>
+              <label>
+                <span>{{ t("alerts.field.note") }}</span>
+                <input v-model="item.note" type="text" />
+              </label>
+            </div>
+          </div>
+          <p class="actions">
+            <button type="submit" :disabled="busy || selectedCount === 0">{{ t("alerts.save", { n: selectedCount }) }}</button>
+          </p>
+        </form>
+        <p v-if="savedCount !== null" class="ok" role="status">{{ t("alerts.saved", { n: savedCount }) }}</p>
+      </section>
+    </template>
+  </template>
+</template>

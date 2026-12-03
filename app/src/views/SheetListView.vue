@@ -84,6 +84,8 @@ watch(
 <template>
   <h2>{{ title }}</h2>
 
+  <!-- Shown in every state, so a sign-out caused by an expired token says why. -->
+  <SessionError v-if="!ready" :error="error" />
   <p v-if="!ready" class="hint">
     {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
   </p>

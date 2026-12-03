@@ -1,0 +1,6 @@
+# Commits that only reformat code, skipped by git blame (ADR-0011). GitHub reads this file
+# automatically; locally run: git config blame.ignoreRevsFile .git-blame-ignore-revs
+# Use full hashes of commits on main (pull requests are merged with merge commits, so the hashes stay).
+
+# style: format the repository with Prettier
+8f389d3940f58084aa9581ee22c872affe935207

@@ -54,8 +54,7 @@ clasp push
    | `NOTIFY_CHANNELS` | `push` (push only) or `email,push` (both) |
    | `NOTIFY_DETAILS` | optional: `true` to include tenant names and amounts. Leave it out to keep pushes free of personal data. |
 
-4. If you set up ntfy before: delete `NTFY_TOPIC`, `NTFY_TOKEN`, `NTFY_SERVER` and `NTFY_DETAILS`. The script no longer reads them.
-5. Click **Save script properties**.
+4. Click **Save script properties**.
 
 ## 5. Find your chat ID
 

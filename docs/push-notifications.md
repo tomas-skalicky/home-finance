@@ -1,49 +1,45 @@
 # Push notifications: setup
 
-Step by step, how to get the daily overdue alerts as push notifications on your phone through [ntfy](https://ntfy.sh). Why ntfy, and what it means for privacy: [ADR-0007](adr/0007-push-notifications-via-ntfy.md).
+Step by step, how to get the daily overdue alerts as push notifications on your phone through a Telegram bot. Why Telegram, and what it means for privacy: [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md). (The earlier ntfy setup, [ADR-0007](adr/0007-push-notifications-via-ntfy.md), did not work from Apps Script: ntfy.sh rejected its requests with HTTP 429.)
 
 ```mermaid
 flowchart LR
-    S[Apps Script<br/>daily check] -->|HTTPS, JSON| N[ntfy server<br/>ntfy.sh or your own]
-    N -->|push| A[ntfy app<br/>subscribed to your topic]
+    S[Apps Script<br/>daily check] -->|HTTPS, Bot API| T[Telegram]
+    T -->|push| A[Telegram app<br/>chat with your bot]
     S -->|fallback and/or alongside| E[E-mail]
 ```
 
 ## Before you start
 
 - The Apps Script with the daily check is deployed and `installDailyOverdueCheck` has run once ([README](../README.md#setup-after-cloning), step 6).
-- A topic on ntfy.sh is public: **anyone who knows its name can read the messages**. So the name must be long and random, and by default the messages contain no tenant names or amounts.
+- You need a Telegram account and the Telegram app on your phone (Google Play or App Store: "Telegram").
+- Telegram sees the text of the messages: bot chats are not end-to-end encrypted. So by default the messages contain no tenant names or amounts.
 
-## 1. Install the ntfy app
+## 1. Create the bot
 
-| Phone | Where |
-|---|---|
-| Android | Google Play: "ntfy" by Philipp C. Heckel, or F-Droid: "ntfy" |
-| iPhone | App Store: "ntfy" |
+1. In Telegram, open a chat with **@BotFather** (the official one, with the blue check mark).
+2. Send `/newbot`.
+3. Enter a display name, for example "home-finance".
+4. Enter a username for the bot. It must end in `bot`, for example `hf_alerts_a7k3_bot`. Nobody can write to you through it, so it does not need to be secret.
+5. BotFather replies with the bot's **token**, something like `123456789:AAH…`. Keep it like a password: in your password manager, not in the repository or the spreadsheet.
+6. Optional: turn groups off, so nobody can add the bot to a group. Either send `/setjoingroups`, choose your bot, and **Disable**, or in BotFather's settings page for the bot, under **Groups and Channels**, switch **Allow Groups** off. Leave the other settings (the modes, admin rights, privacy policy) as they are: the script only sends plain messages to your chat.
 
-On Android, allow notifications when the app asks. Optional: in the app's settings, turn on **"Instant delivery"** for faster notifications (uses a little more battery), and exclude ntfy from battery optimisation if notifications arrive late.
+## 2. Start a chat with the bot
 
-## 2. Create a random topic name
+1. Tap the link `t.me/…` in BotFather's reply, or search for your bot's username.
+2. Tap **Start**. Telegram bots cannot write to anyone who has not started a chat with them.
+3. Send the bot any message, for example "hi". The next step needs it to find your chat.
 
-Generate a name nobody can guess, for example in a terminal:
+## 3. Deploy the updated script
+
+The Telegram support is newer than the ntfy version. From the repository:
 
 ```bash
-echo "home-finance-$(openssl rand -hex 16)"
+npm run build:apps-script
 ```
 
-It prints something like `home-finance-3f9c…` (40+ characters). Keep it like a password: in your password manager, not in the repository or the spreadsheet.
-
-## 3. Subscribe in the app
-
-1. In the ntfy app, tap **+** ("Subscribe to topic").
-2. Paste the topic name.
-3. Leave "Use another server" off, to use ntfy.sh. (With your own ntfy server: turn it on and enter its address.)
-4. Tap **Subscribe**.
-
-Check it from a terminal; the phone should show "test" within seconds:
-
 ```bash
-curl -d "test" "https://ntfy.sh/YOUR-TOPIC-NAME"
+clasp push
 ```
 
 ## 4. Configure Apps Script
@@ -54,28 +50,35 @@ curl -d "test" "https://ntfy.sh/YOUR-TOPIC-NAME"
 
    | Property | Value |
    |---|---|
-   | `NTFY_TOPIC` | your topic name |
+   | `TELEGRAM_BOT_TOKEN` | the bot's token from step 1 |
    | `NOTIFY_CHANNELS` | `push` (push only) or `email,push` (both) |
-   | `NTFY_DETAILS` | optional: `true` to include tenant names and amounts. Leave it out to keep pushes free of personal data. |
-   | `NTFY_SERVER` | optional: your own ntfy server, e.g. `https://ntfy.example.com`. Default: `https://ntfy.sh`. |
-   | `NTFY_TOKEN` | optional: an access token, if your topic or server requires one |
+   | `NOTIFY_DETAILS` | optional: `true` to include tenant names and amounts. Leave it out to keep pushes free of personal data. |
 
-4. Click **Save script properties**.
+4. If you set up ntfy before: delete `NTFY_TOPIC`, `NTFY_TOKEN`, `NTFY_SERVER` and `NTFY_DETAILS`. The script no longer reads them.
+5. Click **Save script properties**.
 
-## 5. Send a test notification
+## 5. Find your chat ID
 
 1. In the Apps Script editor, open the **Editor** (the `<>` icon), and select `overdue-alerts.gs` (or `.js`).
-2. In the function list at the top, choose **`sendTestNotification`** and click **Run**.
-3. The first run asks for permission to "connect to an external service": allow it. It is needed for the HTTPS request to ntfy.
-4. Your phone shows **"Test upozornění"**. With `email,push`, an e-mail "Test upozornění: home-finance" arrives too.
+2. In the function list at the top, choose **`findTelegramChatId`** and click **Run**.
+3. The execution log shows a line like `Chat with Your Name @you: set TELEGRAM_CHAT_ID to 123456789`. Check that it is your name.
+4. In Project Settings → Script Properties, add `TELEGRAM_CHAT_ID` with that number, and save.
+
+It finds only messages from the last 24 hours. If it says "No messages found", send the bot another message and run it again.
+
+## 6. Send a test notification
+
+1. In the editor, choose **`sendTestNotification`** and click **Run**.
+2. Telegram shows **"✅ Test upozornění"** from your bot. With `email,push`, an e-mail "Test upozornění: home-finance" arrives too.
+3. The execution log at the bottom must not contain "Push failed". If it does, see [Troubleshooting](#troubleshooting).
 
 ## What you will receive
 
-| When | Push title | Tapping it opens |
+| When | Message | Its button opens |
 |---|---|---|
-| A watched payment is overdue | "Platba po splatnosti" | The spreadsheet |
-| A reminder draft to the tenant is ready in Gmail | "Koncept připomenutí připraven" | The draft in Gmail |
-| The daily check could not run | "Kontrola plateb neproběhla" | – |
+| A watched payment is overdue | "⚠️ Platba po splatnosti" | The spreadsheet |
+| A reminder draft to the tenant is ready in Gmail | "✉️ Koncept připomenutí připraven", without sound | The draft in Gmail |
+| The daily check could not run | "🚨 Kontrola plateb neproběhla" | – |
 
 Each overdue period is reported once.
 
@@ -83,8 +86,14 @@ Each overdue period is reported once.
 
 | Problem | What to check |
 |---|---|
-| E-mails arrive, pushes do not | `NOTIFY_CHANNELS` contains `push` and `NTFY_TOPIC` is set (without a topic the script falls back to e-mail). The curl test from step 3 works. |
+| Log: "Push failed (Telegram answered 401: Unauthorized)" | `TELEGRAM_BOT_TOKEN` is wrong, incomplete, or was revoked. Copy it again from BotFather (`/token`). |
+| Log: "Push failed (Telegram answered 400: Bad Request: chat not found)" | `TELEGRAM_CHAT_ID` is wrong, or you have not tapped **Start** in the bot's chat. Run `findTelegramChatId` again. |
+| Log: "Push failed (Telegram answered 403: Forbidden: bot was blocked by the user)" | You blocked or deleted the bot's chat. Open the bot again and tap **Start** (or **Restart**). |
+| Log: "NOTIFY_CHANNELS asks for push but TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is empty" | Set both properties (steps 4 and 5). Until then, the script sends e-mails. |
+| `findTelegramChatId`: "Telegram answered 401" | The token is wrong; see above. |
+| `findTelegramChatId`: "No messages found" | Send your bot a message, then run it again within 24 hours. |
+| E-mails arrive, pushes do not, no "Push failed" in the log | `NOTIFY_CHANNELS` contains `push`, and the script deployed is the Telegram version (step 3). |
 | Neither arrives | Run `sendTestNotification` and look at the execution log (Executions on the left). |
-| Pushes arrive late | Instant delivery on, battery optimisation off for ntfy (Android). |
+| Pushes arrive without sound | The draft notice is silent on purpose. For the others: the bot's chat is not muted in Telegram. |
 | You want to stop pushes | Set `NOTIFY_CHANNELS` to `email`, or delete it. |
-| The topic name leaked | Create a new topic (steps 2–4), unsubscribe from the old one in the app. |
+| The token leaked | In BotFather, send `/revoke` and choose the bot, then put the new token into `TELEGRAM_BOT_TOKEN`. |

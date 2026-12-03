@@ -1,6 +1,6 @@
 // Daily check of overdue receivables (ADR-0006). For every active definition in the sheet
 // "Upozornění" whose receivable is past due date + grace days and not paid (or not recorded):
-//   1. notifies the owner (e-mail, push, or both; see Notifier below and ADR-0007),
+//   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and ADR-0008),
 //   2. creates a Gmail draft to the tenant (address: "Seznamy" column K), never sent automatically,
 //   3. notifies the owner separately about that draft,
 //   4. writes the period into "Upozorněno za období", so each period is alerted once.
@@ -20,6 +20,30 @@ function sendTestNotification() {
   const notifier = Notifier.create(Session.getEffectiveUser().getEmail());
   notifier.send(HomeFinanceRules.testEmail(), HomeFinanceRules.testPush());
   Logger.log("Test notification sent ✅");
+}
+
+// Shows the chat ID to put into TELEGRAM_CHAT_ID. First set TELEGRAM_BOT_TOKEN and send your bot any
+// message in Telegram, then run this from the Apps Script editor. Telegram keeps messages for it
+// for 24 hours.
+function findTelegramChatId() {
+  const token = String(PropertiesService.getScriptProperties().getProperty("TELEGRAM_BOT_TOKEN") || "").trim();
+  if (token === "") {
+    Logger.log("Set the script property TELEGRAM_BOT_TOKEN first ❌");
+    return;
+  }
+  const response = UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/getUpdates`, { muteHttpExceptions: true });
+  const answer = Notifier.parse(response);
+  if (!answer.ok) {
+    Logger.log(`Telegram answered ${response.getResponseCode()}: ${answer.description || "no description"} ❌`);
+    return;
+  }
+  const chats = new Map();
+  for (const update of answer.result) {
+    const chat = (update.message || update.edited_message || {}).chat;
+    if (chat && chat.type === "private") chats.set(chat.id, [chat.first_name, chat.username && `@${chat.username}`].filter(Boolean).join(" "));
+  }
+  if (chats.size === 0) Logger.log("No messages found: send your bot any message in Telegram, then run this again.");
+  for (const [id, who] of chats) Logger.log(`Chat with ${who}: set TELEGRAM_CHAT_ID to ${id}`);
 }
 
 // Creates the daily trigger (around 7:00 in the script's time zone), replacing an older one.
@@ -139,45 +163,49 @@ const OverdueAlerts = (() => {
   return { run };
 })();
 
-// Delivers the owner's notifications by e-mail, by push, or both (ADR-0007). Configured in the
-// script properties (Apps Script editor → Project settings → Script properties):
-//   NOTIFY_CHANNELS  "email" (default), "push", or "email,push"
-//   NTFY_TOPIC       the ntfy topic to publish to; required for push. Treat it like a password.
-//   NTFY_SERVER      default https://ntfy.sh; a self-hosted ntfy server works the same way
-//   NTFY_TOKEN       optional access token, for a protected topic
-//   NTFY_DETAILS     "true" to include tenant names and amounts in pushes (default: no details,
-//                    because the push service sees the text)
-// Without a topic, push falls back to e-mail. A push that fails is sent by e-mail instead.
+// Delivers the owner's notifications by e-mail, by Telegram push, or both (ADR-0008). Configured in
+// the script properties (Apps Script editor → Project settings → Script properties):
+//   NOTIFY_CHANNELS     "email" (default), "push", or "email,push"
+//   TELEGRAM_BOT_TOKEN  the bot's token from @BotFather; required for push. Treat it like a password.
+//   TELEGRAM_CHAT_ID    the owner's chat with the bot; required for push. findTelegramChatId() shows it.
+//   NOTIFY_DETAILS      "true" to include tenant names and amounts in pushes (default: no details,
+//                       because Telegram sees the text)
+// Without a token and chat ID, push falls back to e-mail. A push that fails is sent by e-mail instead.
 const Notifier = (() => {
+  // Telegram answers with JSON: { ok, result } or { ok: false, description }.
+  function parse(response) {
+    try {
+      return JSON.parse(response.getContentText());
+    } catch (e) {
+      return { ok: false };
+    }
+  }
+
   function create(owner) {
     const properties = PropertiesService.getScriptProperties();
-    const channels = String(properties.getProperty("NOTIFY_CHANNELS") || "email")
-      .split(",")
-      .map((c) => c.trim().toLowerCase())
-      .filter(Boolean);
-    const topic = String(properties.getProperty("NTFY_TOPIC") || "").trim();
-    const server = String(properties.getProperty("NTFY_SERVER") || "https://ntfy.sh").trim().replace(/\/+$/, "");
-    const token = String(properties.getProperty("NTFY_TOKEN") || "").trim();
-    const pushOn = channels.includes("push") && topic !== "";
+    const property = (name) => String(properties.getProperty(name) || "").trim();
+    const channels = property("NOTIFY_CHANNELS").toLowerCase().split(",").map((c) => c.trim()).filter(Boolean);
+    if (channels.length === 0) channels.push("email");
+    const token = property("TELEGRAM_BOT_TOKEN");
+    const chatId = property("TELEGRAM_CHAT_ID");
+    const pushOn = channels.includes("push") && token !== "" && chatId !== "";
     const emailOn = channels.includes("email") || !pushOn;
-    if (channels.includes("push") && topic === "") Logger.log("NOTIFY_CHANNELS asks for push but NTFY_TOPIC is empty => e-mail instead");
+    if (channels.includes("push") && !pushOn) Logger.log("NOTIFY_CHANNELS asks for push but TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is empty => e-mail instead");
 
     function email(message) {
       MailApp.sendEmail(owner, message.subject, message.body);
     }
 
-    // Publishes through ntfy's JSON API, which carries UTF-8 text safely.
+    // Sends through the Bot API's sendMessage, as JSON, which carries UTF-8 text safely.
     function push(message) {
-      const headers = token ? { Authorization: `Bearer ${token}` } : {};
-      const response = UrlFetchApp.fetch(server, {
+      const response = UrlFetchApp.fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
         method: "post",
         contentType: "application/json",
-        headers,
-        payload: JSON.stringify(Object.assign({ topic }, message)),
+        payload: JSON.stringify(HomeFinanceRules.telegramMessage(message, chatId)),
         muteHttpExceptions: true,
       });
       const code = response.getResponseCode();
-      if (code < 200 || code >= 300) throw new Error(`ntfy answered ${code}`);
+      if (code < 200 || code >= 300) throw new Error(`Telegram answered ${code}: ${parse(response).description || "no description"}`);
     }
 
     function send(emailMessage, pushMessage) {
@@ -185,7 +213,8 @@ const Notifier = (() => {
         try {
           push(pushMessage);
         } catch (e) {
-          Logger.log(`Push failed (${e.message}) => e-mail instead`);
+          // A network error names the URL, which contains the token: keep the token out of the log.
+          Logger.log(`Push failed (${String(e.message).split(token).join("…")}) => e-mail instead`);
           if (!emailOn) email(emailMessage);
         }
       }
@@ -201,8 +230,8 @@ const Notifier = (() => {
       );
     }
 
-    return { send, problem, details: String(properties.getProperty("NTFY_DETAILS") || "").trim().toLowerCase() === "true" };
+    return { send, problem, details: property("NOTIFY_DETAILS").toLowerCase() === "true" };
   }
 
-  return { create };
+  return { create, parse };
 })();

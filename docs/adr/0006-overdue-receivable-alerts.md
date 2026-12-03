@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Amended by:** [ADR-0007](0007-push-notifications-via-ntfy.md): notifications by e-mail, push, or both
+- **Amended by:** [ADR-0007](0007-push-notifications-via-ntfy.md): notifications by e-mail, push, or both; push through a Telegram bot since [ADR-0008](0008-push-notifications-via-telegram-bot.md)
 
 ## Context
 

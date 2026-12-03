@@ -1,6 +1,6 @@
 # ADR-0007: Push notifications through ntfy
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0008](0008-push-notifications-via-telegram-bot.md): free ntfy.sh rejects requests from Apps Script with HTTP 429
 - **Date:** 2026-12-03
 - **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md), how the owner is notified
 

@@ -78,35 +78,52 @@ export function draftNotice(definition: AlertDefinition, result: Overdue, contex
   };
 }
 
-// Push notifications (ADR-0007), published to an ntfy topic. The push service sees the text, so
-// by default it names no tenant and no amount; with `details` it does.
-export type Push = { title: string; message: string; tags: string[]; priority: 3 | 4; click?: string };
+// Push notifications (ADR-0008), sent by a Telegram bot to the owner's chat. Telegram sees the
+// text, so by default it names no tenant and no amount; with `details` it does.
+export type Push = { emoji: string; title: string; message: string; silent: boolean; link?: { label: string; url: string } };
 
 export function overduePush(definition: AlertDefinition, result: Overdue, context: { details: boolean; spreadsheetUrl: string }): Push {
   const what = context.details
     ? `${definition.counterparty}: ${describe(definition)}`
     : "Jedna z hlídaných plateb";
   return {
+    emoji: "⚠️",
     title: "Platba po splatnosti",
     message: `${what} za ${result.periodKey} je ${result.daysOverdue} dní po splatnosti (${formatDateCs(result.dueDate)}).${context.details ? "" : " Podrobnosti jsou v e-mailu nebo v tabulce."}`,
-    tags: ["warning", "moneybag"],
-    priority: 4,
-    click: context.spreadsheetUrl,
+    silent: false,
+    link: { label: "Otevřít tabulku", url: context.spreadsheetUrl },
   };
 }
 
+// Silent: it follows right after the overdue push for the same payment.
 export function draftPush(definition: AlertDefinition, result: Overdue, context: { details: boolean; draftUrl: string }): Push {
   return {
+    emoji: "✉️",
     title: "Koncept připomenutí připraven",
     message: `${context.details ? `Pro ${definition.counterparty}` : "Pro nájemce"} za ${result.periodKey} je v Gmailu koncept připomenutí. Nebyl odeslán: zkontrolujte ho a odešlete sami.`,
-    tags: ["email"],
-    priority: 3,
-    click: context.draftUrl,
+    silent: true,
+    link: { label: "Otevřít koncept", url: context.draftUrl },
   };
 }
 
 export function problemPush(message: string): Push {
-  return { title: "Kontrola plateb neproběhla", message, tags: ["rotating_light"], priority: 4 };
+  return { emoji: "🚨", title: "Kontrola plateb neproběhla", message, silent: false };
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+
+// The request body for Telegram's sendMessage: bold title, the message, and a button with the link.
+export function telegramMessage(push: Push, chatId: string): Record<string, unknown> {
+  return {
+    chat_id: chatId,
+    text: `${push.emoji} <b>${escapeHtml(push.title)}</b>\n${escapeHtml(push.message)}`,
+    parse_mode: "HTML",
+    disable_notification: push.silent,
+    link_preview_options: { is_disabled: true },
+    ...(push.link ? { reply_markup: { inline_keyboard: [[{ text: push.link.label, url: push.link.url }]] } } : {}),
+  };
 }
 
 // For sendTestNotification in Apps Script: checks the channels without an overdue payment.
@@ -118,5 +135,5 @@ export function testEmail(): Email {
 }
 
 export function testPush(): Push {
-  return { title: "Test upozornění", message: "Push upozornění z home-finance fungují.", tags: ["white_check_mark"], priority: 3 };
+  return { emoji: "✅", title: "Test upozornění", message: "Push upozornění z home-finance fungují.", silent: false };
 }

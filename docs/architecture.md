@@ -15,7 +15,7 @@ flowchart LR
         web["Web app<br/>(browser, GitHub Pages)"]
         apk["Android app<br/>(Capacitor APK)"]
         browser["Phone browser<br/>(picks spreadsheets for the app)"]
-        ntfyapp[ntfy app]
+        tgapp[Telegram app]
     end
 
     subgraph google[Google]
@@ -26,7 +26,7 @@ flowchart LR
         gmail[Gmail]
     end
 
-    ntfy[ntfy server]
+    telegram[Telegram Bot API]
 
     owner --> web & apk
     owner -->|edits directly| sheets
@@ -38,7 +38,7 @@ flowchart LR
     sheets -->|onEdit| script
     script -->|daily check| sheets
     script -->|alerts, draft notices| gmail
-    script -->|push, optional| ntfy --> ntfyapp
+    script -->|push, optional| telegram --> tgapp
     gmail -->|owner sends the draft| tenant
 ```
 
@@ -102,7 +102,7 @@ flowchart LR
 | Tenants' e-mail addresses | Sheet "Seznamy", column K | Next to the named range of tenants |
 | Access token | App memory only | About 1 hour; no refresh token ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | Selected spreadsheet (ID, name), language | The device's local storage | The only things the app stores |
-| Push topic and token | Apps Script Script Properties | Never in the repository ([ADR-0007](adr/0007-push-notifications-via-ntfy.md)) |
+| Telegram bot token and chat ID | Apps Script Script Properties | Never in the repository ([ADR-0008](adr/0008-push-notifications-via-telegram-bot.md)) |
 | Client ID, API key, project number | Build-time variables | Public by design ([Google credentials](google-credentials.md)) |
 
 ## Key decisions
@@ -115,4 +115,4 @@ flowchart LR
 | Vue instead of React | [0004](adr/0004-vue-instead-of-react.md) |
 | Android picks spreadsheets in the phone's browser | [0005](adr/0005-android-picks-spreadsheets-in-the-browser.md) |
 | Alerts for overdue receivables | [0006](adr/0006-overdue-receivable-alerts.md) |
-| Push notifications through ntfy | [0007](adr/0007-push-notifications-via-ntfy.md) |
+| Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

@@ -7,6 +7,7 @@ function keys(value: object, prefix = ""): string[] {
   return Object.entries(value).flatMap(([k, v]) => (typeof v === "object" ? keys(v, `${prefix}${k}.`) : [`${prefix}${k}`]));
 }
 
+// covers: SCN-LANGUAGE
 describe("translations", () => {
   it("Czech and Slovak have the same keys", () => {
     expect(keys(sk).sort()).toEqual(keys(cs).sort());

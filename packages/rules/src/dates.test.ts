@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween, fromSheetsSerial, isIsoDate, parseAmount, parseDate } from "./dates";
 
+// covers: SCN-ALERT-PROPOSE, SCN-OVERDUE-CHECK
 describe("dates", () => {
   it("validates ISO dates including month lengths", () => {
     expect(isIsoDate("2026-02-28")).toBe(true);

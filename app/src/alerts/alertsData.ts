@@ -11,7 +11,8 @@ import {
   readDefinitions,
   readReceivables,
 } from "@home-finance/rules";
-import { SheetsApiError, a1Range, appendRow, batchUpdate, getRawValues, getSheetTitles, setValues } from "../google/sheets";
+import { columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
+import { SheetsApiError, a1Range, appendRow, batchUpdate, deleteRow, getRawValues, getSheetInfo, getSheetTitles, setValues, updateCells } from "../google/sheets";
 
 type Call = <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
 
@@ -28,17 +29,23 @@ export function receivablesFrom(sheet: ReceivablesSheet, extra: ExtraColumns) {
   return readReceivables(sheet.header, sheet.rows, extra, RECEIVABLES_PAYABLES.headerRowNumber + 1);
 }
 
-export type SavedDefinitions = { exists: boolean; definitions: (AlertDefinition & { rowNumber: number })[]; missingHeaders: string[] };
+export type SavedDefinitions = {
+  exists: boolean;
+  definitions: (AlertDefinition & { rowNumber: number })[];
+  missingHeaders: string[];
+  header: string[];
+};
 
 export async function loadDefinitions(withToken: Call, spreadsheetId: string): Promise<SavedDefinitions> {
   const titles = await withToken((t) => getSheetTitles(t, spreadsheetId));
-  if (!titles.includes(ALERTS.sheetName)) return { exists: false, definitions: [], missingHeaders: [] };
+  if (!titles.includes(ALERTS.sheetName)) return { exists: false, definitions: [], missingHeaders: [], header: [] };
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(ALERTS.sheetName, "A1:ZZ")));
   const [header = [], ...rows] = values;
   const result = readDefinitions(header, rows);
+  const headerText = header.map((h) => String(h));
   return result.ok
-    ? { exists: true, definitions: result.definitions, missingHeaders: [] }
-    : { exists: true, definitions: [], missingHeaders: result.missingHeaders };
+    ? { exists: true, definitions: result.definitions, missingHeaders: [], header: headerText }
+    : { exists: true, definitions: [], missingHeaders: result.missingHeaders, header: headerText };
 }
 
 // Tenant name → e-mail, from "Seznamy" column K next to the named range of tenants.
@@ -75,4 +82,33 @@ export async function saveDefinitions(withToken: Call, spreadsheetId: string, sh
   for (const definition of definitions) {
     await withToken((t) => appendRow(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber, definitionToRow(definition)));
   }
+}
+
+// Throws unless the row still holds the definition the user saw (rows may have moved meanwhile).
+async function assertSameDefinition(withToken: Call, spreadsheetId: string, header: string[], definition: AlertDefinition & { rowNumber: number }) {
+  const lookup = findColumns(header, ALERTS.headers);
+  if (!lookup.ok) throw new Error(`Missing columns: ${lookup.missingHeaders.join(", ")}`);
+  const { values } = await withToken((t) =>
+    getRawValues(t, spreadsheetId, a1Range(ALERTS.sheetName, `A${definition.rowNumber}:ZZ${definition.rowNumber}`)),
+  );
+  const row = values[0] ?? [];
+  const same =
+    normalizeHeader(row[lookup.columns.counterparty.index]) === definition.counterparty &&
+    normalizeHeader(row[lookup.columns.itemSubtype.index]) === definition.itemSubtype;
+  if (!same) throw new DefinitionMovedError();
+  return lookup.columns;
+}
+
+export class DefinitionMovedError extends Error {}
+
+export async function setDefinitionActive(withToken: Call, spreadsheetId: string, header: string[], definition: AlertDefinition & { rowNumber: number }, active: boolean) {
+  const columns = await assertSameDefinition(withToken, spreadsheetId, header, definition);
+  const cell = a1Range(ALERTS.sheetName, `${columnNumberToLetter(columns.active.number)}${definition.rowNumber}`);
+  await withToken((t) => updateCells(t, spreadsheetId, [{ range: cell, value: active ? "ano" : "ne" }]));
+}
+
+export async function deleteDefinition(withToken: Call, spreadsheetId: string, header: string[], definition: AlertDefinition & { rowNumber: number }) {
+  await assertSameDefinition(withToken, spreadsheetId, header, definition);
+  const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber + 1));
+  await withToken((t) => deleteRow(t, spreadsheetId, sheetId, definition.rowNumber));
 }

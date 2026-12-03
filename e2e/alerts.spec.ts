@@ -7,6 +7,7 @@ test.beforeEach(async ({ page }) => {
 
 const proposal = (page: import("@playwright/test").Page, tenant: string) => page.locator(".add-row").filter({ hasText: tenant });
 
+// covers: SCN-ALERT-PROPOSE
 test("proposes the recurring rents with evidence and e-mail", async ({ page, app }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();
@@ -21,6 +22,7 @@ test("proposes the recurring rents with evidence and e-mail", async ({ page, app
   await expect(page.locator(".add-row")).toHaveCount(2);
 });
 
+// covers: SCN-ALERT-SAVE, SCN-OVERDUE-CHECK
 test("saves confirmed proposals and shows today's status", async ({ page, app, sheets, demoId }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();
@@ -42,6 +44,7 @@ test("saves confirmed proposals and shows today's status", async ({ page, app, s
   await expect(page.getByText(/Žádné nové pravidelné pohledávky/)).toBeVisible();
 });
 
+// covers: SCN-ALERT-SAVE
 test("checks the entered numbers before saving", async ({ page, app, sheets, demoId }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();
@@ -54,6 +57,7 @@ test("checks the entered numbers before saving", async ({ page, app, sheets, dem
   expect(sheets.spreadsheets.get(demoId)!.sheets.map((s) => s.title)).not.toContain("Upozornění");
 });
 
+// covers: SCN-ALERT-PROPOSE
 test("lets the user pick the paid column when detection is wrong", async ({ page, app }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();

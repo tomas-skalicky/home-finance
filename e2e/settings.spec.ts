@@ -1,5 +1,6 @@
 import { expect, test } from "./fixtures";
 
+// covers: SCN-SIGNIN-WEB
 test("starts on Settings and asks to sign in before showing data", async ({ page, app }) => {
   await app.goto();
   await expect(page.getByRole("heading", { name: "Účet Google" })).toBeVisible();
@@ -7,6 +8,7 @@ test("starts on Settings and asks to sign in before showing data", async ({ page
   await expect(page.getByText("Nejdřív se v Nastavení přihlaste a vyberte tabulku.")).toBeVisible();
 });
 
+// covers: SCN-SIGNIN-WEB, SCN-PICK-WEB
 test("signs in and picks a spreadsheet with the token, API key and project number", async ({ page, app, demoId }) => {
   await app.goto();
   await app.signIn();
@@ -15,6 +17,7 @@ test("signs in and picks a spreadsheet with the token, API key and project numbe
   expect(calls).toEqual([{ token: "e2e-token", key: "e2e-api-key", appId: "123456789012" }]);
 });
 
+// covers: SCN-PICK-WEB
 test("keeps the selected spreadsheet when the Picker is closed", async ({ page, app }) => {
   await app.ready();
   await app.fake({ pick: "cancel" });
@@ -23,6 +26,7 @@ test("keeps the selected spreadsheet when the Picker is closed", async ({ page, 
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+// covers: SCN-SIGNIN-WEB
 test("reports a closed sign-in window", async ({ page, app }) => {
   await app.goto();
   await app.fake({ signIn: "popup_closed" });
@@ -30,6 +34,7 @@ test("reports a closed sign-in window", async ({ page, app }) => {
   await expect(page.getByRole("alert")).toHaveText("Chyba: The Google sign-in window was closed");
 });
 
+// covers: SCN-DEMO
 test("creates the demo spreadsheet and selects it", async ({ page, app, sheets }) => {
   await app.goto();
   await app.signIn();
@@ -40,6 +45,7 @@ test("creates the demo spreadsheet and selects it", async ({ page, app, sheets }
   expect(created.namedRanges.size).toBe(16);
 });
 
+// covers: SCN-LANGUAGE
 test("switches to Slovak and remembers it", async ({ page, app }) => {
   await app.goto();
   await page.getByLabel("Slovenčina").check();

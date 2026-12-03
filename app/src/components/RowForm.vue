@@ -1,0 +1,239 @@
+<script setup lang="ts">
+// Adds a row to a sheet, or edits one. The first dropdown offers what the sheet's own validation
+// allows; the dependent dropdowns follow @home-finance/rules, like Apps Script does when someone
+// edits the sheet. Rows written through the API do not trigger Apps Script, so the form also sets
+// the dependent dropdowns itself. When editing, formula cells are read-only and never written, and
+// the row is re-read first: if it changed meanwhile (e.g. rows were inserted), nothing is written.
+import { DEPENDENT_SHEETS, type DependentChange, type DependentSheet, columnNumberToLetter, finalDependentRanges, findColumns } from "@home-finance/rules";
+import { computed, onMounted, reactive, ref } from "vue";
+import { useI18n } from "vue-i18n";
+import { a1Range, appendRow, batchUpdate, getRangeLists, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
+import { useSession } from "../session";
+
+export type EditTarget = { rowNumber: number; values: string[]; formulas: boolean[] };
+
+const props = defineProps<{ sheet: DependentSheet; headers: string[]; edit?: EditTarget | null }>();
+const emit = defineEmits<{ saved: [rowNumber: number]; cancel: [] }>();
+
+const { t } = useI18n();
+const { spreadsheet, busy, run, withToken } = useSession();
+
+const rules = DEPENDENT_SHEETS[props.sheet];
+const definition = rules.definition;
+const changesFor = rules.changes as (key: string, value: unknown) => DependentChange<string>[];
+const headersByKey = definition.headers as Readonly<Record<string, string>>;
+const lookup = findColumns(props.headers, headersByKey);
+const columns = lookup.ok ? lookup.columns : {};
+const keyByIndex = new Map(Object.entries(columns).map(([key, column]) => [column.index, key]));
+const dependentKeys = Object.keys(headersByKey).filter((key) => key !== rules.rootKey);
+
+// Per rule column: a list of choices, "blocked" until the column it depends on is filled in,
+// or "free" (no list known: free text).
+type Options = string[] | "blocked" | "free";
+const options = reactive<Record<string, Options>>(Object.fromEntries(dependentKeys.map((key) => [key, "blocked"])));
+const values = reactive<string[]>(props.headers.map((_, i) => props.edit?.values[i] ?? ""));
+const isFormula = (index: number) => props.edit?.formulas[index] === true;
+const fieldErrors = reactive<Record<number, string>>({});
+const sheetId = ref<number | null>(null);
+const ready = ref(false);
+const conflict = ref<string | null>(null);
+
+const rootIndex = computed(() => columns[rules.rootKey]?.index ?? -1);
+
+function valueOf(key: string): string {
+  const column = columns[key];
+  return column ? (values[column.index] ?? "") : "";
+}
+
+function setValue(key: string, value: string) {
+  const column = columns[key];
+  if (column) values[column.index] = value;
+}
+
+// Applies the rules for one changed column: dependent columns get their list (and are cleared
+// unless `keepValues`, used when opening an existing row).
+async function applyChanges(key: string, keepValues: boolean, spreadsheetId: string) {
+  const value = valueOf(key);
+  if (value === "" && key === rules.rootKey) {
+    for (const dependent of dependentKeys) block(dependent);
+    return [];
+  }
+  const changes = changesFor(key, value);
+  const ranges = changes.filter((c): c is Extract<DependentChange<string>, { kind: "range" }> => c.kind === "range");
+  for (const change of changes) {
+    if (change.kind === "blocked") block(change.columnKey, keepValues);
+    if (change.kind === "unknown") options[change.columnKey] = "free";
+  }
+  if (ranges.length > 0) {
+    const lists = await withToken((token) => getRangeLists(token, spreadsheetId, ranges.map((r) => r.rangeName)));
+    ranges.forEach((change, i) => {
+      options[change.columnKey] = lists[i] ?? [];
+      if (!keepValues) setValue(change.columnKey, "");
+    });
+  }
+  return changes.map((c) => c.columnKey);
+}
+
+function block(key: string, keepValue = false) {
+  options[key] = "blocked";
+  if (!keepValue) setValue(key, "");
+}
+
+onMounted(() => {
+  if (!spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  void run(async () => {
+    // The first data row's validation tells which values the sheet allows in the root column.
+    const info = await withToken((token) => getSheetInfo(token, id, definition.sheetName, definition.headerRowNumber + 1));
+    sheetId.value = info.sheetId;
+    const source = validationSource(info.validations[rootIndex.value] ?? null);
+    let rootChoices: string[] = [];
+    if (source?.kind === "list") rootChoices = source.values;
+    else if (source?.kind === "range") [rootChoices = []] = await withToken((token) => getRangeLists(token, id, [source.range]));
+    // No validation on the sheet: fall back to the values the rules know.
+    if (rootChoices.length === 0) {
+      rootChoices = Object.keys(
+        "taxCategoryRangeByDocumentType" in definition
+          ? definition.taxCategoryRangeByDocumentType
+          : definition.dependentColumns[0]!.rangeNameByItemType,
+      );
+    }
+    options[rules.rootKey] = rootChoices;
+    // Editing: build every list along the chain from the row's own values.
+    if (props.edit) {
+      let level: string[] = [rules.rootKey];
+      const seen = new Set<string>();
+      while (level.length > 0) {
+        const next: string[] = [];
+        for (const key of level.filter((k) => !seen.has(k))) {
+          seen.add(key);
+          next.push(...(await applyChanges(key, true, id)));
+        }
+        level = next;
+      }
+    }
+    ready.value = true;
+  });
+});
+
+function onRuleColumnChange(key: string) {
+  delete fieldErrors[columns[key]!.index];
+  if (!spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  void run(async () => {
+    await applyChanges(key, false, id);
+  });
+}
+
+function validate(): boolean {
+  for (const key of Object.keys(fieldErrors)) delete fieldErrors[Number(key)];
+  for (const key of [rules.rootKey, ...dependentKeys]) {
+    const column = columns[key];
+    if (!column || isFormula(column.index)) continue;
+    const choice = options[key];
+    if (Array.isArray(choice) && valueOf(key) === "") fieldErrors[column.index] = t("form.required");
+  }
+  return Object.keys(fieldErrors).length === 0;
+}
+
+const sameRow = (a: readonly string[], b: readonly string[]) => {
+  const trim = (r: readonly string[]) => {
+    const copy = r.map((v) => String(v ?? "").trim());
+    while (copy.length > 0 && copy[copy.length - 1] === "") copy.pop();
+    return copy;
+  };
+  return JSON.stringify(trim(a)) === JSON.stringify(trim(b));
+};
+
+function save() {
+  conflict.value = null;
+  if (!validate() || !spreadsheet.value || sheetId.value === null) return;
+  const id = spreadsheet.value.id;
+  const targetSheetId = sheetId.value;
+  const edit = props.edit;
+  void run(async () => {
+    let rowNumber: number;
+    if (edit) {
+      // The row must still hold what the user opened; otherwise it may be another row by now.
+      const range = a1Range(definition.sheetName, `A${edit.rowNumber}:ZZ${edit.rowNumber}`);
+      const [current = []] = await withToken((token) => getValues(token, id, range));
+      if (!sameRow(current, edit.values)) {
+        conflict.value = t("form.conflict", { row: edit.rowNumber });
+        return;
+      }
+      const cells = values
+        .map((value, index) => ({ value: value.trim(), index }))
+        .filter(({ value, index }) => !isFormula(index) && value !== (edit.values[index] ?? "").trim())
+        .map(({ value, index }) => ({ range: a1Range(definition.sheetName, `${columnNumberToLetter(index + 1)}${edit.rowNumber}`), value }));
+      await withToken((token) => updateCells(token, id, cells));
+      rowNumber = edit.rowNumber;
+    } else {
+      rowNumber = await withToken((token) =>
+        appendRow(token, id, definition.sheetName, definition.headerRowNumber, values.map((v) => v.trim())),
+      );
+    }
+    const byKey = Object.fromEntries(Object.keys(columns).map((key) => [key, valueOf(key)]));
+    const ranges = finalDependentRanges(changesFor, rules.rootKey, byKey);
+    const requests = Object.entries(ranges)
+      .filter(([key]) => !isFormula(columns[key]!.index))
+      .map(([key, rangeName]) => ({
+        setDataValidation: {
+          range: {
+            sheetId: targetSheetId,
+            startRowIndex: rowNumber - 1,
+            endRowIndex: rowNumber,
+            startColumnIndex: columns[key]!.index,
+            endColumnIndex: columns[key]!.index + 1,
+          },
+          rule: { condition: { type: "ONE_OF_RANGE", values: [{ userEnteredValue: `=${rangeName}` }] }, strict: true, showCustomUi: true },
+        },
+      }));
+    if (requests.length > 0) await withToken((token) => batchUpdate(token, id, requests));
+    emit("saved", rowNumber);
+  });
+}
+</script>
+
+<template>
+  <form class="add-row" novalidate @submit.prevent="save">
+    <h3>{{ edit ? t("form.editTitle", { row: edit.rowNumber }) : t("form.title") }}</h3>
+    <p v-if="!lookup.ok" class="error" role="alert">{{ t("list.missingHeaders", { sheet: definition.sheetName, headers: lookup.missingHeaders.join(", ") }) }}</p>
+    <div v-else-if="ready" class="fields">
+      <label v-for="(header, index) in headers" :key="index">
+        <span>{{ header }}</span>
+        <input v-if="isFormula(index)" :value="values[index]" type="text" disabled :title="t('form.formula')" />
+        <template v-else-if="keyByIndex.has(index) && options[keyByIndex.get(index)!] !== 'free'">
+          <select
+            v-model="values[index]"
+            :disabled="busy || options[keyByIndex.get(index)!] === 'blocked'"
+            :aria-invalid="fieldErrors[index] ? 'true' : undefined"
+            @change="onRuleColumnChange(keyByIndex.get(index)!)"
+          >
+            <option value="">
+              {{ options[keyByIndex.get(index)!] === "blocked" ? t("form.blocked") : t("form.choose") }}
+            </option>
+            <!-- A current value the list does not offer stays visible, so editing does not lose it. -->
+            <option
+              v-if="values[index] && Array.isArray(options[keyByIndex.get(index)!]) && !(options[keyByIndex.get(index)!] as string[]).includes(values[index]!)"
+              :value="values[index]"
+            >
+              {{ values[index] }} ({{ t("form.notInList") }})
+            </option>
+            <template v-if="Array.isArray(options[keyByIndex.get(index)!])">
+              <option v-for="choice in options[keyByIndex.get(index)!] as string[]" :key="choice" :value="choice">{{ choice }}</option>
+            </template>
+          </select>
+        </template>
+        <input v-else v-model="values[index]" type="text" :disabled="busy" />
+        <small v-if="isFormula(index)" class="hint">{{ t("form.formula") }}</small>
+        <small v-if="fieldErrors[index]" class="error">{{ fieldErrors[index] }}</small>
+      </label>
+    </div>
+    <p v-if="conflict" class="error" role="alert">{{ conflict }}</p>
+    <p class="actions">
+      <button type="submit" :disabled="busy || !ready">{{ t("common.save") }}</button>
+      <button type="button" :disabled="busy" @click="emit('cancel')">{{ t("common.cancel") }}</button>
+    </p>
+    <p class="hint">{{ t("form.hint") }}</p>
+  </form>
+</template>

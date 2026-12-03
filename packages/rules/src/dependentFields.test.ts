@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEPENDENT_SHEETS, finalDependentRanges, incomeExpensesChanges, receivablesPayablesChanges } from "./dependentFields";
 
 // These mirror apps-script/prijmy-a-vydavky.js and apps-script/pohladavky-a-zavazky.js.
+// covers: SCN-ONEDIT, SCN-ADD-ROW
 describe("incomeExpensesChanges", () => {
   it("document type: tax category gets its list, transaction type is blocked", () => {
     expect(incomeExpensesChanges("documentType", "Příjem")).toEqual([
@@ -45,6 +46,7 @@ describe("incomeExpensesChanges", () => {
   });
 });
 
+// covers: SCN-ONEDIT, SCN-ADD-ROW
 describe("receivablesPayablesChanges", () => {
   it("item type: all three dependent columns get the list for receivables", () => {
     expect(receivablesPayablesChanges("itemType", "Pohledávka")).toEqual([
@@ -69,6 +71,7 @@ describe("receivablesPayablesChanges", () => {
   });
 });
 
+// covers: SCN-ADD-ROW
 describe("finalDependentRanges", () => {
   const income = DEPENDENT_SHEETS.incomeExpenses;
   const changes = income.changes as (key: string, value: unknown) => ReturnType<typeof incomeExpensesChanges>;

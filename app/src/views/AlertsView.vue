@@ -17,8 +17,11 @@ import {
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
+  DefinitionMovedError,
   type ReceivablesSheet,
   type SavedDefinitions,
+  deleteDefinition,
+  setDefinitionActive,
   loadDefinitions,
   loadReceivablesSheet,
   loadTenantEmails,
@@ -36,7 +39,43 @@ const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withTok
 
 const sheet = ref<ReceivablesSheet | null>(null);
 const extra = reactive<ExtraColumns>({ dueDate: null, amount: null, paid: null });
-const saved = ref<SavedDefinitions>({ exists: false, definitions: [], missingHeaders: [] });
+const saved = ref<SavedDefinitions>({ exists: false, definitions: [], missingHeaders: [], header: [] });
+type SavedDefinition = SavedDefinitions["definitions"][number];
+const confirmDelete = ref<SavedDefinition | null>(null);
+const manageStatus = ref<string | null>(null);
+
+// Switching a definition off or on, or deleting it, after checking the row is still the same one.
+function manage(action: () => Promise<void>, done: string) {
+  if (!spreadsheet.value) return;
+  manageStatus.value = null;
+  void run(async () => {
+    try {
+      await action();
+    } catch (e) {
+      if (e instanceof DefinitionMovedError) {
+        problem.value = t("alerts.moved");
+        return;
+      }
+      throw e;
+    }
+    confirmDelete.value = null;
+    await load();
+    manageStatus.value = done;
+  });
+}
+
+function toggle(definition: SavedDefinition) {
+  const id = spreadsheet.value!.id;
+  manage(
+    () => setDefinitionActive(withToken, id, saved.value.header, definition, !definition.active),
+    definition.active ? t("alerts.deactivated", { tenant: definition.counterparty }) : t("alerts.activated", { tenant: definition.counterparty }),
+  );
+}
+
+function remove(definition: SavedDefinition) {
+  const id = spreadsheet.value!.id;
+  manage(() => deleteDefinition(withToken, id, saved.value.header, definition), t("alerts.deleted", { tenant: definition.counterparty }));
+}
 const emails = ref(new Map<string, string>());
 const problem = ref<string | null>(null);
 const savedCount = ref<number | null>(null);
@@ -210,6 +249,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
 
       <section aria-labelledby="alert-saved">
         <h3 id="alert-saved">{{ t("alerts.savedTitle") }}</h3>
+        <p v-if="manageStatus" class="ok" role="status">{{ manageStatus }}</p>
         <p v-if="saved.definitions.length === 0" class="hint">{{ t("alerts.none") }}</p>
         <ul v-else class="cards">
           <li v-for="definition in saved.definitions" :key="definition.rowNumber">
@@ -221,6 +261,17 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             <small :class="emails.get(definition.counterparty) ? 'ok' : 'missing'">
               {{ emails.get(definition.counterparty) ? t("alerts.email.ok", { email: emails.get(definition.counterparty) }) : t("alerts.email.missing") }}
             </small>
+            <p class="actions">
+              <button type="button" :disabled="busy" @click="toggle(definition)">{{ definition.active ? t("alerts.deactivate") : t("alerts.activate") }}</button>
+              <button type="button" :disabled="busy" @click="(confirmDelete = definition), (manageStatus = null)">{{ t("alerts.delete") }}</button>
+            </p>
+            <div v-if="confirmDelete?.rowNumber === definition.rowNumber" role="alertdialog" :aria-label="t('alerts.delete')">
+              <p>{{ t("alerts.confirmDelete", { tenant: definition.counterparty, type: definition.itemSubtype }) }}</p>
+              <p class="actions">
+                <button type="button" class="danger" :disabled="busy" @click="remove(definition)">{{ t("alerts.delete") }}</button>
+                <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
+              </p>
+            </div>
           </li>
         </ul>
       </section>

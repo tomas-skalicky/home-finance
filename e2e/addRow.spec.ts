@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures";
 const field = (page: import("@playwright/test").Page, label: string) =>
   page.locator(".add-row label").filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[/()]/g, "\\$&")}$`) }) }).locator("select, input");
 
+// covers: SCN-ADD-ROW
 test("adds an expense through the whole dropdown chain", async ({ page, app, sheets, demoId }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
@@ -32,6 +33,7 @@ test("adds an expense through the whole dropdown chain", async ({ page, app, she
   expect(sheets.validation(demoId, "Příjmy a výdaje", "E10")).toBe("ONE_OF_RANGE =bereich__druhy_danovych_vydavkov");
 });
 
+// covers: SCN-ADD-ROW
 test("changing the document type resets the dependent choices", async ({ page, app }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
@@ -45,6 +47,7 @@ test("changing the document type resets the dependent choices", async ({ page, a
   await expect(field(page, "Popis transakce")).toBeDisabled();
 });
 
+// covers: SCN-ADD-ROW
 test("refuses to save without the required choices", async ({ page, app, sheets, demoId }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();

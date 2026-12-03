@@ -22,6 +22,7 @@ const result: Extract<OverdueResult, { status: "overdue" }> = {
   daysOverdue: 10,
 };
 
+// covers: SCN-OVERDUE-NOTIFY
 describe("formatting", () => {
   it("formats Czech amounts and dates", () => {
     expect(formatAmountCs(15000)).toBe("15 000,00 Kč");
@@ -31,6 +32,7 @@ describe("formatting", () => {
   });
 });
 
+// covers: SCN-OVERDUE-NOTIFY
 describe("overdue e-mails", () => {
   it("tells the owner what is overdue, where, and whether a draft exists", () => {
     const email = ownerAlert(definition, result, { tenantEmail: "a@example.com", spreadsheetUrl: "https://docs.google.com/x" });

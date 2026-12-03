@@ -30,20 +30,25 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 - [ADR-0006](docs/adr/0006-overdue-receivable-alerts.md): alerts for overdue receivables
 - [ADR-0007](docs/adr/0007-push-notifications-via-ntfy.md): push notifications through ntfy (superseded by ADR-0008)
 - [ADR-0008](docs/adr/0008-push-notifications-via-telegram-bot.md): push notifications through a Telegram bot
+- [ADR-0011](docs/adr/0011-linting-and-formatting.md): linting with ESLint, formatting with Prettier
 
 ## Setup after cloning
 
-1. **Turn on the commit checks:**
+1. **Turn on the commit checks**, and let `git blame` skip the formatting-only commits listed in `.git-blame-ignore-revs`:
 
    ```bash
    git config core.hooksPath .githooks
+   ```
+
+   ```bash
+   git config blame.ignoreRevsFile .git-blame-ignore-revs
    ```
 
 2. **Create `.denylist`** in the repository root, with one real ID or personal string per line: spreadsheet IDs, the Apps Script Script ID, tenant names, street names, email addresses, account numbers. Matching ignores case and diacritics. Git ignores the file, and the pre-commit hook refuses to run without it.
 
 3. **Use a GitHub noreply email address** for commits in this repository. The pre-commit hook enforces it, and the pre-push hook and CI check the whole history. Merge pull requests with a **merge commit** (preferred) or **"Rebase and merge"**; squash merging is turned off (see [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md)).
 
-4. **Run the app locally** (Node.js 22.12 or newer):
+4. **Run the app locally** (Node.js 22.13 or newer):
 
    ```bash
    npm install
@@ -81,7 +86,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 
    Then, once, in the Apps Script editor: run `installDailyOverdueCheck` and allow the access it asks for. It creates the daily check of overdue receivables ([ADR-0006](docs/adr/0006-overdue-receivable-alerts.md)).
 
-7. **Checks:** `npm run typecheck` and `npm test`. End-to-end tests: `npm run e2e`. Locally they use the installed Google Chrome; otherwise run `npx playwright install chromium` first. CI runs all of them and fails if `apps-script/generated-rules.js` is out of date.
+7. **Checks:** `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm test` (`npm run format` fixes the formatting; [ADR-0011](docs/adr/0011-linting-and-formatting.md)). End-to-end tests: `npm run e2e`. Locally they use the installed Google Chrome; otherwise run `npx playwright install chromium` first. CI runs all of them and fails if `apps-script/generated-rules.js` is out of date.
 
 ## Privacy
 

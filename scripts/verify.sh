@@ -5,6 +5,12 @@ set -euo pipefail
 
 step() { printf '\n\033[1m▶ %s\033[0m\n' "$1"; }
 
+step "Formatting (Prettier)"
+npm run format:check
+
+step "Lint (ESLint)"
+npm run lint
+
 step "Typecheck"
 npm run typecheck
 

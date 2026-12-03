@@ -1,5 +1,5 @@
-# Typecheck and tests for every push and pull request. Also checks that the Apps Script rules
-# bundle was rebuilt after changes in packages/rules.
+# Formatting, lint, typecheck and tests for every push and pull request. Also checks that the
+# Apps Script rules bundle was rebuilt after changes in packages/rules.
 name: CI
 
 on:
@@ -23,6 +23,12 @@ jobs:
           cache: npm
 
       - run: npm ci
+
+      - name: Formatting (Prettier)
+        run: npm run format:check
+
+      - name: Lint (ESLint)
+        run: npm run lint
 
       - run: npm run typecheck
 

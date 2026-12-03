@@ -21,7 +21,7 @@ flowchart LR
    npm run verify
    ```
 
-   It runs typecheck, the Apps Script bundle, unit and Apps Script tests, the web and Android builds, the end-to-end tests and the secret scan. End-to-end tests use the installed Google Chrome; without it, run `npx playwright install chromium` once.
+   It runs the formatting check, lint, typecheck, the Apps Script bundle, unit and Apps Script tests, the web and Android builds, the end-to-end tests and the secret scan. End-to-end tests use the installed Google Chrome; without it, run `npx playwright install chromium` once.
 3. Start the app:
 
    ```bash
@@ -39,6 +39,9 @@ Single parts:
 | End-to-end tests (fake Google, no account) | `npm run e2e` |
 | One end-to-end file, with the browser visible | `npx playwright test -c e2e e2e/editDelete.spec.ts --headed --project=desktop` |
 | Typecheck | `npm run typecheck` |
+| Lint (ESLint) | `npm run lint`; with `-- --fix` it fixes what it can |
+| Check formatting (Prettier) | `npm run format:check` |
+| Format every file (Prettier) | `npm run format` |
 | Production build served locally | `npm run build:e2e -w app` then `npm run preview:e2e -w app` (port 5174; Google sign-in does not accept this origin) |
 
 ## Checklist per scenario

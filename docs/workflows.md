@@ -16,7 +16,7 @@ Locally, git hooks in [`.githooks/`](../.githooks/) run before anything reaches 
 
 | Hook | Checks |
 |---|---|
-| pre-commit | Staged files: secret patterns, real IDs, the local `.denylist`, the noreply commit e-mail; Prettier formatting ([ADR-0011](adr/0011-linting-and-formatting.md)) |
+| pre-commit | Staged files: secret patterns, real IDs, the local `.denylist`, the noreply commit e-mail; Prettier formatting and ESLint on the staged version of each file, without changing anything ([ADR-0011](adr/0011-linting-and-formatting.md)) |
 | commit-msg | The commit message, with the same checks |
 | pre-push | Every commit's author, committer and co-author e-mail is a noreply address |
 

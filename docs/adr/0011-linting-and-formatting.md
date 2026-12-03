@@ -51,11 +51,16 @@ Candidates, checked on 2026-12-03 (versions from npm, support from each project'
 4. **Where they run:**
    - `npm run lint`, `npm run format`, `npm run format:check`.
    - `npm run verify` and CI run `format:check` and `lint` first: they are the cheapest checks.
-   - The **pre-commit hook** runs Prettier on the staged files only (well under a second). ESLint is not in the hook: with type information it needs the whole TypeScript program, about 6 s even for one file.
-5. **Oxlint and Oxfmt are not used yet.** At this size ESLint and Prettier together take under 10 s, so their speed buys little, and Oxlint cannot check Vue templates. Revisit when:
+   - The **pre-commit hook** runs Prettier and ESLint, with the same configuration as CI, on the **staged files only** ([`scripts/check-staged.mjs`](../../scripts/check-staged.mjs)). It checks the **staged version** of each file (`git show :file`), which is what the commit will contain, even when the working tree has more changes.
+   - On a problem the hook **fails the commit and changes nothing**. The message lists the files and findings and the command that fixes them, and the developer stages the fix. It does not fix and re-stage automatically, because:
+     - re-staging a partially staged file would commit the unstaged hunks too, and avoiding that needs a stash (lint-staged keeps a backup stash). The git stash stack is shared by every worktree, and parallel AI sessions work in worktrees of this repository;
+     - a hook that changes files silently can hide what was committed. A failed check shows it, and `npm run format` or `npx eslint --fix` fix it in one step.
+   - The cost: Prettier alone takes well under a second. When TypeScript or Vue files are staged, ESLint first builds the TypeScript program for the type-aware rules, which takes a few seconds.
+5. **Editors:** [`.editorconfig`](../../.editorconfig) gives every editor the same basics as Prettier: UTF-8, LF, two spaces, final newline, no trailing whitespace, 160 characters. The exceptions are Markdown (trailing spaces are line breaks), generated files, and `app/android` (four spaces, as Capacitor generates it). VS Code recommends the Vue (`Vue.volar`), ESLint, Prettier and EditorConfig extensions ([`.vscode/extensions.json`](../../.vscode/extensions.json)), and [`.vscode/settings.json`](../../.vscode/settings.json) makes Prettier the default formatter, run on save.
+6. **Oxlint and Oxfmt are not used yet.** At this size ESLint and Prettier together take under 10 s, so their speed buys little, and Oxlint cannot check Vue templates. Revisit when:
    - **Oxfmt reaches 1.0**: it is a drop-in replacement (it reads Prettier's options; here it differed in 3 files), and the hook and verify would get faster.
-   - **Oxlint lints Vue templates**: then Oxlint plus a smaller ESLint (with `eslint-plugin-oxlint` to switch off duplicates), or Oxlint alone.
-6. The whole-repository reformat is **one commit of its own**, listed in [`.git-blame-ignore-revs`](../../.git-blame-ignore-revs), so `git blame` skips it (GitHub does this automatically; locally `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+   - **Oxlint lints Vue templates**: then Oxlint plus a smaller ESLint (with `eslint-plugin-oxlint` to switch off duplicates), or Oxlint alone. Oxlint would also make the pre-commit hook much faster.
+7. The whole-repository reformat is **one commit of its own**, listed in [`.git-blame-ignore-revs`](../../.git-blame-ignore-revs), so `git blame` skips it (GitHub does this automatically; locally `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
 
 ## Consequences
 
@@ -64,7 +69,8 @@ Candidates, checked on 2026-12-03 (versions from npm, support from each project'
 - ✅ Both tools are the de facto standard for Vue and TypeScript: editor integrations, documentation and AI familiarity are best.
 - ✅ The type-aware rules found 14 unnecessary type assertions and non-null assertions on the first run, now removed.
 - ❌ Nine more devDependencies to keep updated (the dependency automation updates them like the others).
-- ❌ ESLint with type information is the slowest check outside the tests and the build (about 6 s). It stays out of the pre-commit hook, so a lint error shows up only in `npm run verify` or CI.
+- ❌ ESLint with type information is the slowest check outside the tests and the build (about 6 s for the repository). In the pre-commit hook it adds a few seconds to every commit that stages TypeScript or Vue files.
+- ❌ A commit with unformatted files fails instead of being fixed automatically; the developer runs `npm run format` and stages again.
 - ❌ The reformat conflicts with every branch open at the time. Resolve by taking the branch's side and running `npm run format` again (see the pull request).
 - ❌ `test/` has no tsconfig (it is not typechecked by `npm run typecheck` either), so its files get only the rules without type information.
 - ❌ Node.js 22.13 or newer is required (ESLint 10); the `engines` field says so.
@@ -75,10 +81,13 @@ Candidates, checked on 2026-12-03 (versions from npm, support from each project'
 |---|---|
 | Biome (lint and format in one tool) | Vue support is experimental and behind a flag, and some rules must be switched off in `.vue` files for false positives. Its own rule set rather than eslint-plugin-vue's, and its type-aware rules use Biome's own type inference instead of the TypeScript compiler. |
 | Oxlint alone | No Vue template linting; type-aware linting needs a separate backend built on TypeScript 7, while the project stays on TypeScript 6 because vue-tsc does not support 7. |
-| Oxlint + ESLint | Two linters and two configs to keep in sync, to save a few seconds on a 7,000-line repository. Worth it once Oxlint covers Vue templates (Decision 5). |
-| Oxfmt instead of Prettier | Prettier-compatible and 20× faster here, but still pre-1.0. Planned replacement once it is stable (Decision 5). |
+| Oxlint + ESLint | Two linters and two configs to keep in sync, to save a few seconds on a 7,000-line repository. Worth it once Oxlint covers Vue templates (Decision 6). |
+| Oxfmt instead of Prettier | Prettier-compatible and 20× faster here, but still pre-1.0. Planned replacement once it is stable (Decision 6). |
 | ESLint stylistic rules (`@stylistic/eslint-plugin`) instead of a formatter | Slower, and ESLint's own team moved formatting rules out of the core; the Vue community formats with Prettier. |
 | Prettier's default width (80) or 100 | Thousands of changed lines and many re-wrapped statements, so every open branch conflicts heavily. |
 | typescript-eslint `recommendedTypeChecked` | Its `no-unsafe-*` rules mostly report `.vue` imports seen as `any`; the four chosen rules catch the problems that matter here. |
 | `@vue/eslint-config-typescript` wrapper | One more layer between the config and the plugins for a small, explicit config. |
-| ESLint in the pre-commit hook | About 6 s on every commit; `npm run verify` before pushing and CI run it anyway. |
+| Prettier only in the pre-commit hook, ESLint only in verify and CI | Faster commits, but the owner wants lint findings stopped at commit time, before they spread to other branches. |
+| Rules without type information in the hook | Faster, but the hook would pass what CI rejects (floating promises); one configuration for both is simpler. |
+| lint-staged, fixing and re-staging automatically | Needs a backup stash to handle partially staged files, and the stash stack is shared by all worktrees used by parallel sessions. It would also be one more dependency for a 50-line script. |
+| Checking the working-tree files instead of the staged versions | Simpler, but a partially staged file would be judged by content that is not being committed. |

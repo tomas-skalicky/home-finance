@@ -34,7 +34,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 
 ## Setup after cloning
 
-1. **Turn on the commit checks**, and let `git blame` skip the formatting-only commits listed in `.git-blame-ignore-revs`:
+1. **Turn on the commit checks** (secret scan, and Prettier and ESLint on the staged files), and let `git blame` skip the formatting-only commits listed in `.git-blame-ignore-revs`:
 
    ```bash
    git config core.hooksPath .githooks
@@ -57,6 +57,8 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
    ```
 
    Then open `http://localhost:5173/home-finance/`. Fill in `app/.env` as described in [Google credentials](docs/google-credentials.md).
+
+   **Editor:** `.editorconfig` sets UTF-8, LF, two spaces and 160 characters for any editor. In VS Code, install the recommended extensions when asked (Vue, ESLint, Prettier, EditorConfig; listed in `.vscode/extensions.json`). `.vscode/settings.json` formats with Prettier on save. See [ADR-0011](docs/adr/0011-linting-and-formatting.md).
 
 5. **Android app (optional)** needs JDK 21 and the Android SDK (platform 36). Set `JAVA_HOME` and `ANDROID_HOME`, and set `VITE_WEB_APP_URL` in `app/.env` (see [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md)). Then:
 

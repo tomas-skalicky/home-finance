@@ -12,3 +12,4 @@
 | [0008](0008-push-notifications-via-telegram-bot.md) | Push notifications through a Telegram bot | Accepted |
 | [0009](0009-exact-version-pins.md) | Exact version pins for dependencies and Node.js | Accepted |
 | [0010](0010-tenant-emails-in-alert-definitions.md) | Tenants' e-mail addresses in the alert definitions | Accepted |
+| [0011](0011-linting-and-formatting.md) | Linting with ESLint, formatting with Prettier | Accepted |

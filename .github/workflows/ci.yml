@@ -28,6 +28,9 @@ jobs:
 
       - run: npm test
 
+      - name: Test matrix is up to date
+        run: node scripts/generate-test-matrix.mjs --check
+
       - name: Apps Script rules bundle is up to date
         run: |
           npm run build:apps-script

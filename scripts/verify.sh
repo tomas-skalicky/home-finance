@@ -14,6 +14,9 @@ npm run build:apps-script
 step "Unit and Apps Script tests"
 npm test
 
+step "Test matrix (docs/test-matrix.md) is up to date"
+node scripts/generate-test-matrix.mjs --check
+
 step "Web build"
 npm run build
 

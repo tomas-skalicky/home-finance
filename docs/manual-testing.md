@@ -21,7 +21,7 @@ flowchart LR
    npm run verify
    ```
 
-   It runs typecheck, the Apps Script bundle, unit and Apps Script tests, the web and Android builds, the end-to-end tests and the secret scan. End-to-end tests use the installed Google Chrome; without it, run `npx playwright install chromium` once.
+   It runs typecheck, the Apps Script bundle, unit and Apps Script tests, the web and Android builds, the end-to-end tests and the secret scan. End-to-end tests use the installed Google Chrome; without it, run `npx playwright install chromium` once. Test output is compact: Vitest's `minimal` reporter and Playwright's `dot` reporter print a summary and every failure in full. For a line per test, run `npm test` or `npm run e2e` on their own.
 3. Start the app:
 
    ```bash

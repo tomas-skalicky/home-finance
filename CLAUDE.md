@@ -1,0 +1,60 @@
+# CLAUDE.md
+
+Guide for Claude Code sessions in this repository. It points into `docs/` instead of repeating it; read the linked page when a task touches that area.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `app/` | Vue 3 + Vite + Capacitor app (web on GitHub Pages, Android). Texts in `app/src/i18n/` |
+| `packages/rules/` | Pure TypeScript rules shared by the app and Apps Script; sheet names and header texts in `src/sheets.ts` |
+| `apps-script/` | Apps Script bound to the spreadsheet. `generated-rules.js` is the bundle of `packages/rules`, built by `npm run build:apps-script` and **committed up to date** (CI checks it) |
+| `e2e/` | Playwright tests of the production build against a fake Google in `e2e/fakes/` |
+| `test/apps-script/` | Vitest tests of the Apps Script code in a sandbox harness (`harness.ts`) |
+| `scripts/` | `verify.sh`, secret scan, Apps Script bundle, test matrix, dependency automation |
+| `docs/` | Architecture, scenarios, manual testing, workflows, ADRs |
+
+## Commands
+
+| What | Command |
+|---|---|
+| Everything CI runs (typecheck, bundle, tests, matrix check, builds, e2e, secret scan) | `npm run verify` |
+| Unit and Apps Script tests | `npm test` |
+| End-to-end tests (desktop and phone projects) | `npm run e2e` |
+| One e2e file | `npx playwright test -c e2e e2e/<file>.spec.ts --project=desktop` |
+| Typecheck (all workspaces and `e2e/`) | `npm run typecheck` |
+| Rebuild the Apps Script rules bundle after changing `packages/rules` | `npm run build:apps-script` |
+| Regenerate `docs/test-matrix.md` | `npm run docs:test-matrix` |
+
+Keep test output short: `npm run verify` already uses compact reporters. Vitest switches to its
+`minimal` reporter by itself inside Claude Code. For Playwright add `--reporter=dot`
+(`npm run e2e -- --reporter=dot`); failures still print in full. Run the narrowest check that
+proves a change, and `npm run verify` once before pushing.
+
+## Conventions
+
+- **Public repository, no personal data or real IDs** in files, commits or examples (ADR-0001). Use made-up names and `example.com`. A secret scan (`scripts/check-secrets.mjs`) runs in the git hooks (`.githooks/`, needs the git-ignored `.denylist`) and in CI.
+- **Commits:** conventional commits (`feat(app): …`, `fix(rules): …`, `docs: …`, `test(e2e): …`, `ci: …`, `chore: …`) with a detailed body saying what changed and why.
+- **Pull requests** are merged as merge commits.
+- **Scenarios** live in `docs/business-logic.md` as `### SCN-…: Title`. Tests carry a `// covers: SCN-…` comment on the line above `describe`/`it`/`test`; this feeds `docs/test-matrix.md`, so run `npm run docs:test-matrix` after changing tests or scenarios (CI fails when it is stale).
+- **Decisions:** add an ADR in `docs/adr/` when a decision changes; accepted ADRs are not rewritten, a new one amends or supersedes them (`docs/principles.md`).
+- **Behaviour changes update the docs** in the same pull request.
+- **i18n:** `app/src/i18n/cs.ts` and `sk.ts` must have the same keys (a test checks it). vue-i18n treats `@`, `{`, `}` and `|` as message syntax: escape them as `{'@'}`, `{'{'}`, `{'}'}`, `{'|'}`.
+- **Columns are found by header text, never by letter** (`packages/rules/src/columns.ts`), so the owner can move or add columns.
+- UI texts and sheet names are quoted exactly as the app shows them, in Czech.
+
+## Working practices
+
+- **One session per pull request.** Start a new session for the next pull request instead of continuing one long chat.
+- **Check the app in fake-Google mode**, not in a real browser or on the phone:
+  - the Playwright e2e tests with `e2e/fakes` (add or extend a spec for new behaviour), or
+  - `npm run build:e2e -w app` then `npm run preview:e2e -w app` (port 5174) for a look by hand.
+- Don't use screenshot-driven browser or phone checks unless the owner asks for them. When checking UI, read the page's text or accessibility tree rather than taking screenshots.
+
+## Where to read more
+
+- `docs/architecture.md`: the parts and how they talk to each other
+- `docs/business-logic.md`: what the app and Apps Script do, scenario by scenario
+- `docs/manual-testing.md`: running everything locally, manual checklist
+- `docs/workflows.md`: CI, deployment, scheduled automation, git hooks
+- `docs/adr/`: decisions and why

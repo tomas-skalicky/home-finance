@@ -16,12 +16,37 @@ test("lists income and expenses with search", async ({ page, app }) => {
   await expect(page.getByText("Hledání neodpovídá žádný řádek.")).toBeVisible();
 });
 
-// covers: SCN-LIST
-test("lists receivables and payables", async ({ page, app }) => {
+// covers: SCN-LIST, SCN-PAGINATION
+test("lists receivables and payables, the last page of 10 rows first", async ({ page, app }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
-  await expect(page.getByText("11 řádků")).toBeVisible();
-  await expect(page.locator("table.sheet tbody tr")).toHaveCount(11);
+  await expect(page.getByText("12 řádků")).toBeVisible();
+  const rows = page.locator("table.sheet tbody tr");
+  const firstCells = rows.locator("td:first-child");
+  const pager = page.getByRole("group", { name: "Stránky řádků" });
+  // The newest rows: sheet rows 9–18 of 7–18.
+  await expect(pager).toContainText("Stránka 2 z 2 (3–12 z 12)");
+  await expect(firstCells).toHaveText(["9", "10", "11", "12", "13", "14", "15", "16", "17", "18"]);
+  await expect(pager.getByRole("button", { name: "Další stránka" })).toBeDisabled();
+
+  await pager.getByRole("button", { name: "Předchozí stránka" }).click();
+  await expect(pager).toContainText("Stránka 1 z 2 (1–2 z 12)");
+  await expect(firstCells).toHaveText(["7", "8"]);
+
+  await pager.getByLabel("Na stránku").selectOption("20");
+  await expect(pager).toContainText("Stránka 1 z 1 (1–12 z 12)");
+  await expect(rows).toHaveCount(12);
+  await expect(pager.getByLabel("Na stránku").locator("option")).toHaveText(["10", "20", "50", "100"]);
+});
+
+// covers: SCN-PAGINATION
+test("searches across all pages and shows the newest matches first", async ({ page, app }) => {
+  await app.ready();
+  await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
+  await page.getByPlaceholder("Hledat v řádcích").fill("nájemné");
+  await expect(page.getByText("Zobrazeno 9 z 12")).toBeVisible();
+  // Row 7 is on the first page of the whole list, but a match on the only page of the search.
+  await expect(page.locator("table.sheet tbody tr td:first-child")).toHaveText(["7", "8", "9", "10", "11", "12", "14", "15", "17"]);
 });
 
 // covers: SCN-SHEET-STRUCTURE

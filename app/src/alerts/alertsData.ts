@@ -1,13 +1,14 @@
-// Loads what the alerts view needs from the spreadsheet: the receivables, the saved definitions and
-// the tenants' e-mail addresses. All parsing and decisions are in @home-finance/rules.
+// Loads what the alerts view needs from the spreadsheet: the receivables, the saved definitions
+// (with the tenants' e-mail addresses, ADR-0009) and the tenants' names. All parsing and decisions
+// are in @home-finance/rules.
 import {
   ALERTS,
   ALERT_HEADER_ROW,
   type AlertDefinition,
   type ExtraColumns,
   RECEIVABLES_PAYABLES,
-  TENANT_EMAILS,
   definitionToRow,
+  definitionToSheetRow,
   readDefinitions,
   readReceivables,
 } from "@home-finance/rules";
@@ -62,34 +63,26 @@ export async function loadDefinitions(withToken: Call, spreadsheetId: string): P
     : { exists: true, definitions: [], missingHeaders: result.missingHeaders, header: headerText };
 }
 
-// Tenants (the named range bereich__odberatelia) and their e-mails from "Seznamy" column K.
-export type Tenants = { names: string[]; emails: Map<string, string> };
+const TENANTS_RANGE = "bereich__odberatelia";
 
-export async function loadTenants(withToken: Call, spreadsheetId: string): Promise<Tenants> {
-  const emails = new Map<string, string>();
-  const names: string[] = [];
-  const result = { names, emails };
-  let range: { range: string; values: (string | number | boolean)[][] };
+// The tenants' names (the named range of odběratelé), offered in the alert form.
+export async function loadTenants(withToken: Call, spreadsheetId: string): Promise<string[]> {
   try {
-    range = await withToken((t) => getRawValues(t, spreadsheetId, TENANT_EMAILS.namesRangeName));
+    const [names = []] = await withToken((t) => getRangeLists(t, spreadsheetId, [TENANTS_RANGE]));
+    return names;
   } catch (e) {
-    if (e instanceof SheetsApiError && e.status === 400) return result;
+    if (e instanceof SheetsApiError && e.status === 400) return [];
     throw e;
   }
-  const firstRow = Number(/![A-Z]+(\d+)/.exec(range.range)?.[1] ?? NaN);
-  if (!Number.isFinite(firstRow) || range.values.length === 0) return result;
-  const lastRow = firstRow + range.values.length - 1;
-  const column = TENANT_EMAILS.column;
-  const { values } = await withToken((t) =>
-    getRawValues(t, spreadsheetId, a1Range(TENANT_EMAILS.sheetName, `${column}${firstRow}:${column}${lastRow}`)),
-  );
-  range.values.forEach((row, i) => {
-    const name = String(row[0] ?? "").trim();
-    const email = String(values[i]?.[0] ?? "").trim();
-    if (name) names.push(name);
-    if (name && email) emails.set(name, email);
-  });
-  return result;
+}
+
+// Adds missing headers at the end of the header row of "Upozornění", e.g. "E-mail nájemce" in a
+// sheet made before ADR-0009. Existing columns stay where they are; columns are found by header.
+export async function addMissingHeaders(withToken: Call, spreadsheetId: string, header: string[], missing: string[]) {
+  let width = header.length;
+  while (width > 0 && normalizeHeader(header[width - 1]) === "") width--;
+  const start = columnNumberToLetter(width + 1);
+  await withToken((t) => setValues(t, spreadsheetId, a1Range(ALERTS.sheetName, `${start}${ALERTS.headerRowNumber}`), [missing]));
 }
 
 // The receivable types the owner can choose from (named range bereich__typy_pohladavok).
@@ -103,15 +96,19 @@ export async function loadReceivableTypes(withToken: Call, spreadsheetId: string
   }
 }
 
-// Appends definitions to the "Upozornění" sheet, creating the sheet with its header row if needed.
-export async function saveDefinitions(withToken: Call, spreadsheetId: string, sheetExists: boolean, definitions: AlertDefinition[]) {
-  if (!sheetExists) {
+// Appends definitions to the "Upozornění" sheet, creating the sheet with its header row if needed
+// (`header` null). Each value goes under its own header, wherever the owner put the column.
+export async function saveDefinitions(withToken: Call, spreadsheetId: string, header: string[] | null, definitions: AlertDefinition[]) {
+  if (!header) {
     await withToken((t) => batchUpdate(t, spreadsheetId, [{ addSheet: { properties: { title: ALERTS.sheetName, gridProperties: { frozenRowCount: 1 } } } }]));
     await withToken((t) => setValues(t, spreadsheetId, a1Range(ALERTS.sheetName, "A1"), [ALERT_HEADER_ROW]));
   }
+  const columns = header ?? ALERT_HEADER_ROW;
   // RAW: a period such as "2026-04" stays text instead of becoming a date.
   for (const definition of definitions) {
-    await withToken((t) => appendRow(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber, definitionToRow(definition), "RAW"));
+    const row = definitionToSheetRow(columns, definition);
+    if (!row) throw new Error(`Missing columns in "${ALERTS.sheetName}"`);
+    await withToken((t) => appendRow(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber, row, "RAW"));
   }
 }
 

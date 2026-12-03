@@ -7,6 +7,7 @@
 | [0003](0003-github-pages-and-google-sign-in-without-server.md) | GitHub Pages hosting and Google sign-in without a server | Accepted; Android picking amended by 0005 |
 | [0004](0004-vue-instead-of-react.md) | Vue instead of React | Accepted |
 | [0005](0005-android-picks-spreadsheets-in-the-browser.md) | The Android app picks spreadsheets in the phone's browser | Accepted |
-| [0006](0006-overdue-receivable-alerts.md) | Alerts for overdue receivables | Accepted; notification channel amended by 0007 and 0008 |
+| [0006](0006-overdue-receivable-alerts.md) | Alerts for overdue receivables | Accepted; notification channel amended by 0007 and 0008, tenants' addresses and proposals by 0009 |
 | [0007](0007-push-notifications-via-ntfy.md) | Push notifications through ntfy | Superseded by 0008 |
 | [0008](0008-push-notifications-via-telegram-bot.md) | Push notifications through a Telegram bot | Accepted |
+| [0009](0009-tenant-emails-in-alert-definitions.md) | Tenants' e-mail addresses in the alert definitions | Accepted |

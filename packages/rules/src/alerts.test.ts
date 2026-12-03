@@ -5,10 +5,14 @@ import {
   type ReceivableRow,
   checkOverdue,
   definitionToRow,
+  definitionToSheetRow,
   detectExtraColumns,
   dueDateInPeriod,
   isPeriodKey,
   parsePaid,
+  type DefinitionInput,
+  isEmailAddress,
+  parseDefinitionInput,
   proposeAlerts,
   periodKey,
   proposeRecurring,
@@ -119,6 +123,7 @@ describe("proposeRecurring", () => {
 const definition: AlertDefinition = {
   active: true,
   counterparty: "Nájemce A",
+  tenantEmail: "a@example.com",
   itemSubtype: "Nájemné",
   amount: 15000,
   period: "monthly",
@@ -202,6 +207,22 @@ describe("definitions sheet", () => {
     const result = readDefinitions(ALERT_HEADER_ROW, [row, ["", "", "", "", ""]]);
     expect(result).toEqual({ ok: true, definitions: [{ ...definition, lastAlertedPeriod: "2026-03", rowNumber: 2 }] });
   });
+
+  it("puts each value under its header, also in a sheet with moved or added columns", () => {
+    const moved = ["Poznámka", ...ALERT_HEADER_ROW.filter((h) => h !== "Poznámka" && h !== "E-mail nájemce"), "Vlastní sloupec", "E-mail nájemce"];
+    const row = definitionToSheetRow(moved, { ...definition, note: "pozn." })!;
+    expect(row[0]).toBe("pozn.");
+    expect(row[moved.indexOf("Vlastní sloupec")]).toBe("");
+    expect(row.at(-1)).toBe("a@example.com");
+    expect(readDefinitions(moved, [row])).toEqual({ ok: true, definitions: [{ ...definition, note: "pozn.", rowNumber: 2 }] });
+    expect(definitionToSheetRow(["Aktivní", "Odběratel"], definition)).toBeNull();
+  });
+
+  it("keeps the tenant's e-mail address in its own column, which an older sheet lacks", () => {
+    expect(ALERT_HEADER_ROW.slice(0, 4)).toEqual(["Aktivní", "Odběratel", "E-mail nájemce", "Typ pohledávky"]);
+    const older = ALERT_HEADER_ROW.filter((h) => h !== "E-mail nájemce");
+    expect(readDefinitions(older, [])).toEqual({ ok: false, missingHeaders: ["E-mail nájemce"] });
+  });
 });
 
 // covers: SCN-ALERT-PROPOSE
@@ -209,30 +230,116 @@ describe("proposeAlerts", () => {
   const recurringA = monthly("Nájemce A", ["2026-01", "2026-02", "2026-03"]);
   const singleC = [row("Nájemce C", "2026-03-20", { amount: 9000, itemSubtype: "Nájemné", paid: false })];
 
-  it("proposes at least one alert for every tenant", () => {
-    const proposals = proposeAlerts({ rows: [...recurringA, ...singleC], tenants: ["Nájemce A", "Nájemce B", "Nájemce C"], saved: [], defaultSubtype: "Nájemné" });
+  it("proposes recurring series and a starting point for every other counterparty with receivables", () => {
+    const proposals = proposeAlerts({ rows: [...recurringA, ...singleC], saved: [], defaultSubtype: "Nájemné" });
     expect(proposals.map((p) => [p.counterparty, p.confidence, p.amount, p.dueDay, p.occurrences])).toEqual([
       ["Nájemce A", "medium", 15000, 15, 3],
-      // No receivables at all: the default type and due day, no amount.
-      ["Nájemce B", "low", null, 15, 0],
       // One receivable: its type, amount and due day.
       ["Nájemce C", "low", 9000, 20, 1],
     ]);
-    expect(proposals[1]).toMatchObject({ firstDueDate: null, lastDueDate: null, period: "monthly" });
+    expect(proposals[1]).toMatchObject({ firstDueDate: "2026-03-20", lastDueDate: "2026-03-20", period: "monthly", tenantEmail: "" });
   });
 
   it("skips tenants that already have a saved definition, and saved series", () => {
     const proposals = proposeAlerts({
       rows: [...recurringA, ...singleC],
-      tenants: ["Nájemce A", "Nájemce C"],
-      saved: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné" }, { counterparty: "Nájemce C", itemSubtype: "Služby" }],
+      saved: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", tenantEmail: "" }, { counterparty: "Nájemce C", itemSubtype: "Služby", tenantEmail: "" }],
       defaultSubtype: "Nájemné",
     });
     expect(proposals).toEqual([]);
   });
 
-  it("also covers counterparties that appear only in the receivables", () => {
-    expect(proposeAlerts({ rows: singleC, tenants: [], saved: [], defaultSubtype: "Nájemné" }).map((p) => p.counterparty)).toEqual(["Nájemce C"]);
+  it("takes the tenant's e-mail address from a saved definition of the same tenant", () => {
+    const services = monthly("Nájemce A", ["2026-01", "2026-02", "2026-03"]).map((r) => ({ ...r, itemSubtype: "Služby" }));
+    const proposals = proposeAlerts({
+      rows: [...recurringA, ...services],
+      saved: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", tenantEmail: "a@example.com" }],
+      defaultSubtype: "Nájemné",
+    });
+    expect(proposals.map((p) => [p.itemSubtype, p.tenantEmail])).toEqual([["Služby", "a@example.com"]]);
+  });
+
+  it("never proposes alerts for the owner's liabilities", () => {
+    // "Nájemce D" is a tenant the owner owes a deposit to, and the supplier is owed for energy: both
+    // only in liabilities (Závazek), which readReceivables leaves out.
+    const sheet = readReceivables(
+      HEADER,
+      [
+        ["", "Závazek", "Vrácení kauce", "Nájemce D", "Krátkodobý", 30000, "15. 3. 2026", "ne"],
+        ...["1", "2", "3"].map((m) => ["", "Závazek", "Energie", "Energie s.r.o.", "Krátkodobý", 1800, `10. ${m}. 2026`, "ne"]),
+        ["", "Pohledávka", "Nájemné", "Nájemce C", "Krátkodobá", 9000, "20. 3. 2026", "ne"],
+      ],
+      detectExtraColumns(HEADER),
+      7,
+    );
+    expect(sheet.ok).toBe(true);
+    const proposals = proposeAlerts({ rows: sheet.ok ? sheet.rows : [], saved: [], defaultSubtype: "Nájemné" });
+    expect(proposals.map((p) => p.counterparty)).toEqual(["Nájemce C"]);
+  });
+});
+
+// covers: SCN-ALERT-ADD, SCN-ALERT-SAVE
+describe("parseDefinitionInput", () => {
+  const input: DefinitionInput = {
+    active: true,
+    counterparty: " Nájemce A ",
+    tenantEmail: "a@example.com",
+    itemSubtype: "Nájemné",
+    amount: "15 000,50",
+    period: "monthly",
+    dueDay: "15",
+    dueMonth: "",
+    graceDays: "5",
+    lastAlertedPeriod: "",
+    note: " pozn. ",
+  };
+
+  it("turns valid input into a definition", () => {
+    expect(parseDefinitionInput(input)).toEqual({
+      ok: true,
+      definition: { ...definition, amount: 15000.5, note: "pozn." },
+    });
+    expect(parseDefinitionInput({ ...input, tenantEmail: "", amount: "" })).toMatchObject({ ok: true, definition: { tenantEmail: "", amount: null } });
+  });
+
+  it("reports every problem by field", () => {
+    const result = parseDefinitionInput({
+      ...input,
+      counterparty: "",
+      tenantEmail: "nájemce A",
+      amount: "hodně",
+      period: "quarterly",
+      dueDay: "40",
+      dueMonth: "13",
+      graceDays: "-1",
+      lastAlertedPeriod: "2026-04",
+    });
+    expect(result).toEqual({
+      ok: false,
+      errors: {
+        counterparty: { code: "required" },
+        tenantEmail: { code: "email" },
+        amount: { code: "amount" },
+        dueDay: { code: "number", min: 1, max: 31 },
+        dueMonth: { code: "number", min: 1, max: 12 },
+        graceDays: { code: "number", min: 0, max: 60 },
+        lastAlertedPeriod: { code: "period-format", period: "quarterly" },
+      },
+    });
+  });
+
+  it("refuses a second definition for the same tenant and type, but not the edited one itself", () => {
+    const existing = [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", rowNumber: 2 }];
+    expect(parseDefinitionInput(input, existing)).toEqual({ ok: false, errors: { counterparty: { code: "duplicate", tenant: "Nájemce A", type: "Nájemné" } } });
+    expect(parseDefinitionInput(input, existing, 2).ok).toBe(true);
+  });
+
+  it("knows a plausible e-mail address", () => {
+    expect(isEmailAddress("najemce.a@example.com")).toBe(true);
+    expect(isEmailAddress(" a@b.cz ")).toBe(true);
+    expect(isEmailAddress("a@b")).toBe(false);
+    expect(isEmailAddress("a b@c.cz")).toBe(false);
+    expect(isEmailAddress("")).toBe(false);
   });
 });
 

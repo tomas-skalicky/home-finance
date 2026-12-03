@@ -54,5 +54,15 @@ export const RECEIVABLES_PAYABLES = {
   ],
 } as const;
 
+// The sheet with the dropdown lists. Each list is a named range ("bereich__…") of one column in
+// this sheet; the app edits the lists through those named ranges, so other cells stay untouched.
+export const LISTS = {
+  sheetName: "Seznamy",
+  headerRowNumber: 1,
+} as const;
+
+// Sheets without rules of their own are shown from this header row unless the owner picks another.
+export const DEFAULT_HEADER_ROW_NUMBER = 1;
+
 export type IncomeExpensesKey = keyof typeof INCOME_EXPENSES.headers;
 export type ReceivablesPayablesKey = keyof typeof RECEIVABLES_PAYABLES.headers;

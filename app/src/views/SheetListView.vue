@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// One sheet as a list: every column from the header row down, with search, a check of every row
-// against the dropdown rules (@home-finance/rules), and adding, editing and deleting rows.
-// Nothing is cached (ADR-0001).
+// One sheet as a list: every column from the header row down, with search, pages (the last page of
+// 10 rows first), a check of every row against the dropdown rules (@home-finance/rules), and adding,
+// editing and deleting rows. A sheet without rules of its own (`sheet` null, see OtherSheetsView)
+// gets the same list without the rule check. Nothing is cached (ADR-0001).
 import {
   DEPENDENT_SHEETS,
   type DependentSheet,
@@ -15,13 +16,21 @@ import {
 } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import Pager from "../components/Pager.vue";
 import RowForm, { type EditTarget } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
 import { SheetsApiError, a1Range, deleteRow, getRangeLists, getRowFormulas, getSheetInfo, getValues, validationSource } from "../google/sheets";
+import { usePagination } from "../pagination";
 import { useSession } from "../session";
 
-const props = defineProps<{ title: string; sheet: DependentSheet }>();
-const definition = computed(() => DEPENDENT_SHEETS[props.sheet].definition);
+// `sheet`: a sheet with rules; or null with `sheetName` and `headerRowNumber` for any other sheet.
+// `nested`: shown inside another page, so the title is a subheading.
+const props = defineProps<{ title: string; sheet: DependentSheet | null; sheetName?: string; headerRowNumber?: number; nested?: boolean }>();
+const definition = computed(() =>
+  props.sheet
+    ? DEPENDENT_SHEETS[props.sheet].definition
+    : { sheetName: props.sheetName ?? "", headerRowNumber: props.headerRowNumber ?? 1, headers: {} as Readonly<Record<string, string>> },
+);
 
 const { t } = useI18n();
 const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
@@ -51,6 +60,9 @@ const filtered = computed(() => {
       (!needle || row.cells.some((cell) => cell.toLocaleLowerCase().includes(needle))),
   );
 });
+const pagination = usePagination(filtered);
+// A new search starts again at the newest matches.
+watch([filter, onlyInvalid], () => pagination.goLast());
 
 function issueText(issue: RowIssue): string {
   switch (issue.kind) {
@@ -71,9 +83,11 @@ function load() {
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   const { sheetName, headerRowNumber } = definition.value;
+  const sheet = props.sheet;
   return run(async () => {
     loaded.value = false;
     problem.value = null;
+    validation.value = new Map();
     let values: string[][];
     try {
       values = await withToken((accessToken) => getValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber}:ZZ`)));
@@ -98,18 +112,19 @@ function load() {
       .filter((r) => r.cells.some((cell) => cell.trim() !== ""));
     loaded.value = true;
 
-    // Check every row against the lists its dropdowns use.
     const info = await withToken((accessToken) => getSheetInfo(accessToken, id, sheetName, headerRowNumber + 1));
     sheetId.value = info.sheetId;
-    const rootIndex = lookup.columns[DEPENDENT_SHEETS[props.sheet].rootKey]!.index;
+    if (!sheet) return;
+    // Check every row against the lists its dropdowns use.
+    const rootIndex = lookup.columns[DEPENDENT_SHEETS[sheet].rootKey]!.index;
     const source = validationSource(info.validations[rootIndex] ?? null);
-    const rangeNames = namedRangesFor(props.sheet);
+    const rangeNames = namedRangesFor(sheet);
     const lists = await withToken((accessToken) =>
       getRangeLists(accessToken, id, [...rangeNames, ...(source?.kind === "range" ? [source.range] : [])]),
     );
     const listMap = new Map(rangeNames.map((name, i) => [name, lists[i] ?? []]));
     const rootValues = source?.kind === "list" ? source.values : source?.kind === "range" ? (lists[rangeNames.length] ?? null) : null;
-    const result = validateRows(props.sheet, headerRow, dataRows, listMap, rootValues, headerRowNumber + 1);
+    const result = validateRows(sheet, headerRow, dataRows, listMap, rootValues, headerRowNumber + 1);
     validation.value = new Map(result.ok ? result.rows.map((r: RowValidation) => [r.rowNumber, r.issues]) : []);
   });
 }
@@ -181,10 +196,13 @@ function onSaved(rowNumber: number) {
 
 // Load when signed in with a spreadsheet, and again whenever the spreadsheet changes.
 watch(
-  [() => token.value !== null, spreadsheetVersion, () => props.sheet],
+  [() => token.value !== null, spreadsheetVersion, () => props.sheet, () => props.sheetName, () => props.headerRowNumber],
   () => {
     closeForms();
     status.value = null;
+    filter.value = "";
+    onlyInvalid.value = false;
+    pagination.goLast();
     void load();
   },
   { immediate: true },
@@ -192,7 +210,7 @@ watch(
 </script>
 
 <template>
-  <h2>{{ title }}</h2>
+  <component :is="nested ? 'h3' : 'h2'">{{ title }}</component>
 
   <!-- Shown in every state, so a sign-out caused by an expired token says why. -->
   <SessionError v-if="!ready" :error="error" />
@@ -207,8 +225,18 @@ watch(
       <button type="button" :disabled="busy || !loaded || adding" @click="startAdd">{{ t("form.add") }}</button>
     </div>
 
-    <RowForm v-if="adding && loaded" :sheet="sheet" :headers="headers" @saved="onSaved" @cancel="adding = false" />
-    <RowForm v-if="editing && loaded" :key="editing.rowNumber" :sheet="sheet" :headers="headers" :edit="editing" @saved="onSaved" @cancel="editing = null" />
+    <RowForm v-if="adding && loaded" :sheet="sheet" :sheet-name="definition.sheetName" :header-row-number="definition.headerRowNumber" :headers="headers" @saved="onSaved" @cancel="adding = false" />
+    <RowForm
+      v-if="editing && loaded"
+      :key="editing.rowNumber"
+      :sheet="sheet"
+      :sheet-name="definition.sheetName"
+      :header-row-number="definition.headerRowNumber"
+      :headers="headers"
+      :edit="editing"
+      @saved="onSaved"
+      @cancel="editing = null"
+    />
     <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
       <p>{{ t("list.confirmDelete", { row: confirmDelete.rowNumber }) }}</p>
       <p class="hint">{{ confirmDelete.cells.filter((c) => c.trim()).join(" · ") }}</p>
@@ -224,7 +252,7 @@ watch(
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
 
     <template v-if="loaded">
-      <section class="validation" :aria-label="t('validation.title')">
+      <section v-if="sheet" class="validation" :aria-label="t('validation.title')">
         <!-- The explicit space keeps "title: result" readable for screen readers too. -->
         <strong>{{ t("validation.title") }}:</strong>{{ " " }}
         <span v-if="invalidCount === 0" class="ok">{{ t("validation.ok") }}</span>
@@ -245,15 +273,15 @@ watch(
             <tr>
               <th scope="col">#</th>
               <th v-for="(header, i) in headers" :key="i" scope="col">{{ header }}</th>
-              <th scope="col">{{ t("validation.column") }}</th>
+              <th v-if="sheet" scope="col">{{ t("validation.column") }}</th>
               <th scope="col">{{ t("list.actions") }}</th>
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in filtered" :key="row.rowNumber" :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0 }">
+            <tr v-for="row in pagination.visible.value" :key="row.rowNumber" :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0 }">
               <td class="hint">{{ row.rowNumber }}</td>
               <td v-for="(cell, c) in row.cells" :key="c">{{ cell }}</td>
-              <td class="issues">
+              <td v-if="sheet" class="issues">
                 <span v-if="(validation.get(row.rowNumber)?.length ?? 0) === 0" class="ok" :aria-label="t('validation.rowOk')">✓</span>
                 <ul v-else>
                   <li v-for="(issue, i) in validation.get(row.rowNumber)" :key="i">{{ issueText(issue) }}</li>
@@ -267,6 +295,7 @@ watch(
           </tbody>
         </table>
       </div>
+      <Pager v-if="filtered.length > 0" :pagination="pagination" :label="t('list.pager')" />
     </template>
   </template>
 </template>

@@ -7,17 +7,20 @@ flowchart LR
     subgraph access[Access]
         SI[Sign in] --> PK[Choose spreadsheet]
     end
-    subgraph records[Records: Příjmy a výdaje, Pohledávky a závazky]
-        LS[List and search] --> VD[Validation results]
+    subgraph records[Records: Příjmy a výdaje, Pohledávky a závazky, any other sheet]
+        LS[List, pages and search] --> VD[Validation results]
         LS --> AD[Add] & ED[Edit] & DL[Delete]
     end
+    subgraph lists[Seznamy: dropdown lists]
+        LL[Pick a list] --> LA[Add] & LR[Rename] & LD[Delete item]
+    end
     subgraph alerts[Overdue receivables]
-        PR[Propose: at least one per tenant] --> SV[Confirm and save]
+        PR[Propose: only from receivables] --> SV[Confirm and save]
         AA[Add with every field] --> SV
         SV --> MG[Edit every field, switch off, delete]
         SV --> CK[Daily check] --> NT[E-mail or push + draft to tenant]
     end
-    access --> records & alerts
+    access --> records & lists & alerts
     ONE[Edits in the sheet itself: dependent dropdowns kept consistent]
 ```
 
@@ -62,7 +65,7 @@ Code: [`appLink.ts`](../app/src/appLink.ts), [`google/pickerNative.ts`](../app/s
 
 ### SCN-DEMO: Create the demo spreadsheet
 
-"Vytvořit demo tabulku" creates a spreadsheet with made-up data in the owner's Drive and selects it ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). It has every sheet, header and named range the rules use, "Seznamy" with tenants' e-mails in column K, and monthly rents (one unpaid) for trying the alerts. Code: [`demo/demoSpreadsheet.ts`](../app/src/demo/demoSpreadsheet.ts).
+"Vytvořit demo tabulku" creates a spreadsheet with made-up data in the owner's Drive and selects it ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). It has every sheet, header and named range the rules use, "Seznamy" with every list as a named range, monthly rents (one unpaid) for trying the alerts, and a liability to a former tenant, which the alerts must not propose. It has no "Upozornění"; the app creates it with the first alert. Code: [`demo/demoSpreadsheet.ts`](../app/src/demo/demoSpreadsheet.ts).
 
 ### SCN-LANGUAGE: Switch language
 
@@ -77,6 +80,21 @@ When Google rejects the token (HTTP 401), the app signs the owner out and says w
 ### SCN-LIST: Browse and search a sheet
 
 "Příjmy a výdaje" and "Pohledávky a závazky" are shown from their header row down, every column the sheet has, read fresh each time. Search matches any cell, ignoring case. Code: [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+
+### SCN-PAGINATION: Pages of a list
+
+Every list in the app (records, any other sheet, the items of a dropdown list, saved alerts) is shown a page at a time, with 10, 20, 50 or 100 rows per page. It opens on the **last page with 10 rows**, because the newest rows are at the bottom of a sheet. Pages are counted from the end, so the last page always holds the newest full page (rows 3–12 of 12) and only the first page may be shorter.
+
+```mermaid
+flowchart LR
+    open[Open a list] --> last[Last page, 10 rows]
+    last -->|« ‹ › »| other[Another page]
+    last & other -->|Na stránku: 10, 20, 50, 100| last
+    last & other -->|search, only faulty rows| last
+    last -->|row added| last
+```
+
+While the owner is on the last page, it follows the list as rows are added; on another page, the page stays, and moves back into range when rows are deleted. Searching or filtering pages through the matches, starting again on their last page. Code: [`pagination.ts`](../app/src/pagination.ts), [`components/Pager.vue`](../app/src/components/Pager.vue).
 
 ### SCN-SHEET-STRUCTURE: Missing sheet or column
 
@@ -125,21 +143,52 @@ A value the list no longer offers stays visible, marked as not in the list.
 
 "Smazat" asks for confirmation, checks that the row still holds what was shown, then deletes the sheet row; the rows below move up. Undo is possible only through the spreadsheet's version history.
 
+### SCN-OTHER-SHEETS: Any other sheet
+
+"Další listy" offers every sheet that has no page of its own (all but "Příjmy a výdaje", "Pohledávky a závazky", "Seznamy" and "Upozornění"). The chosen sheet gets the same list as the records: pages, search, add, edit and delete with the same safeguards (formula cells read-only, a changed row is not overwritten, deletion after confirmation). The header row is row 1 unless the owner enters another. The app knows no rules for such a sheet: a column with a dropdown in the sheet (its own data validation) is offered as that dropdown, every other column as free text. Code: [`views/OtherSheetsView.vue`](../app/src/views/OtherSheetsView.vue).
+
+## Lists
+
+### SCN-LISTS-EDIT: Edit the dropdown lists
+
+"Seznamy" holds the values of every dropdown, each list as a single-column named range (`bereich__…`). The "Seznamy" page lets the owner pick a list and add, rename or delete its items, a page at a time.
+
+```mermaid
+flowchart TD
+    pick[Pick a list] --> op{Change}
+    op -->|add| check1{Empty, or already in the list?<br/>ignoring case}
+    check1 -->|yes| refuse[Refused, says why]
+    check1 -->|no| room{Empty cell left<br/>inside the range?}
+    room -->|yes| fill[Write it there]
+    room -->|no| grow[Insert one cell below the range,<br/>in its column only; extend the range]
+    op -->|rename| check1
+    op -->|delete| last{Last item?}
+    last -->|yes| keep[Refused: a list keeps one item]
+    last -->|no| del[Delete the cell, cells below move up,<br/>the range shrinks]
+    fill & grow & del --> same{List still as shown?}
+    same -->|no| conflict[Nothing written; reload asked]
+```
+
+Only the cells of the chosen range change; the other lists, even in the same rows, stay where they are, and every dropdown that points at the range offers the new values at once. Items are stored as text. Renaming or deleting an item does not change rows that use it; the validation of the records then marks them. Code: [`views/ListsView.vue`](../app/src/views/ListsView.vue), rules in [`lists.ts`](../packages/rules/src/lists.ts).
+
 ### SCN-ONEDIT: Dependent dropdowns when editing the sheet
 
 When the owner edits the spreadsheet directly, Apps Script keeps the chain consistent: changing a type column clears the dependent cells and gives them the right list (the transaction type is blocked until a tax category is chosen). Only single-cell edits below the header row of the two sheets count. Code: [`apps-script/`](../apps-script/), using the same rules as the app.
 
 ## Overdue receivables
 
-See [ADR-0006](adr/0006-overdue-receivable-alerts.md) and [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md).
+See [ADR-0006](adr/0006-overdue-receivable-alerts.md), [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md) and [ADR-0009](adr/0009-tenant-emails-in-alert-definitions.md).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
-The "Upozornění" view analyses "Pohledávky a závazky" in the browser:
+The "Upozornění" view analyses "Pohledávky a závazky" in the browser, **only the owner's receivables** ("Pohledávka"); liabilities ("Závazek") never lead to a proposal, not even when their counterparty is a tenant:
 
 ```mermaid
 flowchart TD
-    rows[Receivables with a due date] --> group[Group by tenant and type]
+    all[Rows of Pohledávky a závazky] --> type{Pohledávka?}
+    type -->|Závazek: the owner's liability| none[Never proposed]
+    type -->|yes| rows[Receivables with a due date]
+    rows --> group[Group by tenant and type]
     group --> enough{At least 3 periods?}
     enough -->|no| skip[No proposal]
     enough -->|yes| regular{One per month, quarter or year?<br/>one gap tolerated}
@@ -147,15 +196,17 @@ flowchart TD
     regular -->|yes| propose["Proposal: amount and due day<br/>(most frequent of the last 6), due month,<br/>5 days' grace, evidence, confidence"]
 ```
 
-**Every tenant gets at least one proposal**: tenants from the named range of tenants (and anyone with receivables) who have neither a saved definition nor a recurring series get a starting point, marked "návrh k doplnění". It takes the type, amount and due day from the tenant's latest receivable, or, without any, the first receivable type and due day 15 with no amount. Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal shows whether the tenant has an e-mail address in "Seznamy", column K, and can be opened in the full form.
+**Every tenant with a receivable gets at least one proposal**: a counterparty with receivables but neither a saved definition nor a recurring series gets a starting point, marked "návrh k doplnění", from its latest receivable (type, amount and due day). A tenant without any receivable gets no proposal; the owner can add one by hand. Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal has a field for the tenant's e-mail address, prefilled from a saved definition of the same tenant, and can be opened in the full form.
 
 ### SCN-ALERT-SAVE: Save alert definitions
 
-The owner edits and confirms proposals; they are checked (due day 1–31, due month 1–12, grace 0–60, amount a number) and saved as rows of the sheet "Upozornění", which is created if needed. For each saved definition the app shows what the daily check would do today.
+The owner edits and confirms proposals; they are checked (due day 1–31, due month 1–12, grace 0–60, amount a number, the e-mail address empty or an address) and saved as rows of the sheet "Upozornění", which is created if needed. Each value goes under its header, wherever the column is. For each saved definition the app shows the tenant's address (or that it is missing) and what the daily check would do today; the saved definitions are paged like every list.
+
+A sheet "Upozornění" made before the column "E-mail nájemce" existed is reported ("List „Upozornění“ nemá sloupce: E-mail nájemce."); "Doplnit chybějící sloupce" adds the missing headers at the end of its header row ([ADR-0009](adr/0009-tenant-emails-in-alert-definitions.md)). The checks are shared with the alert form: [`parseDefinitionInput`](../packages/rules/src/alerts.ts).
 
 ### SCN-ALERT-ADD: Add an alert definition
 
-"Přidat upozornění" opens a form with every field of the "Upozornění" row: active, tenant, receivable type (offered from the spreadsheet's lists, free text allowed), amount, repetition, due day, due month (quarterly and yearly), grace days, "Upozorněno za období" and a note. The values are checked (numbers in range, the period written as `2026-04`, `2026-Q2` or `2026` to match the repetition) and a second definition for the same tenant and type is refused. Definitions are written as stored values, so Sheets cannot turn a period like "2026-04" into a date. Code: [`components/AlertForm.vue`](../app/src/components/AlertForm.vue).
+"Přidat upozornění" opens a form with every field of the "Upozornění" row: active, tenant, the tenant's e-mail address (empty: no draft to the tenant), receivable type (offered from the spreadsheet's lists, free text allowed), amount, repetition, due day, due month (quarterly and yearly), grace days, "Upozorněno za období" and a note. The values are checked (numbers in range, an e-mail address that looks like one, the period written as `2026-04`, `2026-Q2` or `2026` to match the repetition) and a second definition for the same tenant and type is refused. Definitions are written as stored values, so Sheets cannot turn a period like "2026-04" into a date. Code: [`components/AlertForm.vue`](../app/src/components/AlertForm.vue).
 
 ### SCN-ALERT-EDIT: Edit an alert definition
 
@@ -191,10 +242,10 @@ sequenceDiagram
     participant N as Owner's channel (e-mail or push)
     participant G as Gmail
     T->>S: checkOverdueReceivables
-    S->>Sh: read "Upozornění", "Pohledávky a závazky", "Seznamy"
+    S->>Sh: read "Upozornění", "Pohledávky a závazky"
     loop each active definition that is overdue
         S->>N: alert (tenant, period, due date, days, row)
-        alt tenant has an e-mail in "Seznamy" K
+        alt the definition's "E-mail nájemce" is an e-mail address
             S->>G: create draft reminder (never sent)
             S->>N: notice with a link to the draft
         end
@@ -202,7 +253,7 @@ sequenceDiagram
     end
 ```
 
-If a sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
+The tenant's address comes from the definition's column "E-mail nájemce" ([ADR-0009](adr/0009-tenant-emails-in-alert-definitions.md)); an empty or malformed one makes no draft, and the owner's alert names the column to fix. If a sheet or column is missing (also "E-mail nájemce" in an older "Upozornění"), the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 

@@ -5,6 +5,7 @@ import { draftNotice, draftPush, formatAmountCs, formatDateCs, overduePush, owne
 const definition: AlertDefinition = {
   active: true,
   counterparty: "Nájemce A",
+  tenantEmail: "a@example.com",
   itemSubtype: "Nájemné",
   amount: 15000,
   period: "monthly",
@@ -46,7 +47,7 @@ describe("overdue e-mails", () => {
   it("says when the receivable is not recorded and no e-mail address is known", () => {
     const body = ownerAlert(definition, { ...result, row: null }, { tenantEmail: null, spreadsheetUrl: "u" }).body;
     expect(body).toContain("chybí, takže úhradu nelze ověřit");
-    expect(body).toContain("chybí jeho e-mailová adresa");
+    expect(body).toContain("v listu „Upozornění“ ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
   });
 
   it("drafts a polite reminder for the tenant", () => {

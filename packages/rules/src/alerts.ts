@@ -13,6 +13,8 @@ export const ALERTS = {
   headers: {
     active: "Aktivní",
     counterparty: "Odběratel",
+    // The tenant's address for the reminder draft (ADR-0009). May be empty: then no draft is made.
+    tenantEmail: "E-mail nájemce",
     itemSubtype: "Typ pohledávky",
     amount: "Částka",
     period: "Opakování",
@@ -24,11 +26,12 @@ export const ALERTS = {
   },
 } as const;
 export type AlertKey = keyof typeof ALERTS.headers;
-export const ALERT_COLUMN_ORDER: AlertKey[] = ["active", "counterparty", "itemSubtype", "amount", "period", "dueDay", "dueMonth", "graceDays", "lastAlertedPeriod", "note"];
+export const ALERT_COLUMN_ORDER: AlertKey[] = ["active", "counterparty", "tenantEmail", "itemSubtype", "amount", "period", "dueDay", "dueMonth", "graceDays", "lastAlertedPeriod", "note"];
 
-// Tenant e-mail addresses: column K of "Seznamy", on the same row as the tenant's name in the named
-// range of tenants (odběratelé).
-export const TENANT_EMAILS = { sheetName: "Seznamy", column: "K", namesRangeName: "bereich__odberatelia" } as const;
+// A plausible e-mail address: something@domain.tld, without spaces. Gmail checks the rest.
+export function isEmailAddress(text: unknown): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeHeader(text));
+}
 
 export const PERIODS = { monthly: "měsíčně", quarterly: "čtvrtletně", yearly: "ročně" } as const;
 export type Period = keyof typeof PERIODS;
@@ -107,6 +110,8 @@ export function readReceivables(
 export type AlertDefinition = {
   active: boolean;
   counterparty: string;
+  // Empty when unknown; then the daily check makes no draft to the tenant.
+  tenantEmail: string;
   itemSubtype: string;
   amount: number | null;
   period: Period;
@@ -176,6 +181,7 @@ export function proposeRecurring(rows: readonly ReceivableRow[]): Proposal[] {
     proposals.push({
       active: true,
       counterparty: first.counterparty,
+      tenantEmail: "",
       itemSubtype: first.itemSubtype,
       amount,
       period,
@@ -196,46 +202,52 @@ export function proposeRecurring(rows: readonly ReceivableRow[]): Proposal[] {
 
 export const DEFAULT_DUE_DAY = 15;
 
-// Proposals for the alerts view: every recurring series, plus at least one proposal for each tenant
-// that has neither a saved definition nor a recurring series. Such a fallback starts from the
-// tenant's latest receivable (its type, amount and due day), or, without any, from the default type
-// and due day; it is marked "low" so the owner checks it.
+// Proposals for the alerts view, only ever for the owner's receivables ("moje pohledávky"): `rows`
+// are what readReceivables returns, so liabilities (Závazek) never lead to a proposal, not even for
+// a counterparty that is also a tenant. Every recurring series not saved yet is proposed, plus one
+// starting point for each counterparty with receivables but neither a saved definition nor a
+// recurring series. That starting point takes the type, amount and due day from the counterparty's
+// latest receivable; it is marked "low" so the owner checks it. A proposal gets the tenant's e-mail
+// address from a saved definition of the same tenant, if there is one.
 export function proposeAlerts(options: {
   rows: readonly ReceivableRow[];
-  tenants: readonly string[];
-  saved: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype">[];
+  saved: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype" | "tenantEmail">[];
   defaultSubtype: string;
 }): Proposal[] {
   const savedKeys = new Set(options.saved.map((d) => `${d.counterparty}\u0000${d.itemSubtype}`));
   const savedTenants = new Set(options.saved.map((d) => d.counterparty));
+  const emailOf = (tenant: string) => options.saved.find((d) => d.counterparty === tenant && d.tenantEmail)?.tenantEmail ?? "";
   const recurring = proposeRecurring(options.rows).filter((p) => !savedKeys.has(`${p.counterparty}\u0000${p.itemSubtype}`));
   const covered = new Set([...savedTenants, ...recurring.map((p) => p.counterparty)]);
-  const tenants = [...new Set([...options.tenants, ...options.rows.map((r) => r.counterparty)])].filter((t) => t && !covered.has(t));
+  const tenants = [...new Set(options.rows.map((r) => r.counterparty))].filter((t) => t && !covered.has(t));
 
   const fallbacks = tenants.map((tenant): Proposal => {
     const own = options.rows.filter((r) => r.counterparty === tenant);
     const dated = own.filter((r) => r.dueDate !== null).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
-    const latest = dated.at(-1) ?? own.at(-1) ?? null;
+    const latest = dated.at(-1) ?? own.at(-1)!;
     const subtype = mode(own.map((r) => r.itemSubtype).filter(Boolean)) ?? options.defaultSubtype;
     return {
       active: true,
       counterparty: tenant,
+      tenantEmail: "",
       itemSubtype: subtype,
-      amount: latest?.amount ?? null,
+      amount: latest.amount,
       period: "monthly",
-      dueDay: latest?.dueDate ? parts(latest.dueDate).day : DEFAULT_DUE_DAY,
+      dueDay: latest.dueDate ? parts(latest.dueDate).day : DEFAULT_DUE_DAY,
       dueMonth: null,
       graceDays: DEFAULT_GRACE_DAYS,
       lastAlertedPeriod: "",
       note: "",
       occurrences: dated.length,
       firstDueDate: dated[0]?.dueDate ?? null,
-      lastDueDate: latest?.dueDate ?? null,
+      lastDueDate: latest.dueDate,
       unpaidCount: own.filter((r) => !r.paid).length,
       confidence: "low",
     };
   });
-  return [...recurring, ...fallbacks].sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+  return [...recurring, ...fallbacks]
+    .map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) }))
+    .sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
 }
 
 // Checks a period key against the definition's repetition: "2026-04", "2026-Q2" or "2026".
@@ -328,6 +340,7 @@ export function readDefinitions(headerRow: readonly unknown[], dataRows: readonl
       rowNumber: ALERTS.headerRowNumber + 1 + i,
       active: parsePaid(row[c.active.index]),
       counterparty,
+      tenantEmail: normalizeHeader(row[c.tenantEmail.index]),
       itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
       amount: parseAmount(row[c.amount.index]),
       period,
@@ -357,6 +370,7 @@ export function definitionToRow(d: AlertDefinition): (string | number)[] {
   const values: Record<AlertKey, string | number> = {
     active: d.active ? "ano" : "ne",
     counterparty: d.counterparty,
+    tenantEmail: d.tenantEmail,
     itemSubtype: d.itemSubtype,
     amount: d.amount ?? "",
     period: PERIODS[d.period],
@@ -370,3 +384,93 @@ export function definitionToRow(d: AlertDefinition): (string | number)[] {
 }
 
 export const ALERT_HEADER_ROW = ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]);
+
+// One definition as a row for an "Upozornění" sheet with the given header row: each value under its
+// own header, so a sheet whose columns the owner moved or added later (e.g. "E-mail nájemce" at the
+// end) gets every value in the right column. Null when the sheet lacks a column.
+export function definitionToSheetRow(headerRow: readonly unknown[], d: AlertDefinition): (string | number)[] | null {
+  const lookup = findColumns(headerRow, ALERTS.headers);
+  if (!lookup.ok) return null;
+  const values = definitionToRow(d);
+  const row: (string | number)[] = Array.from({ length: Math.max(...ALERT_COLUMN_ORDER.map((k) => lookup.columns[k].number)) }, () => "");
+  ALERT_COLUMN_ORDER.forEach((key, i) => (row[lookup.columns[key].index] = values[i]!));
+  return row;
+}
+
+// The form fields of a definition as the owner typed them (numbers as text).
+export type DefinitionInput = {
+  active: boolean;
+  counterparty: string;
+  tenantEmail: string;
+  itemSubtype: string;
+  amount: string;
+  period: Period;
+  dueDay: string;
+  dueMonth: string;
+  graceDays: string;
+  lastAlertedPeriod: string;
+  note: string;
+};
+
+export type DefinitionError =
+  | { code: "required" }
+  | { code: "number"; min: number; max: number }
+  | { code: "amount" }
+  | { code: "email" }
+  | { code: "period-format"; period: Period }
+  | { code: "duplicate"; tenant: string; type: string };
+
+export const DUE_DAY_RANGE = { min: 1, max: 31 } as const;
+export const DUE_MONTH_RANGE = { min: 1, max: 12 } as const;
+export const GRACE_DAYS_RANGE = { min: 0, max: 60 } as const;
+
+function wholeNumber(text: string, range: { min: number; max: number }): number | null {
+  const value = parseAmount(text);
+  return value !== null && Number.isInteger(value) && value >= range.min && value <= range.max ? value : null;
+}
+
+// Checks a definition the owner entered, in the app's form or in a proposal: required fields,
+// numbers in range, the e-mail address, the period key matching the repetition, and no second
+// definition for the same tenant and type among `existing` (except the row being edited).
+export function parseDefinitionInput(
+  input: DefinitionInput,
+  existing: readonly (Pick<AlertDefinition, "counterparty" | "itemSubtype"> & { rowNumber: number })[] = [],
+  ownRowNumber: number | null = null,
+): { ok: true; definition: AlertDefinition } | { ok: false; errors: Partial<Record<keyof DefinitionInput, DefinitionError>> } {
+  const errors: Partial<Record<keyof DefinitionInput, DefinitionError>> = {};
+  const counterparty = normalizeHeader(input.counterparty);
+  const tenantEmail = normalizeHeader(input.tenantEmail);
+  const itemSubtype = normalizeHeader(input.itemSubtype);
+  const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
+  const dueDay = wholeNumber(input.dueDay, DUE_DAY_RANGE);
+  const dueMonth = input.period === "monthly" ? null : wholeNumber(input.dueMonth, DUE_MONTH_RANGE);
+  const graceDays = wholeNumber(input.graceDays, GRACE_DAYS_RANGE);
+  const lastAlertedPeriod = input.lastAlertedPeriod.trim();
+  if (!counterparty) errors.counterparty = { code: "required" };
+  if (tenantEmail && !isEmailAddress(tenantEmail)) errors.tenantEmail = { code: "email" };
+  if (!itemSubtype) errors.itemSubtype = { code: "required" };
+  if (input.amount.trim() !== "" && amount === null) errors.amount = { code: "amount" };
+  if (dueDay === null) errors.dueDay = { code: "number", ...DUE_DAY_RANGE };
+  if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", ...DUE_MONTH_RANGE };
+  if (graceDays === null) errors.graceDays = { code: "number", ...GRACE_DAYS_RANGE };
+  if (lastAlertedPeriod && !isPeriodKey(input.period, lastAlertedPeriod)) errors.lastAlertedPeriod = { code: "period-format", period: input.period };
+  const duplicate = existing.some((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== ownRowNumber);
+  if (counterparty && itemSubtype && duplicate) errors.counterparty = { code: "duplicate", tenant: counterparty, type: itemSubtype };
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    definition: {
+      active: input.active,
+      counterparty,
+      tenantEmail,
+      itemSubtype,
+      amount,
+      period: input.period,
+      dueDay: dueDay!,
+      dueMonth,
+      graceDays: graceDays!,
+      lastAlertedPeriod,
+      note: input.note.trim(),
+    },
+  };
+}

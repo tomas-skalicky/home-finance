@@ -33,6 +33,9 @@ test("checks due dates and amounts of receivables", async ({ page, app, sheets, 
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
   await expect(page.getByText("1 řádek s chybou")).toBeVisible();
+  // Row 7 is on the first page; "Jen řádky s chybou" brings it to the only page.
+  await expect(row(page, 7)).toHaveCount(0);
+  await page.getByLabel("Jen řádky s chybou").check();
   await expect(row(page, 7).locator("td.issues li")).toHaveText(["Splatnost: „zítra“ není datum."]);
 });
 

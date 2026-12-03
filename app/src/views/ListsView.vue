@@ -1,0 +1,277 @@
+<script setup lang="ts">
+// The dropdown lists in "Seznamy": each list is a single-column named range (bereich__…). The owner
+// picks a list and adds, renames or deletes its items, a page at a time (the last page of 10 items
+// first). Only the cells of that named range change, so the other lists in the sheet stay as they
+// are, and every dropdown that points at the range offers the new items at once. What is allowed
+// comes from @home-finance/rules (listItemIssue, canDeleteListItem).
+import { LISTS, canDeleteListItem, columnNumberToLetter, listItemIssue } from "@home-finance/rules";
+import { computed, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import Pager from "../components/Pager.vue";
+import SessionError from "../components/SessionError.vue";
+import { type NamedRange, SheetsApiError, a1Range, batchUpdate, getNamedRanges, getValues, updateCells } from "../google/sheets";
+import { usePagination } from "../pagination";
+import { useSession } from "../session";
+
+defineProps<{ title: string }>();
+
+const { t } = useI18n();
+const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+
+// A list: its named range, with 1-based rows and column. `cells` are all cells of the range, so an
+// empty cell inside it can take a new item; `items` are the filled ones.
+type List = { range: NamedRange; sheetId: number; column: number; firstRow: number; lastRow: number };
+type Item = { rowNumber: number; value: string };
+
+const lists = ref<List[] | null>(null);
+const chosenName = ref("");
+const chosen = computed(() => lists.value?.find((l) => l.range.name === chosenName.value) ?? null);
+const cells = ref<string[]>([]);
+const items = computed<Item[]>(() =>
+  cells.value.flatMap((value, i) => (value.trim() === "" ? [] : [{ rowNumber: (chosen.value?.firstRow ?? 0) + i, value }])),
+);
+const pagination = usePagination(items);
+
+const problem = ref<string | null>(null);
+const status = ref<string | null>(null);
+const newItem = ref("");
+const newItemError = ref<string | null>(null);
+const renaming = ref<{ item: Item; value: string; error: string | null } | null>(null);
+const confirmDelete = ref<Item | null>(null);
+
+const values = () => items.value.map((i) => i.value);
+const cellAddress = (list: List, rowNumber: number) => a1Range(LISTS.sheetName, `${columnNumberToLetter(list.column)}${rowNumber}`);
+const rangeAddress = (list: List) => a1Range(LISTS.sheetName, `${columnNumberToLetter(list.column)}${list.firstRow}:${columnNumberToLetter(list.column)}${list.lastRow}`);
+
+function issueText(issue: "empty" | "duplicate", value: string): string {
+  return issue === "empty" ? t("lists.empty") : t("lists.duplicate", { item: value.trim() });
+}
+
+async function readCells(list: List): Promise<string[]> {
+  const rows = await withToken((accessToken) => getValues(accessToken, spreadsheet.value!.id, rangeAddress(list)));
+  return Array.from({ length: list.lastRow - list.firstRow + 1 }, (_, i) => String(rows[i]?.[0] ?? ""));
+}
+
+function load(keepStatus = false) {
+  if (!ready.value || !spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  return run(async () => {
+    problem.value = null;
+    if (!keepStatus) status.value = null;
+    const { sheets, namedRanges } = await withToken((accessToken) => getNamedRanges(accessToken, id));
+    const sheet = sheets.find((s) => s.title === LISTS.sheetName);
+    if (!sheet) {
+      lists.value = [];
+      problem.value = t("list.missingSheet", { sheet: LISTS.sheetName });
+      return;
+    }
+    // Single-column ranges with a known end; the API leaves out start indexes that are 0.
+    lists.value = namedRanges
+      .filter((r) => (r.range.sheetId ?? 0) === sheet.sheetId && r.range.endRowIndex !== undefined && r.range.endColumnIndex !== undefined)
+      .filter((r) => r.range.endColumnIndex! - (r.range.startColumnIndex ?? 0) === 1)
+      .map((r) => ({ range: r, sheetId: sheet.sheetId, column: (r.range.startColumnIndex ?? 0) + 1, firstRow: (r.range.startRowIndex ?? 0) + 1, lastRow: r.range.endRowIndex! }))
+      .sort((a, b) => a.range.name.localeCompare(b.range.name));
+    if (!chosen.value) chosenName.value = lists.value[0]?.range.name ?? "";
+    cells.value = chosen.value ? await readCells(chosen.value) : [];
+  });
+}
+
+// Runs a change only if the list still holds what the owner saw; otherwise asks to reload.
+function change(action: (list: List) => Promise<string>) {
+  const list = chosen.value;
+  if (!list) return;
+  const seen = [...cells.value];
+  void run(async () => {
+    status.value = null;
+    try {
+      const current = await readCells(list);
+      if (JSON.stringify(current.map((c) => c.trim())) !== JSON.stringify(seen.map((c) => c.trim()))) {
+        problem.value = t("lists.conflict");
+        return;
+      }
+      const done = await action(list);
+      renaming.value = null;
+      confirmDelete.value = null;
+      newItem.value = "";
+      await load(true);
+      status.value = done;
+    } catch (e) {
+      if (e instanceof SheetsApiError && e.status === 400) {
+        problem.value = t("lists.conflict");
+        return;
+      }
+      throw e;
+    }
+  });
+}
+
+function add() {
+  const value = newItem.value.trim();
+  const issue = listItemIssue(values(), value);
+  newItemError.value = issue ? issueText(issue, value) : null;
+  if (issue) return;
+  change(async (list) => {
+    const id = spreadsheet.value!.id;
+    // An empty cell after the last item, inside the range, takes the item; otherwise the range
+    // grows by one cell, pushing only the cells below it in this column down.
+    const lastFilled = cells.value.reduce((last, c, i) => (c.trim() === "" ? last : i), -1);
+    let rowNumber = list.firstRow + lastFilled + 1;
+    if (rowNumber > list.lastRow) {
+      rowNumber = list.lastRow + 1;
+      const cell = { sheetId: list.sheetId, startRowIndex: list.lastRow, endRowIndex: list.lastRow + 1, startColumnIndex: list.column - 1, endColumnIndex: list.column };
+      await withToken((accessToken) =>
+        batchUpdate(accessToken, id, [
+          { insertRange: { range: cell, shiftDimension: "ROWS" } },
+          {
+            updateNamedRange: {
+              namedRange: { namedRangeId: list.range.namedRangeId, name: list.range.name, range: { ...list.range.range, sheetId: list.sheetId, endRowIndex: list.lastRow + 1 } },
+              fields: "range",
+            },
+          },
+        ]),
+      );
+    }
+    // RAW: an item is text, also when it looks like a number or a date.
+    await withToken((accessToken) => updateCells(accessToken, id, [{ range: cellAddress(list, rowNumber), value }], "RAW"));
+    return t("lists.added", { item: value });
+  });
+}
+
+function startRename(item: Item) {
+  confirmDelete.value = null;
+  status.value = null;
+  renaming.value = { item, value: item.value, error: null };
+}
+
+function rename() {
+  const state = renaming.value;
+  if (!state) return;
+  const value = state.value.trim();
+  const issue = listItemIssue(values(), value, items.value.findIndex((i) => i.rowNumber === state.item.rowNumber));
+  state.error = issue ? issueText(issue, value) : null;
+  if (issue) return;
+  change(async (list) => {
+    await withToken((accessToken) => updateCells(accessToken, spreadsheet.value!.id, [{ range: cellAddress(list, state.item.rowNumber), value }], "RAW"));
+    return t("lists.renamed", { old: state.item.value, item: value });
+  });
+}
+
+function startDelete(item: Item) {
+  renaming.value = null;
+  status.value = null;
+  problem.value = canDeleteListItem(values()) ? null : t("lists.lastItem");
+  confirmDelete.value = problem.value ? null : item;
+}
+
+function remove() {
+  const item = confirmDelete.value;
+  if (!item) return;
+  change(async (list) => {
+    // The cells below move up in this column only; Sheets shrinks the named range by the cell.
+    const cell = { sheetId: list.sheetId, startRowIndex: item.rowNumber - 1, endRowIndex: item.rowNumber, startColumnIndex: list.column - 1, endColumnIndex: list.column };
+    await withToken((accessToken) => batchUpdate(accessToken, spreadsheet.value!.id, [{ deleteRange: { range: cell, shiftDimension: "ROWS" } }]));
+    return t("lists.deleted", { item: item.value });
+  });
+}
+
+function choose() {
+  renaming.value = null;
+  confirmDelete.value = null;
+  newItemError.value = null;
+  pagination.goLast();
+  void load();
+}
+
+watch(
+  [() => token.value !== null, spreadsheetVersion],
+  () => {
+    chosenName.value = "";
+    choose();
+  },
+  { immediate: true },
+);
+</script>
+
+<template>
+  <h2>{{ title }}</h2>
+
+  <SessionError v-if="!ready" :error="error" />
+  <p v-if="!ready" class="hint">
+    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
+  </p>
+
+  <template v-else>
+    <p class="hint">{{ t("lists.intro") }}</p>
+    <div class="toolbar">
+      <label class="choice">
+        {{ t("lists.choose") }}
+        <select v-model="chosenName" :disabled="busy || !lists?.length" @change="choose">
+          <option v-for="list in lists ?? []" :key="list.range.name" :value="list.range.name">{{ list.range.name }}</option>
+        </select>
+      </label>
+      <button type="button" :disabled="busy" @click="load()">{{ t("common.reload") }}</button>
+    </div>
+
+    <p v-if="status" class="ok" role="status">{{ status }}</p>
+    <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
+    <SessionError :error="error" />
+    <p v-if="problem" class="error" role="alert">{{ problem }}</p>
+    <p v-if="lists !== null && lists.length === 0 && !problem" class="hint">{{ t("lists.none") }}</p>
+
+    <template v-if="chosen">
+      <form class="add-row" novalidate @submit.prevent="add">
+        <div class="fields">
+          <label>
+            <span>{{ t("lists.newItem") }}</span>
+            <input v-model="newItem" type="text" :disabled="busy" :aria-invalid="newItemError ? 'true' : undefined" />
+            <small v-if="newItemError" class="error">{{ newItemError }}</small>
+          </label>
+        </div>
+        <p class="actions">
+          <button type="submit" :disabled="busy">{{ t("lists.add") }}</button>
+        </p>
+      </form>
+
+      <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
+        <p>{{ t("lists.confirmDelete", { item: confirmDelete.value }) }}</p>
+        <p class="actions">
+          <button type="button" class="danger" :disabled="busy" @click="remove">{{ t("list.delete") }}</button>
+          <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
+        </p>
+      </div>
+
+      <p class="hint">{{ t("lists.count", items.length) }}</p>
+      <div v-if="items.length > 0" class="table-wrap">
+        <table class="sheet">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">{{ t("lists.item") }}</th>
+              <th scope="col">{{ t("list.actions") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in pagination.visible.value" :key="item.rowNumber">
+              <td class="hint">{{ item.rowNumber }}</td>
+              <td>
+                <form v-if="renaming?.item.rowNumber === item.rowNumber" class="rename" novalidate @submit.prevent="rename">
+                  <input v-model="renaming.value" type="text" :aria-label="t('lists.rename')" :aria-invalid="renaming.error ? 'true' : undefined" />
+                  <button type="submit" :disabled="busy">{{ t("common.save") }}</button>
+                  <button type="button" :disabled="busy" @click="renaming = null">{{ t("common.cancel") }}</button>
+                  <small v-if="renaming.error" class="error">{{ renaming.error }}</small>
+                  <small v-else class="hint">{{ t("lists.renameHint") }}</small>
+                </form>
+                <template v-else>{{ item.value }}</template>
+              </td>
+              <td class="row-actions">
+                <button type="button" :disabled="busy" @click="startRename(item)">{{ t("lists.rename") }}</button>
+                <button type="button" :disabled="busy" @click="startDelete(item)">{{ t("list.delete") }}</button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <Pager v-if="items.length > 0" :pagination="pagination" :label="t('lists.pager')" />
+    </template>
+  </template>
+</template>

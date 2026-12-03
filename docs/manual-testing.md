@@ -54,18 +54,23 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 
 **Records**
 - [ ] [SCN-LIST] "Příjmy a výdaje": 6 demo rows, dates and amounts formatted in Czech. Search "nájemné": "Zobrazeno 2 z 6".
+- [ ] [SCN-PAGINATION] "Pohledávky a závazky": "12 řádků", the table shows sheet rows 9–18 and "Stránka 2 z 2 (3–12 z 12)". "‹" shows rows 7–8; "Na stránku" 20 shows all 12. Search "nájemné": the matches start again on their last page.
 - [ ] [SCN-SHEET-STRUCTURE] In a copy of the demo, rename the header "Popis transakce": the list says "V listu „Příjmy a výdaje“ chybí sloupce: Popis transakce."
 - [ ] [SCN-VALIDATE-DATA] "Kontrola dat: všechny řádky odpovídají pravidlům." Then type "PD" into the tax category of an expense row directly in the sheet, reload: "1 řádek s chybou", the row is marked with the reasons, "Jen řádky s chybou" shows only it.
 - [ ] [SCN-ADD-ROW] "Přidat řádek": dependent fields are locked until the previous one is chosen; saving empty says "Vyberte hodnotu."; a saved row appears at the end and its cells in the sheet have the matching dropdowns.
 - [ ] [SCN-EDIT-ROW] "Upravit" on a row: the chain is prefilled; change the transaction type and the note, save: "Řádek … byl uložen." Put a formula into a cell of that row first: the field is read-only and the formula stays. Change the row in the sheet while the form is open, then save: "Řádek … se mezitím změnil…", nothing written.
 - [ ] [SCN-DELETE-ROW] "Smazat" → confirmation → "Zrušit" keeps the row; confirm: "Řádek … byl smazán.", rows below moved up.
+- [ ] [SCN-OTHER-SHEETS] Add a sheet "Nájemní smlouvy" with a header in row 1 and two rows, one column with a dropdown (Data → Data validation). "Další listy" offers only that sheet; add a row (the dropdown column offers its list), edit it, delete it, and check the sheet each time. Enter header row 0: "Zadejte číslo řádku od 1."
 - [ ] [SCN-ONEDIT] Directly in the sheet (spreadsheet with the Apps Script), change "Druh dokladu" of a row: the tax category and transaction type are cleared and get the right lists.
 
+**Lists**
+- [ ] [SCN-LISTS-EDIT] "Seznamy" → list "bereich__typy_pohladavok": add "Kauce" (in the sheet the named range now ends one row lower, other columns unchanged); add "služby": "Položka „služby“ už v seznamu je."; rename "Služby"; delete "Vyúčtování" (cells below move up). In "Pohledávky a závazky" → "Přidat řádek" → "Pohledávka": the type dropdown offers "Kauce". Deleting the only item of "bereich__danovy_zavierkovy": "Seznam musí mít aspoň jednu položku."
+
 **Overdue receivables**
-- [ ] [SCN-ALERT-PROPOSE] "Upozornění": a proposal for each of the three demo tenants: A and B from their monthly rents, C "návrh k doplnění" from its single receivable.
-- [ ] [SCN-ALERT-ADD] "Přidat upozornění": fill every field, choose "čtvrtletně", enter due month 13 and period "2026-04": both are refused; correct them, save: the row in "Upozornění" holds exactly the entered values, the period as text. A second definition for the same tenant and type is refused.
+- [ ] [SCN-ALERT-PROPOSE] "Upozornění": a proposal for each of the three demo tenants with receivables: A and B from their monthly rents, C "návrh k doplnění" from its single receivable. None for "Nájemce D (demo)", whom the owner only owes a deposit. The "E-mail nájemce" fields are empty until a definition of that tenant is saved with an address.
+- [ ] [SCN-ALERT-ADD] "Přidat upozornění": fill every field, choose "čtvrtletně", enter due month 13, period "2026-04" and e-mail "najemce(at)example.com": all three are refused; correct them, save: the row in "Upozornění" holds exactly the entered values, the period as text. A second definition for the same tenant and type is refused.
 - [ ] [SCN-ALERT-EDIT] "Upravit" on a saved definition: change the amount, grace days, "Upozorněno za období" and note; save: the row in the sheet and the status below the definition change accordingly.
-- [ ] [SCN-ALERT-SAVE] Tick both, save: "Uloženo: 2"; a sheet "Upozornění" exists with two rows; each shows today's status. Enter due day 40: "Zadejte celé číslo od 1 do 31."
+- [ ] [SCN-ALERT-SAVE] Enter an address for A, tick A and B, save: "Uloženo: 2"; a sheet "Upozornění" exists with two rows, A's address in "E-mail nájemce"; each shows today's status and A's address, B "E-mail nájemce chybí…". Enter due day 40: "Zadejte celé číslo od 1 do 31." In a copy whose "Upozornění" lacks the column "E-mail nájemce": the app names it, "Doplnit chybějící sloupce" adds it at the end.
 - [ ] [SCN-ALERT-MANAGE] "Vypnout" → "neaktivní", the sheet says "ne"; "Smazat" → confirmation → the definition is gone.
 - [ ] [SCN-OVERDUE-CHECK] The status shown under each saved definition matches the table: an unpaid receivable after due date + grace days is "… dní po splatnosti".
 - [ ] [SCN-OVERDUE-NOTIFY] See [Apps Script](#apps-script) below.
@@ -88,9 +93,10 @@ The script is bound to the real spreadsheet, so test on a **copy**: in Google Sh
 2. [SCN-ONEDIT] Edit the type columns in the copy and watch the dependent dropdowns change.
 3. [SCN-OVERDUE-NOTIFY] In the copy, save alert definitions with the app, make one receivable unpaid and past due + grace days. In the Apps Script editor, run `checkOverdueReceivables`. Expected:
    - an e-mail "Platba po splatnosti: …",
-   - a draft in Gmail to the tenant's address from "Seznamy" K (not sent),
+   - a draft in Gmail to the address in the definition's "E-mail nájemce" (not sent); an address in "Seznamy" K is ignored,
    - a second e-mail "Koncept e-mailu nájemci připraven: …",
    - "Upozorněno za období" filled in; running again sends nothing new.
+   - With "E-mail nájemce" empty or "x(at)y": no draft, and the alert says the address is missing in that column. Without the column: "Kontrola plateb po splatnosti neproběhla … nemá sloupce: E-mail nájemce."
 4. [SCN-PUSH] Set up push as described in [push notifications](push-notifications.md) and run `sendTestNotification`: "✅ Test upozornění" from the bot in Telegram. Then clear "Upozorněno za období" and run `checkOverdueReceivables` again: a message "⚠️ Platba po splatnosti" without names or amounts, whose button opens the spreadsheet, and a silent "✉️ Koncept připomenutí připraven" whose button opens the draft.
 5. Delete the test drafts in Gmail, and switch the copy's trigger off if you installed one.
 

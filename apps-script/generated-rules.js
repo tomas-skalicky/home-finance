@@ -28,18 +28,24 @@ var HomeFinanceRules = (() => {
     ALERT_HEADER_ROW: () => ALERT_HEADER_ROW,
     DEFAULT_DUE_DAY: () => DEFAULT_DUE_DAY,
     DEFAULT_GRACE_DAYS: () => DEFAULT_GRACE_DAYS,
+    DEFAULT_HEADER_ROW_NUMBER: () => DEFAULT_HEADER_ROW_NUMBER,
     DEPENDENT_SHEETS: () => DEPENDENT_SHEETS,
+    DUE_DAY_RANGE: () => DUE_DAY_RANGE,
+    DUE_MONTH_RANGE: () => DUE_MONTH_RANGE,
+    GRACE_DAYS_RANGE: () => GRACE_DAYS_RANGE,
     INCOME_EXPENSES: () => INCOME_EXPENSES,
+    LISTS: () => LISTS,
     PERIODS: () => PERIODS,
     RECEIVABLE: () => RECEIVABLE,
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
-    TENANT_EMAILS: () => TENANT_EMAILS,
     addDays: () => addDays,
+    canDeleteListItem: () => canDeleteListItem,
     checkOverdue: () => checkOverdue,
     columnNumberToLetter: () => columnNumberToLetter,
     daysBetween: () => daysBetween,
     daysInMonth: () => daysInMonth,
     definitionToRow: () => definitionToRow,
+    definitionToSheetRow: () => definitionToSheetRow,
     detectExtraColumns: () => detectExtraColumns,
     draftNotice: () => draftNotice,
     draftPush: () => draftPush,
@@ -50,8 +56,10 @@ var HomeFinanceRules = (() => {
     formatDateCs: () => formatDateCs,
     fromSheetsSerial: () => fromSheetsSerial,
     incomeExpensesChanges: () => incomeExpensesChanges,
+    isEmailAddress: () => isEmailAddress,
     isIsoDate: () => isIsoDate,
     isPeriodKey: () => isPeriodKey,
+    listItemIssue: () => listItemIssue,
     monthIndex: () => monthIndex,
     namedRangesFor: () => namedRangesFor,
     normalizeHeader: () => normalizeHeader,
@@ -59,6 +67,7 @@ var HomeFinanceRules = (() => {
     ownerAlert: () => ownerAlert,
     parseAmount: () => parseAmount,
     parseDate: () => parseDate,
+    parseDefinitionInput: () => parseDefinitionInput,
     parsePaid: () => parsePaid,
     parts: () => parts,
     periodFromText: () => periodFromText,
@@ -219,6 +228,11 @@ var HomeFinanceRules = (() => {
       }
     ]
   };
+  var LISTS = {
+    sheetName: "Seznamy",
+    headerRowNumber: 1
+  };
+  var DEFAULT_HEADER_ROW_NUMBER = 1;
 
   // packages/rules/src/alerts.ts
   var RECEIVABLE = "Pohledávka";
@@ -228,6 +242,8 @@ var HomeFinanceRules = (() => {
     headers: {
       active: "Aktivní",
       counterparty: "Odběratel",
+      // The tenant's address for the reminder draft (ADR-0009). May be empty: then no draft is made.
+      tenantEmail: "E-mail nájemce",
       itemSubtype: "Typ pohledávky",
       amount: "Částka",
       period: "Opakování",
@@ -238,8 +254,10 @@ var HomeFinanceRules = (() => {
       note: "Poznámka"
     }
   };
-  var ALERT_COLUMN_ORDER = ["active", "counterparty", "itemSubtype", "amount", "period", "dueDay", "dueMonth", "graceDays", "lastAlertedPeriod", "note"];
-  var TENANT_EMAILS = { sheetName: "Seznamy", column: "K", namesRangeName: "bereich__odberatelia" };
+  var ALERT_COLUMN_ORDER = ["active", "counterparty", "tenantEmail", "itemSubtype", "amount", "period", "dueDay", "dueMonth", "graceDays", "lastAlertedPeriod", "note"];
+  function isEmailAddress(text) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeHeader(text));
+  }
   var PERIODS = { monthly: "měsíčně", quarterly: "čtvrtletně", yearly: "ročně" };
   var MONTHS_PER_PERIOD = { monthly: 1, quarterly: 3, yearly: 12 };
   function periodFromText(text) {
@@ -325,6 +343,7 @@ var HomeFinanceRules = (() => {
       proposals.push({
         active: true,
         counterparty: first.counterparty,
+        tenantEmail: "",
         itemSubtype: first.itemSubtype,
         amount,
         period,
@@ -346,33 +365,35 @@ var HomeFinanceRules = (() => {
   function proposeAlerts(options) {
     const savedKeys = new Set(options.saved.map((d) => `${d.counterparty}\0${d.itemSubtype}`));
     const savedTenants = new Set(options.saved.map((d) => d.counterparty));
+    const emailOf = (tenant) => options.saved.find((d) => d.counterparty === tenant && d.tenantEmail)?.tenantEmail ?? "";
     const recurring = proposeRecurring(options.rows).filter((p) => !savedKeys.has(`${p.counterparty}\0${p.itemSubtype}`));
     const covered = /* @__PURE__ */ new Set([...savedTenants, ...recurring.map((p) => p.counterparty)]);
-    const tenants = [.../* @__PURE__ */ new Set([...options.tenants, ...options.rows.map((r) => r.counterparty)])].filter((t) => t && !covered.has(t));
+    const tenants = [...new Set(options.rows.map((r) => r.counterparty))].filter((t) => t && !covered.has(t));
     const fallbacks = tenants.map((tenant) => {
       const own = options.rows.filter((r) => r.counterparty === tenant);
       const dated = own.filter((r) => r.dueDate !== null).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-      const latest = dated.at(-1) ?? own.at(-1) ?? null;
+      const latest = dated.at(-1) ?? own.at(-1);
       const subtype = mode(own.map((r) => r.itemSubtype).filter(Boolean)) ?? options.defaultSubtype;
       return {
         active: true,
         counterparty: tenant,
+        tenantEmail: "",
         itemSubtype: subtype,
-        amount: latest?.amount ?? null,
+        amount: latest.amount,
         period: "monthly",
-        dueDay: latest?.dueDate ? parts(latest.dueDate).day : DEFAULT_DUE_DAY,
+        dueDay: latest.dueDate ? parts(latest.dueDate).day : DEFAULT_DUE_DAY,
         dueMonth: null,
         graceDays: DEFAULT_GRACE_DAYS,
         lastAlertedPeriod: "",
         note: "",
         occurrences: dated.length,
         firstDueDate: dated[0]?.dueDate ?? null,
-        lastDueDate: latest?.dueDate ?? null,
+        lastDueDate: latest.dueDate,
         unpaidCount: own.filter((r) => !r.paid).length,
         confidence: "low"
       };
     });
-    return [...recurring, ...fallbacks].sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+    return [...recurring, ...fallbacks].map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) })).sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
   }
   function isPeriodKey(period, key) {
     if (period === "monthly") return /^\d{4}-(0[1-9]|1[0-2])$/.test(key);
@@ -434,6 +455,7 @@ var HomeFinanceRules = (() => {
         rowNumber: ALERTS.headerRowNumber + 1 + i,
         active: parsePaid(row[c.active.index]),
         counterparty,
+        tenantEmail: normalizeHeader(row[c.tenantEmail.index]),
         itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
         amount: parseAmount(row[c.amount.index]),
         period,
@@ -457,6 +479,7 @@ var HomeFinanceRules = (() => {
     const values = {
       active: d.active ? "ano" : "ne",
       counterparty: d.counterparty,
+      tenantEmail: d.tenantEmail,
       itemSubtype: d.itemSubtype,
       amount: d.amount ?? "",
       period: PERIODS[d.period],
@@ -469,6 +492,59 @@ var HomeFinanceRules = (() => {
     return ALERT_COLUMN_ORDER.map((k) => values[k]);
   }
   var ALERT_HEADER_ROW = ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]);
+  function definitionToSheetRow(headerRow, d) {
+    const lookup2 = findColumns(headerRow, ALERTS.headers);
+    if (!lookup2.ok) return null;
+    const values = definitionToRow(d);
+    const row = Array.from({ length: Math.max(...ALERT_COLUMN_ORDER.map((k) => lookup2.columns[k].number)) }, () => "");
+    ALERT_COLUMN_ORDER.forEach((key, i) => row[lookup2.columns[key].index] = values[i]);
+    return row;
+  }
+  var DUE_DAY_RANGE = { min: 1, max: 31 };
+  var DUE_MONTH_RANGE = { min: 1, max: 12 };
+  var GRACE_DAYS_RANGE = { min: 0, max: 60 };
+  function wholeNumber(text, range) {
+    const value = parseAmount(text);
+    return value !== null && Number.isInteger(value) && value >= range.min && value <= range.max ? value : null;
+  }
+  function parseDefinitionInput(input, existing = [], ownRowNumber = null) {
+    const errors = {};
+    const counterparty = normalizeHeader(input.counterparty);
+    const tenantEmail = normalizeHeader(input.tenantEmail);
+    const itemSubtype = normalizeHeader(input.itemSubtype);
+    const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
+    const dueDay = wholeNumber(input.dueDay, DUE_DAY_RANGE);
+    const dueMonth = input.period === "monthly" ? null : wholeNumber(input.dueMonth, DUE_MONTH_RANGE);
+    const graceDays = wholeNumber(input.graceDays, GRACE_DAYS_RANGE);
+    const lastAlertedPeriod = input.lastAlertedPeriod.trim();
+    if (!counterparty) errors.counterparty = { code: "required" };
+    if (tenantEmail && !isEmailAddress(tenantEmail)) errors.tenantEmail = { code: "email" };
+    if (!itemSubtype) errors.itemSubtype = { code: "required" };
+    if (input.amount.trim() !== "" && amount === null) errors.amount = { code: "amount" };
+    if (dueDay === null) errors.dueDay = { code: "number", ...DUE_DAY_RANGE };
+    if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", ...DUE_MONTH_RANGE };
+    if (graceDays === null) errors.graceDays = { code: "number", ...GRACE_DAYS_RANGE };
+    if (lastAlertedPeriod && !isPeriodKey(input.period, lastAlertedPeriod)) errors.lastAlertedPeriod = { code: "period-format", period: input.period };
+    const duplicate = existing.some((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== ownRowNumber);
+    if (counterparty && itemSubtype && duplicate) errors.counterparty = { code: "duplicate", tenant: counterparty, type: itemSubtype };
+    if (Object.keys(errors).length > 0) return { ok: false, errors };
+    return {
+      ok: true,
+      definition: {
+        active: input.active,
+        counterparty,
+        tenantEmail,
+        itemSubtype,
+        amount,
+        period: input.period,
+        dueDay,
+        dueMonth,
+        graceDays,
+        lastAlertedPeriod,
+        note: input.note.trim()
+      }
+    };
+  }
 
   // packages/rules/src/dependentFields.ts
   function isEmpty(value) {
@@ -525,6 +601,18 @@ var HomeFinanceRules = (() => {
     return ranges;
   }
 
+  // packages/rules/src/lists.ts
+  function listItemIssue(items, value, ownIndex = null) {
+    const text = normalizeHeader(value);
+    if (text === "") return "empty";
+    const lower = text.toLocaleLowerCase("cs");
+    if (items.some((item, i) => i !== ownIndex && normalizeHeader(item).toLocaleLowerCase("cs") === lower)) return "duplicate";
+    return null;
+  }
+  function canDeleteListItem(items) {
+    return items.length > 1;
+  }
+
   // packages/rules/src/messages.ts
   function formatDateCs(date) {
     const { year, month, day } = parts(date);
@@ -541,7 +629,7 @@ var HomeFinanceRules = (() => {
   }
   function ownerAlert(definition, result, context) {
     const recorded = result.row ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a není označená jako uhrazená.` : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
-    const draft = context.tenantEmail ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.` : `Koncept e-mailu nájemci připravený není: v listu „Seznamy“ ve sloupci K chybí jeho e-mailová adresa.`;
+    const draft = context.tenantEmail ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.` : `Koncept e-mailu nájemci připravený není: v listu „${ALERTS.sheetName}“ ve sloupci „${ALERTS.headers.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
     return {
       subject: `Platba po splatnosti: ${definition.counterparty}, ${definition.itemSubtype} ${result.periodKey}`,
       body: [

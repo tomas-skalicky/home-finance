@@ -19,6 +19,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
 | [`docs/google-credentials.md`](docs/google-credentials.md) | Where the Google client ID, client secret, API key and project number are used: sequence diagram and setup checklist |
 | [`scripts/check-secrets.mjs`](scripts/check-secrets.mjs) | Blocks commits that contain real document IDs, secrets or personal data |
+| [`scripts/check-staged.mjs`](scripts/check-staged.mjs) | Blocks commits whose staged files Prettier would reformat or ESLint reports |
 
 ## Decisions
 
@@ -30,13 +31,18 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 - [ADR-0006](docs/adr/0006-overdue-receivable-alerts.md): alerts for overdue receivables
 - [ADR-0007](docs/adr/0007-push-notifications-via-ntfy.md): push notifications through ntfy (superseded by ADR-0008)
 - [ADR-0008](docs/adr/0008-push-notifications-via-telegram-bot.md): push notifications through a Telegram bot
+- [ADR-0011](docs/adr/0011-linting-and-formatting.md): linting with ESLint, formatting with Prettier
 
 ## Setup after cloning
 
-1. **Turn on the commit checks:**
+1. **Turn on the commit checks** (secret scan, and Prettier and ESLint on the staged files), and let `git blame` skip the formatting-only commits listed in `.git-blame-ignore-revs`:
 
    ```bash
    git config core.hooksPath .githooks
+   ```
+
+   ```bash
+   git config blame.ignoreRevsFile .git-blame-ignore-revs
    ```
 
 2. **Create `.denylist`** in the repository root, with one real ID or personal string per line: spreadsheet IDs, the Apps Script Script ID, tenant names, street names, email addresses, account numbers. Matching ignores case and diacritics. Git ignores the file, and the pre-commit hook refuses to run without it.
@@ -53,6 +59,8 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
    ```
 
    Then open `http://localhost:5173/home-finance/`. Fill in `app/.env` as described in [Google credentials](docs/google-credentials.md).
+
+   **Editor:** `.editorconfig` sets UTF-8, LF, two spaces and 160 characters for any editor. In VS Code, install the recommended extensions when asked (Vue, ESLint, Prettier, EditorConfig; listed in `.vscode/extensions.json`). `.vscode/settings.json` formats with Prettier on save. See [ADR-0011](docs/adr/0011-linting-and-formatting.md).
 
 5. **Android app (optional)** needs JDK 21 and the Android SDK (platform 36). Set `JAVA_HOME` and `ANDROID_HOME`, and set `VITE_WEB_APP_URL` in `app/.env` (see [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md)). Then:
 
@@ -82,7 +90,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 
    Then, once, in the Apps Script editor: run `installDailyOverdueCheck` and allow the access it asks for. It creates the daily check of overdue receivables ([ADR-0006](docs/adr/0006-overdue-receivable-alerts.md)).
 
-7. **Checks:** `npm run typecheck` and `npm test`. End-to-end tests: `npm run e2e`. Locally they use the installed Google Chrome; otherwise run `npx playwright install chromium` first. CI runs all of them and fails if `apps-script/generated-rules.js` is out of date.
+7. **Checks:** `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm test` (`npm run format` fixes the formatting; [ADR-0011](docs/adr/0011-linting-and-formatting.md)). End-to-end tests: `npm run e2e`. Locally they use the installed Google Chrome; otherwise run `npx playwright install chromium` first. CI runs all of them and fails if `apps-script/generated-rules.js` is out of date.
 
 ## Privacy
 

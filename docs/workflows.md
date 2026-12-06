@@ -35,6 +35,14 @@ flowchart LR
 
 CI fails when a generated file is out of date: the Apps Script rules bundle (`npm run build:apps-script`) and the [test matrix](test-matrix.md) (`npm run docs:test-matrix`). It also fails on code that Prettier would reformat or that ESLint reports ([ADR-0011](adr/0011-linting-and-formatting.md)); `npm run format` and `npm run lint -- --fix` fix most of it. Run `npm run verify` locally to get the same result before pushing.
 
+`main` is protected by the repository ruleset **Protect main** (Settings → Rules → Rulesets), with no bypass, the owner included:
+
+- Changes reach `main` only through a pull request, merged as a merge commit. No review approval is required, since the owner is the only reviewer.
+- The checks `test` and `e2e` (CI), `scan` (Secret scan) and `build` (Pages) must pass on the pull request's last commit, reported by GitHub Actions. The branch does not have to be up to date with `main` first.
+- Force pushes to `main` and deleting it are blocked.
+
+The security audit's own merge passes these rules too: the workflows it dispatches on the pull request branch report the same checks on the same commit.
+
 ## Scheduled dependency automation
 
 ### SCN-DEP-POLICY: Dependency policy

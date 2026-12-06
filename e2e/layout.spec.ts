@@ -12,6 +12,10 @@ test("no page overflows the screen sideways, also with a form open", async ({ pa
     ["Nemovitost", "Od", "Nájemné", "Stav"],
     ["Byt A (demo) s dlouhým názvem, který se nevejde na šířku telefonu", "1. 1. 2025", 15000, "platná"],
   ]);
+  // A list whose name is wider than a phone: a select is as wide as its longest option.
+  const namedRanges = sheets.spreadsheets.get(demoId)!.namedRanges;
+  const someList = [...namedRanges.values()].find((range) => range.sheet === "Seznamy")!;
+  namedRanges.set("seznam_s_velmi_dlouhym_nazvem_ktery_se_nevejde_na_sirku_telefonu", { ...someList });
   await app.ready();
   await expectNoSidewaysOverflow(page);
   const nav = page.getByRole("navigation");

@@ -855,6 +855,9 @@ form.add-row {
 }
 
 .toolbar .choice {
+  /* A select is as wide as its longest option; without these the label grows past the screen. */
+  min-width: 0;
+  max-width: 100%;
   flex-wrap: wrap;
   font-weight: 600;
   font-size: var(--fs-sm);

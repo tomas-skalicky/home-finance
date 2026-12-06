@@ -1,6 +1,7 @@
 {
   "name": "home-finance",
   "private": true,
+  "license": "MIT",
   "workspaces": [
     "app",
     "packages/*"

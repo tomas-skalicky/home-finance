@@ -95,3 +95,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 ## Privacy
 
 See [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md). In short: no document IDs and no personal data in any file or commit. Pre-commit, commit-message and pre-push hooks check every commit; GitHub Actions repeats the generic checks, checks every commit's email addresses and runs gitleaks over the full history.
+
+## License
+
+[MIT](LICENSE)

@@ -265,14 +265,15 @@ function evidenceText(proposal: Proposal): string {
   return proposal.confidence === "low" ? t("alerts.evidenceFew", params) : t("alerts.evidence", params);
 }
 
-function statusText(definition: AlertDefinition): string {
-  if (!definition.active) return t("alerts.status.inactive");
+// What the daily job would do today; the kind colours the card's status line.
+function alertStatus(definition: AlertDefinition): { kind: string; text: string } {
+  if (!definition.active) return { kind: "inactive", text: t("alerts.status.inactive") };
   const result = receivables.value;
-  if (!result?.ok) return "";
+  if (!result?.ok) return { kind: "unknown", text: "" };
   const check = checkOverdue(definition, result.rows, today);
   const params = { period: check.periodKey, due: formatDate(check.dueDate) };
-  if (check.status === "overdue") return t("alerts.status.overdue", { ...params, days: check.daysOverdue });
-  return t(`alerts.status.${check.status}`, params);
+  if (check.status === "overdue") return { kind: check.status, text: t("alerts.status.overdue", { ...params, days: check.daysOverdue }) };
+  return { kind: check.status, text: t(`alerts.status.${check.status}`, params) };
 }
 
 const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index: i, label: h || `#${i + 1}` })) ?? []);
@@ -291,7 +292,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
     <p class="hint">{{ t("alerts.intro") }}</p>
     <div class="toolbar">
       <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
-      <button type="button" :disabled="busy || !sheet || formState !== null" @click="openAdd()">{{ t("alerts.add") }}</button>
+      <button type="button" class="primary" :disabled="busy || !sheet || formState !== null" @click="openAdd()">{{ t("alerts.add") }}</button>
     </div>
     <AlertForm
       v-if="formState"
@@ -316,7 +317,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
     </p>
 
     <template v-if="sheet">
-      <section aria-labelledby="alert-columns">
+      <section class="card" aria-labelledby="alert-columns">
         <h3 id="alert-columns">{{ t("alerts.columns") }}</h3>
         <p class="hint">{{ t("alerts.columnsHint") }}</p>
         <div class="fields">
@@ -335,12 +336,17 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         <p v-if="manageStatus" class="ok" role="status">{{ manageStatus }}</p>
         <p v-if="saved.definitions.length === 0" class="hint">{{ t("alerts.none") }}</p>
         <ul v-else class="cards">
-          <li v-for="definition in savedPages.visible.value" :key="definition.rowNumber">
-            <strong>{{ definition.counterparty }}</strong> · {{ definition.itemSubtype }} · {{ formatAmount(definition.amount) }} ·
-            {{ t(`alerts.period.${definition.period}`) }}, {{ t("alerts.field.dueDay").toLowerCase() }} {{ definition.dueDay }}
-            <br />
-            <span class="hint">{{ statusText(definition) }}</span>
-            <br />
+          <li v-for="definition in savedPages.visible.value" :key="definition.rowNumber" :class="{ inactive: !definition.active }">
+            <div class="card-head">
+              <strong class="card-title">{{ definition.counterparty }}</strong>
+              <span class="amount">{{ formatAmount(definition.amount) }}</span>
+            </div>
+            <p class="card-meta">
+              {{ definition.itemSubtype }} · {{ t(`alerts.period.${definition.period}`) }}, {{ t("alerts.field.dueDay").toLowerCase() }} {{ definition.dueDay }}
+            </p>
+            <p v-if="alertStatus(definition).text" class="status-line" :class="`status-${alertStatus(definition).kind}`">
+              {{ alertStatus(definition).text }}
+            </p>
             <small :class="definition.tenantEmail ? 'ok' : 'missing'">
               {{ definition.tenantEmail ? t("alerts.email.ok", { email: definition.tenantEmail }) : t("alerts.email.missing") }}
             </small>
@@ -350,7 +356,9 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
               <button type="button" :disabled="busy" @click="toggle(definition)">
                 {{ definition.active ? t("alerts.deactivate") : t("alerts.activate") }}
               </button>
-              <button type="button" :disabled="busy" @click="((confirmDelete = definition), (manageStatus = null))">{{ t("alerts.delete") }}</button>
+              <button type="button" class="ghost-danger" :disabled="busy" @click="((confirmDelete = definition), (manageStatus = null))">
+                {{ t("alerts.delete") }}
+              </button>
             </p>
             <div v-if="confirmDelete?.rowNumber === definition.rowNumber" role="alertdialog" :aria-label="t('alerts.delete')">
               <p>{{ t("alerts.confirmDelete", { tenant: definition.counterparty, type: definition.itemSubtype }) }}</p>
@@ -369,14 +377,20 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         <p v-if="editable.length === 0" class="hint">{{ t("alerts.noProposals") }}</p>
         <form v-else novalidate @submit.prevent="save">
           <div v-for="(item, i) in editable" :key="i" class="add-row">
-            <label class="choice">
-              <input v-model="item.selected" type="checkbox" />
-              <strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}
-              <span :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">({{ t(`alerts.confidence.${item.proposal.confidence}`) }})</span>
-            </label>
-            <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">
-              {{ t("alerts.openInForm") }}
-            </button>
+            <div class="proposal-head">
+              <label class="choice">
+                <input v-model="item.selected" type="checkbox" />
+                <span
+                  ><strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}</span
+                >
+                <span class="badge" :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">{{
+                  t(`alerts.confidence.${item.proposal.confidence}`)
+                }}</span>
+              </label>
+              <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">
+                {{ t("alerts.openInForm") }}
+              </button>
+            </div>
             <p class="hint">{{ evidenceText(item.proposal) }}</p>
             <div class="fields">
               <label>
@@ -416,7 +430,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
               </label>
             </div>
           </div>
-          <p class="actions">
+          <p class="actions sticky-actions">
             <button type="submit" :disabled="busy || selectedCount === 0">{{ t("alerts.save", { n: selectedCount }) }}</button>
           </p>
         </form>

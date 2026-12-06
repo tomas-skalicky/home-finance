@@ -37,5 +37,8 @@
     "typescript": "6.0.3",
     "typescript-eslint": "8.73.0",
     "vue-eslint-parser": "10.4.2"
+  },
+  "overrides": {
+    "tar": "8.1.2"
   }
 }

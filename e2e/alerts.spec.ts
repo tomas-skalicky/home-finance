@@ -26,7 +26,7 @@ test("proposes the recurring rents with evidence, never the owner's liabilities"
   await expect(proposal(page, "Nájemce D (demo)")).toHaveCount(0);
   await expect(proposal(page, "Energie Demo s.r.o.")).toHaveCount(0);
   const c = proposal(page, "Nájemce C (demo)");
-  await expect(c).toContainText("(návrh k doplnění)");
+  await expect(c).toContainText("návrh k doplnění");
   await expect(c).toContainText("Jen 1× splatnost (poslední 5. 4. 2026), z toho nezaplaceno: 0.");
   await expect(c.getByLabel("Den splatnosti")).toHaveValue("5");
 });

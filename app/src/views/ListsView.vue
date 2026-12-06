@@ -265,19 +265,19 @@ watch(
         </p>
       </div>
 
-      <p class="hint">{{ t("lists.count", items.length) }}</p>
+      <p class="hint list-count">{{ t("lists.count", items.length) }}</p>
       <div v-if="items.length > 0" class="table-wrap">
         <table class="sheet">
           <thead>
             <tr>
               <th scope="col">#</th>
               <th scope="col">{{ t("lists.item") }}</th>
-              <th scope="col">{{ t("list.actions") }}</th>
+              <th scope="col" class="row-actions">{{ t("list.actions") }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="item in pagination.visible.value" :key="item.rowNumber">
-              <td class="hint">{{ item.rowNumber }}</td>
+              <td class="row-num">{{ item.rowNumber }}</td>
               <td>
                 <form v-if="renaming?.item.rowNumber === item.rowNumber" class="rename" novalidate @submit.prevent="rename">
                   <input v-model="renaming.value" type="text" :aria-label="t('lists.rename')" :aria-invalid="renaming.error ? 'true' : undefined" />
@@ -289,8 +289,10 @@ watch(
                 <template v-else>{{ item.value }}</template>
               </td>
               <td class="row-actions">
-                <button type="button" :disabled="busy" @click="startRename(item)">{{ t("lists.rename") }}</button>
-                <button type="button" :disabled="busy" @click="startDelete(item)">{{ t("list.delete") }}</button>
+                <div>
+                  <button type="button" :disabled="busy" @click="startRename(item)">{{ t("lists.rename") }}</button>
+                  <button type="button" class="ghost-danger" :disabled="busy" @click="startDelete(item)">{{ t("list.delete") }}</button>
+                </div>
               </td>
             </tr>
           </tbody>

@@ -1,6 +1,7 @@
 {
   "name": "@home-finance/rules",
   "private": true,
+  "license": "MIT",
   "version": "0.0.0",
   "type": "module",
   "description": "Rules shared by the app and Apps Script (see ADR-0002). Pure TypeScript: no browser, Node or Apps Script APIs.",

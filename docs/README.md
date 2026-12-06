@@ -11,7 +11,7 @@ Start here. Everything is Markdown with Mermaid diagrams; see the [principles](p
 | [Manual testing](manual-testing.md) | Running everything locally, and checking each scenario by hand |
 | [Workflows](workflows.md) | CI, deployment, scheduled security and dependency automation, git hooks |
 | [Push notifications](push-notifications.md) | Step by step: overdue alerts on your phone through a Telegram bot |
-| [Google credentials](google-credentials.md) | Client ID, API key, project number and client secret: where each is used |
+| [Google credentials](google-credentials.md) | Client ID, API key, project number and client secret: where each is used, setup, troubleshooting |
 | [Decisions (ADRs)](adr/README.md) | Why the system is built the way it is |
 
 New here? Read the [architecture](architecture.md), then run the app locally with [manual testing](manual-testing.md#run-everything-locally).

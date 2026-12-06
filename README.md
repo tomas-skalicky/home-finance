@@ -17,7 +17,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 | [`test/apps-script/`](test/apps-script/) | Tests that run the Apps Script files against fake Apps Script services |
 | [`e2e/`](e2e/) | Playwright end-to-end tests of the web app against a fake Google (no real account) |
 | [`docs/adr/`](docs/adr/) | Architecture Decision Records |
-| [`docs/google-credentials.md`](docs/google-credentials.md) | Where the Google client ID, client secret, API key and project number are used: sequence diagram and setup checklist |
+| [`docs/google-credentials.md`](docs/google-credentials.md) | Where the Google client ID, client secret, API key and project number are used: sequence diagram, setup checklist and troubleshooting |
 | [`scripts/check-secrets.mjs`](scripts/check-secrets.mjs) | Blocks commits that contain real document IDs, secrets or personal data |
 
 ## Decisions

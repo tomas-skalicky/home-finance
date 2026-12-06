@@ -140,6 +140,7 @@ The project number is also used outside the app: you enter it to link the Apps S
 5. **API key:**
    - Application restriction: HTTP referrers `https://<user>.github.io/*`, `http://localhost:5173/*` and `https://localhost/*` (the Android app).
    - Use origins only, without a path such as `/home-finance/`. Browsers send Google Picker only the page's origin as the referrer, so an entry with a path never matches, and Picker says the developer key is invalid.
+     Firefox with Strict tracking protection shows the same message for a different reason, see [Troubleshooting](#troubleshooting).
    - Changes take up to 5 minutes to apply.
    - API restriction: Google Picker API.
 6. **OAuth client "Android"**: package name `io.github.tomasskalicky.homefinance` and the SHA-1 of the signing key, one client per key (debug and release). The debug key's SHA-1: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
@@ -152,3 +153,19 @@ The project number is also used outside the app: you enter it to link the Apps S
 ### Local development
 
 Copy `app/.env.example` to `app/.env` and fill in the same three values. Git ignores `.env`. Then run `npm run dev` and open `http://localhost:5173/home-finance/`. The dev server refuses to start on any other port, because only `http://localhost:5173` is an authorized origin.
+
+## Troubleshooting
+
+### Picker says "Vývojářský klíč API je neplatný" in Firefox
+
+**Symptom:** after sign-in, "Vybrat tabulku" opens a dialog with "Došlo k chybě. Vývojářský klíč API je neplatný." and the browser's network tab shows a 401. The same deployment works in other browsers, and the API key and its restrictions are correct.
+
+**Cause:** Firefox's Enhanced Tracking Protection set to **Strict**. Google serves Picker from `https://docs.google.com`, embedded in the app's page. Strict blocks that page's Google cookie as a cross-site tracking cookie; the shield icon lists `docs.google.com` under blocked cross-site tracking cookies. Without the cookie Google rejects the request and reports it as an invalid developer key, although the key is fine.
+
+**Fix:** keep Strict and add an exception for the app only. On `https://<user>.github.io/home-finance/`, click the shield icon in the address bar and turn off Enhanced Tracking Protection for this site. Firefox reloads the page and Picker works. Other sites stay on Strict.
+
+Notes:
+
+- The app cannot avoid this: Picker exists only as a `docs.google.com` page, and the app shares nothing with it beyond the access token, the API key and the project number.
+- A protection change applies only after the page reloads, so the first try after a change can still fail.
+- After one successful load (for example under Standard), Picker may keep working under Strict for a while. Clearing cookies brings the error back until the exception is added.

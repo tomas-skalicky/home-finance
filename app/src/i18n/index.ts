@@ -38,7 +38,7 @@ export const i18n = createI18n({
 document.documentElement.lang = i18n.global.locale.value;
 
 export function currentLocale(): Locale {
-  return i18n.global.locale.value as Locale;
+  return i18n.global.locale.value;
 }
 
 export function setLocale(locale: Locale): void {

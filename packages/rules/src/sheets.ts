@@ -14,9 +14,9 @@ export const INCOME_EXPENSES = {
   },
   // Named range with the allowed tax category codes, per document type.
   taxCategoryRangeByDocumentType: {
-    "Příjem": "bereich__danovy_alebo_nedanovy_prijem",
-    "Výdaj": "bereich__danovy_alebo_nedanovy_vydaj",
-    "Závěrkový": "bereich__danovy_zavierkovy",
+    Příjem: "bereich__danovy_alebo_nedanovy_prijem",
+    Výdaj: "bereich__danovy_alebo_nedanovy_vydaj",
+    Závěrkový: "bereich__danovy_zavierkovy",
   },
   // Named range with the allowed transaction types, per tax category code.
   transactionTypeRangeByTaxCategoryCode: {
@@ -41,15 +41,15 @@ export const RECEIVABLES_PAYABLES = {
   dependentColumns: [
     {
       columnKey: "itemSubtype",
-      rangeNameByItemType: { "Pohledávka": "bereich__typy_pohladavok", "Závazek": "bereich__typy_zavazkov" },
+      rangeNameByItemType: { Pohledávka: "bereich__typy_pohladavok", Závazek: "bereich__typy_zavazkov" },
     },
     {
       columnKey: "counterparty",
-      rangeNameByItemType: { "Pohledávka": "bereich__odberatelia", "Závazek": "bereich__dodavatelia" },
+      rangeNameByItemType: { Pohledávka: "bereich__odberatelia", Závazek: "bereich__dodavatelia" },
     },
     {
       columnKey: "itemKind",
-      rangeNameByItemType: { "Pohledávka": "bereich__druhy_pohladavok", "Závazek": "bereich__druhy_zavazkov" },
+      rangeNameByItemType: { Pohledávka: "bereich__druhy_pohladavok", Závazek: "bereich__druhy_zavazkov" },
     },
   ],
 } as const;

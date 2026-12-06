@@ -147,7 +147,7 @@ const receivables = computed(() => {
 
 function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y!, m! - 1, d!).toLocaleDateString(LOCALE_TAGS[currentLocale()]);
+  return new Date(y!, m! - 1, d).toLocaleDateString(LOCALE_TAGS[currentLocale()]);
 }
 
 function formatAmount(amount: number | null): string {
@@ -167,17 +167,17 @@ function rebuildProposals() {
     saved: saved.value.definitions,
     defaultSubtype: receivableTypes.value[0] ?? "Nájemné",
   }).map((proposal) => ({
-      selected: proposal.confidence === "high",
-      proposal,
-      tenantEmail: proposal.tenantEmail,
-      amount: proposal.amount === null ? "" : String(proposal.amount),
-      period: proposal.period,
-      dueDay: String(proposal.dueDay),
-      dueMonth: proposal.dueMonth === null ? "" : String(proposal.dueMonth),
-      graceDays: String(proposal.graceDays),
-      note: "",
-      errors: {},
-    }));
+    selected: proposal.confidence === "high",
+    proposal,
+    tenantEmail: proposal.tenantEmail,
+    amount: proposal.amount === null ? "" : String(proposal.amount),
+    period: proposal.period,
+    dueDay: String(proposal.dueDay),
+    dueMonth: proposal.dueMonth === null ? "" : String(proposal.dueMonth),
+    graceDays: String(proposal.graceDays),
+    note: "",
+    errors: {},
+  }));
 }
 
 function load() {
@@ -221,7 +221,7 @@ function toDefinition(item: Editable): AlertDefinition | null {
     lastAlertedPeriod: "",
     note: item.note,
   });
-  item.errors = result.ok ? {} : Object.fromEntries(Object.entries(result.errors).map(([field, error]) => [field, definitionErrorText(t, error!)]));
+  item.errors = result.ok ? {} : Object.fromEntries(Object.entries(result.errors).map(([field, error]) => [field, definitionErrorText(t, error)]));
   return result.ok ? result.definition : null;
 }
 
@@ -256,7 +256,12 @@ function save() {
 
 function evidenceText(proposal: Proposal): string {
   if (proposal.occurrences === 0 || !proposal.firstDueDate || !proposal.lastDueDate) return t("alerts.evidenceNone");
-  const params = { count: proposal.occurrences, first: formatDate(proposal.firstDueDate), last: formatDate(proposal.lastDueDate), unpaid: proposal.unpaidCount };
+  const params = {
+    count: proposal.occurrences,
+    first: formatDate(proposal.firstDueDate),
+    last: formatDate(proposal.lastDueDate),
+    unpaid: proposal.unpaidCount,
+  };
   return proposal.confidence === "low" ? t("alerts.evidenceFew", params) : t("alerts.evidence", params);
 }
 
@@ -348,8 +353,12 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             <p v-if="definition.note" class="hint">{{ definition.note }}</p>
             <p class="actions">
               <button type="button" :disabled="busy" @click="openEdit(definition)">{{ t("alerts.edit") }}</button>
-              <button type="button" :disabled="busy" @click="toggle(definition)">{{ definition.active ? t("alerts.deactivate") : t("alerts.activate") }}</button>
-              <button type="button" class="ghost-danger" :disabled="busy" @click="(confirmDelete = definition), (manageStatus = null)">{{ t("alerts.delete") }}</button>
+              <button type="button" :disabled="busy" @click="toggle(definition)">
+                {{ definition.active ? t("alerts.deactivate") : t("alerts.activate") }}
+              </button>
+              <button type="button" class="ghost-danger" :disabled="busy" @click="((confirmDelete = definition), (manageStatus = null))">
+                {{ t("alerts.delete") }}
+              </button>
             </p>
             <div v-if="confirmDelete?.rowNumber === definition.rowNumber" role="alertdialog" :aria-label="t('alerts.delete')">
               <p>{{ t("alerts.confirmDelete", { tenant: definition.counterparty, type: definition.itemSubtype }) }}</p>
@@ -371,10 +380,16 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             <div class="proposal-head">
               <label class="choice">
                 <input v-model="item.selected" type="checkbox" />
-                <span><strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}</span>
-                <span class="badge" :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">{{ t(`alerts.confidence.${item.proposal.confidence}`) }}</span>
+                <span
+                  ><strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}</span
+                >
+                <span class="badge" :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">{{
+                  t(`alerts.confidence.${item.proposal.confidence}`)
+                }}</span>
               </label>
-              <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">{{ t("alerts.openInForm") }}</button>
+              <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">
+                {{ t("alerts.openInForm") }}
+              </button>
             </div>
             <p class="hint">{{ evidenceText(item.proposal) }}</p>
             <div class="fields">

@@ -81,12 +81,7 @@ onUnmounted(() => window.removeEventListener("hashchange", onHashChange));
     </header>
     <nav class="app-nav" :aria-label="t('nav.label')">
       <div ref="navScroller" class="app-nav-inner">
-        <a
-          v-for="name in VIEWS"
-          :key="name"
-          :href="`#/${name}`"
-          :aria-current="view === name ? 'page' : undefined"
-        >
+        <a v-for="name in VIEWS" :key="name" :href="`#/${name}`" :aria-current="view === name ? 'page' : undefined">
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path :d="NAV_ICONS[name]" /></svg>
           {{ t(NAV_KEYS[name]) }}
         </a>

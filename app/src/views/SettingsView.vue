@@ -14,9 +14,7 @@ const locale = computed({
   get: () => currentLocale(),
   set: (value: Locale) => setLocale(value),
 });
-const tokenExpiry = computed(() =>
-  token.value?.expiresAt.toLocaleTimeString(LOCALE_TAGS[locale.value], { hour: "2-digit", minute: "2-digit" }),
-);
+const tokenExpiry = computed(() => token.value?.expiresAt.toLocaleTimeString(LOCALE_TAGS[locale.value], { hour: "2-digit", minute: "2-digit" }));
 </script>
 
 <template>
@@ -34,7 +32,9 @@ const tokenExpiry = computed(() =>
 
   <section class="card" aria-labelledby="spreadsheet">
     <h2 id="spreadsheet">{{ t("spreadsheet.title") }}</h2>
-    <p v-if="spreadsheet"><strong>{{ t("spreadsheet.selected", { name: spreadsheet.name || spreadsheet.id }) }}</strong></p>
+    <p v-if="spreadsheet">
+      <strong>{{ t("spreadsheet.selected", { name: spreadsheet.name || spreadsheet.id }) }}</strong>
+    </p>
     <p v-else class="hint">{{ t("spreadsheet.none") }}</p>
     <p v-if="isNative" class="hint">{{ t("spreadsheet.nativeHint") }}</p>
     <p class="actions">

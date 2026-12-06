@@ -14,12 +14,23 @@ function onSize(event: Event) {
 <template>
   <div class="pager" role="group" :aria-label="label">
     <button type="button" :disabled="pagination.current.value <= 1" :aria-label="t('pager.first')" @click="pagination.goTo(1)">«</button>
-    <button type="button" :disabled="pagination.current.value <= 1" :aria-label="t('pager.previous')" @click="pagination.goTo(pagination.current.value - 1)">‹</button>
+    <button type="button" :disabled="pagination.current.value <= 1" :aria-label="t('pager.previous')" @click="pagination.goTo(pagination.current.value - 1)">
+      ‹
+    </button>
     <span class="pager-status" aria-live="polite">
       {{ t("pager.page", { page: pagination.current.value, pages: pagination.count.value }) }}
-      <span class="hint">({{ t("pager.range", { first: pagination.range.value.first, last: pagination.range.value.last, total: pagination.total.value }) }})</span>
+      <span class="hint"
+        >({{ t("pager.range", { first: pagination.range.value.first, last: pagination.range.value.last, total: pagination.total.value }) }})</span
+      >
     </span>
-    <button type="button" :disabled="pagination.current.value >= pagination.count.value" :aria-label="t('pager.next')" @click="pagination.goTo(pagination.current.value + 1)">›</button>
+    <button
+      type="button"
+      :disabled="pagination.current.value >= pagination.count.value"
+      :aria-label="t('pager.next')"
+      @click="pagination.goTo(pagination.current.value + 1)"
+    >
+      ›
+    </button>
     <button type="button" :disabled="pagination.current.value >= pagination.count.value" :aria-label="t('pager.last')" @click="pagination.goLast()">»</button>
     <label class="pager-size">
       {{ t("pager.size") }}

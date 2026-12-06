@@ -190,9 +190,9 @@ var HomeFinanceRules = (() => {
     },
     // Named range with the allowed tax category codes, per document type.
     taxCategoryRangeByDocumentType: {
-      "Příjem": "bereich__danovy_alebo_nedanovy_prijem",
-      "Výdaj": "bereich__danovy_alebo_nedanovy_vydaj",
-      "Závěrkový": "bereich__danovy_zavierkovy"
+      Příjem: "bereich__danovy_alebo_nedanovy_prijem",
+      Výdaj: "bereich__danovy_alebo_nedanovy_vydaj",
+      Závěrkový: "bereich__danovy_zavierkovy"
     },
     // Named range with the allowed transaction types, per tax category code.
     transactionTypeRangeByTaxCategoryCode: {
@@ -216,15 +216,15 @@ var HomeFinanceRules = (() => {
     dependentColumns: [
       {
         columnKey: "itemSubtype",
-        rangeNameByItemType: { "Pohledávka": "bereich__typy_pohladavok", "Závazek": "bereich__typy_zavazkov" }
+        rangeNameByItemType: { Pohledávka: "bereich__typy_pohladavok", Závazek: "bereich__typy_zavazkov" }
       },
       {
         columnKey: "counterparty",
-        rangeNameByItemType: { "Pohledávka": "bereich__odberatelia", "Závazek": "bereich__dodavatelia" }
+        rangeNameByItemType: { Pohledávka: "bereich__odberatelia", Závazek: "bereich__dodavatelia" }
       },
       {
         columnKey: "itemKind",
-        rangeNameByItemType: { "Pohledávka": "bereich__druhy_pohladavok", "Závazek": "bereich__druhy_zavazkov" }
+        rangeNameByItemType: { Pohledávka: "bereich__druhy_pohladavok", Závazek: "bereich__druhy_zavazkov" }
       }
     ]
   };
@@ -254,7 +254,19 @@ var HomeFinanceRules = (() => {
       note: "Poznámka"
     }
   };
-  var ALERT_COLUMN_ORDER = ["active", "counterparty", "tenantEmail", "itemSubtype", "amount", "period", "dueDay", "dueMonth", "graceDays", "lastAlertedPeriod", "note"];
+  var ALERT_COLUMN_ORDER = [
+    "active",
+    "counterparty",
+    "tenantEmail",
+    "itemSubtype",
+    "amount",
+    "period",
+    "dueDay",
+    "dueMonth",
+    "graceDays",
+    "lastAlertedPeriod",
+    "note"
+  ];
   function isEmailAddress(text) {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizeHeader(text));
   }
@@ -566,9 +578,7 @@ var HomeFinanceRules = (() => {
     }
     if (edited === "taxCategoryCode") {
       const rangeName = lookup(INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode, text);
-      return [
-        rangeName ? { columnKey: "transactionType", kind: "range", rangeName } : { columnKey: "transactionType", kind: "unknown", value: text }
-      ];
+      return [rangeName ? { columnKey: "transactionType", kind: "range", rangeName } : { columnKey: "transactionType", kind: "unknown", value: text }];
     }
     return [];
   }

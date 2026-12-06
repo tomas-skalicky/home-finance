@@ -26,10 +26,7 @@ export async function requestNativeAccessToken(webClientId: string, scope: strin
   const reportedExpiry = result.accessToken.expires ? new Date(result.accessToken.expires) : null;
   return {
     value: result.accessToken.token,
-    expiresAt:
-      reportedExpiry && !Number.isNaN(reportedExpiry.getTime())
-        ? reportedExpiry
-        : new Date(Date.now() + ASSUMED_LIFETIME_MS),
+    expiresAt: reportedExpiry && !Number.isNaN(reportedExpiry.getTime()) ? reportedExpiry : new Date(Date.now() + ASSUMED_LIFETIME_MS),
   };
 }
 

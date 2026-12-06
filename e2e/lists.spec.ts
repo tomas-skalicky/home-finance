@@ -6,7 +6,19 @@ test("lists income and expenses with search", async ({ page, app }) => {
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
   await expect(page.getByText("6 řádků")).toBeVisible();
   const table = page.locator("table.sheet");
-  await expect(table.locator("thead th")).toHaveText(["#", "Datum", "Číslo dokladu", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Nemovitost", "Částka", "Poznámka", "Kontrola", "Akce"]);
+  await expect(table.locator("thead th")).toHaveText([
+    "#",
+    "Datum",
+    "Číslo dokladu",
+    "Druh dokladu",
+    "Daňový / Nedaňový",
+    "Popis transakce",
+    "Nemovitost",
+    "Částka",
+    "Poznámka",
+    "Kontrola",
+    "Akce",
+  ]);
   await expect(table.locator("tbody tr").first()).toContainText(["5. 1. 2026"]);
   await expect(table.locator("tbody tr").first()).toContainText("15 000,00");
   await page.getByPlaceholder("Hledat v řádcích").fill("nájemné");

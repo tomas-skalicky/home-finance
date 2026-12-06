@@ -32,7 +32,10 @@ export const test = base.extend<Fixtures>({
         await page.goto(`./#/${view}`);
       },
       async signIn() {
-        await page.getByRole("navigation").getByRole("link", { name: /Nastavení|Nastavenia/ }).click();
+        await page
+          .getByRole("navigation")
+          .getByRole("link", { name: /Nastavení|Nastavenia/ })
+          .click();
         await page.getByRole("button", { name: /Přihlásit se přes Google|Prihlásiť sa cez Google/ }).click();
         await expect(page.getByText(/Přihlášeno|Prihlásené/)).toBeVisible();
       },

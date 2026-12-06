@@ -46,16 +46,14 @@ export function runEdit(options: {
       getColumn: () => column,
       getSheet: () => sheet,
       getValue: () => cell(row, column),
-      getValues: () =>
-        Array.from({ length: numRows }, (_, r) => Array.from({ length: numColumns }, (_, c) => cell(row + r, column + c))),
+      getValues: () => Array.from({ length: numRows }, (_, r) => Array.from({ length: numColumns }, (_, c) => cell(row + r, column + c))),
       setDataValidation: (rule: { target: string }) => operations.push(`${letter(column)}${row} list ${rule.target}`),
       clearContent: () => operations.push(`${letter(column)}${row} clear`),
     });
     const sheet = {
       getName: () => name,
       getLastColumn: () => Math.max(0, ...Object.values(grid).map((r) => r.length)),
-      getRange: (a: number | string, b?: number, c?: number, d?: number) =>
-        typeof a === "string" ? { ...range(1, 1), a1: a } : range(a, b!, c, d),
+      getRange: (a: number | string, b?: number, c?: number, d?: number) => (typeof a === "string" ? { ...range(1, 1), a1: a } : range(a, b!, c, d)),
     };
     return sheet;
   };

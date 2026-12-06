@@ -2,7 +2,7 @@
 // Adds an alert definition, or edits a saved one; every field of the "Upozornění" row is editable.
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
 // The checks are the rules' (parseDefinitionInput), shared with the proposals.
-import { type AlertDefinition, type DefinitionInput, PERIODS, type Period, parseDefinitionInput } from "@home-finance/rules";
+import { type AlertDefinition, type DefinitionInput, PERIODS, parseDefinitionInput } from "@home-finance/rules";
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { definitionErrorText } from "../alerts/definitionErrors";
@@ -27,7 +27,7 @@ const form = reactive<DefinitionInput>({
   tenantEmail: start.tenantEmail ?? "",
   itemSubtype: start.itemSubtype ?? props.types[0] ?? "",
   amount: start.amount === null || start.amount === undefined ? "" : String(start.amount),
-  period: (start.period ?? "monthly") as Period,
+  period: start.period ?? "monthly",
   dueDay: String(start.dueDay ?? 15),
   dueMonth: start.dueMonth === null || start.dueMonth === undefined ? "" : String(start.dueMonth),
   graceDays: String(start.graceDays ?? 5),
@@ -42,7 +42,7 @@ function submit() {
   for (const key of Object.keys(errors)) delete errors[key];
   const result = parseDefinitionInput(form, props.existing, props.definition?.rowNumber ?? null);
   if (!result.ok) {
-    for (const [field, error] of Object.entries(result.errors)) errors[field] = definitionErrorText(t, error!);
+    for (const [field, error] of Object.entries(result.errors)) errors[field] = definitionErrorText(t, error);
     return;
   }
   emit("save", result.definition);
@@ -107,7 +107,12 @@ function submit() {
       </label>
       <label>
         <span>{{ t("alerts.form.lastAlertedPeriod") }}</span>
-        <input v-model="form.lastAlertedPeriod" type="text" :placeholder="t(`alerts.form.periodPlaceholder.${form.period}`)" :aria-invalid="errors.lastAlertedPeriod ? 'true' : undefined" />
+        <input
+          v-model="form.lastAlertedPeriod"
+          type="text"
+          :placeholder="t(`alerts.form.periodPlaceholder.${form.period}`)"
+          :aria-invalid="errors.lastAlertedPeriod ? 'true' : undefined"
+        />
         <small class="hint">{{ t("alerts.form.lastAlertedHint") }}</small>
         <small v-if="errors.lastAlertedPeriod" class="error">{{ errors.lastAlertedPeriod }}</small>
       </label>

@@ -26,18 +26,15 @@ export function columnNumberToLetter(columnNumber: number): string {
 
 // Collapses runs of whitespace, including line breaks inside header cells.
 export function normalizeHeader(value: unknown): string {
-  return String(value ?? "").replace(/\s+/g, " ").trim();
+  return String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-export type ColumnLookup<K extends string> =
-  | { ok: true; columns: Record<K, Column> }
-  | { ok: false; missingHeaders: string[] };
+export type ColumnLookup<K extends string> = { ok: true; columns: Record<K, Column> } | { ok: false; missingHeaders: string[] };
 
 // Finds every header of headersByKey in a header row. Reports all missing headers at once.
-export function findColumns<K extends string>(
-  headerRow: readonly unknown[],
-  headersByKey: Readonly<Record<K, string>>,
-): ColumnLookup<K> {
+export function findColumns<K extends string>(headerRow: readonly unknown[], headersByKey: Readonly<Record<K, string>>): ColumnLookup<K> {
   const normalized = headerRow.map(normalizeHeader);
   const columns = {} as Record<K, Column>;
   const missingHeaders: string[] = [];

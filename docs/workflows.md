@@ -6,7 +6,7 @@ Every automated pipeline of the repository: what starts it, what it does, and wh
 
 | Workflow | Starts on | Does | May change |
 |---|---|---|---|
-| [CI](../.github/workflows/ci.yml) | Every push and pull request; dispatch | Typecheck, unit and Apps Script tests, generated files up to date, end-to-end tests | Nothing |
+| [CI](../.github/workflows/ci.yml) | Every push and pull request; dispatch | Formatting, lint, typecheck, unit and Apps Script tests, generated files up to date, end-to-end tests | Nothing |
 | [Secret scan](../.github/workflows/secret-scan.yml) | Every push and pull request; dispatch | Generic secret and ID patterns, commit e-mail addresses, gitleaks over the whole history | Nothing |
 | [Pages](../.github/workflows/pages.yml) | Push to `main`, pull requests; dispatch | Builds the web app; on `main` deploys it to GitHub Pages | The live site |
 | [Security audit](../.github/workflows/security-audit.yml) | 04:17 and 16:17 UTC; dispatch | Fixes vulnerable dependencies, verifies, opens a PR, runs the workflows on it, **merges** it | `main`, the live site |
@@ -16,7 +16,7 @@ Locally, git hooks in [`.githooks/`](../.githooks/) run before anything reaches 
 
 | Hook | Checks |
 |---|---|
-| pre-commit | Staged files: secret patterns, real IDs, the local `.denylist`, the noreply commit e-mail |
+| pre-commit | Staged files: secret patterns, real IDs, the local `.denylist`, the noreply commit e-mail; Prettier formatting and ESLint on the staged version of each file, without changing anything ([ADR-0011](adr/0011-linting-and-formatting.md)) |
 | commit-msg | The commit message, with the same checks |
 | pre-push | Every commit's author, committer and co-author e-mail is a noreply address |
 
@@ -24,7 +24,7 @@ Locally, git hooks in [`.githooks/`](../.githooks/) run before anything reaches 
 
 ```mermaid
 flowchart LR
-    pr[Pull request] --> ci[CI:<br/>typecheck, tests,<br/>generated files, e2e]
+    pr[Pull request] --> ci[CI:<br/>format, lint, typecheck,<br/>tests, generated files, e2e]
     pr --> scan[Secret scan]
     pr --> build[Pages: build only]
     ci & scan & build --> merge{All green?}
@@ -33,7 +33,7 @@ flowchart LR
     main --> deploy[Pages: build + deploy<br/>tomas-skalicky.github.io/home-finance]
 ```
 
-CI fails when a generated file is out of date: the Apps Script rules bundle (`npm run build:apps-script`) and the [test matrix](test-matrix.md) (`npm run docs:test-matrix`). Run `npm run verify` locally to get the same result before pushing.
+CI fails when a generated file is out of date: the Apps Script rules bundle (`npm run build:apps-script`) and the [test matrix](test-matrix.md) (`npm run docs:test-matrix`). It also fails on code that Prettier would reformat or that ESLint reports ([ADR-0011](adr/0011-linting-and-formatting.md)); `npm run format` and `npm run lint -- --fix` fix most of it. Run `npm run verify` locally to get the same result before pushing.
 
 ## Scheduled dependency automation
 
@@ -71,7 +71,7 @@ sequenceDiagram
     alt nothing to change
         P-->>W: done
     else package files changed
-        W->>V: typecheck, bundle, tests, web + Android builds, e2e, secret scan
+        W->>V: format, lint, typecheck, bundle, tests, web + Android builds, e2e, secret scan
         alt upgrade fails
             W->>P: retry without major versions
             W->>V: verify again

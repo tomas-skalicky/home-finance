@@ -1,3 +1,8 @@
 #!/bin/sh
-# Blocks commits containing real document IDs, secrets or personal data. See ADR-0001.
-exec node scripts/check-secrets.mjs --staged
+# Blocks commits containing real document IDs, secrets or personal data (ADR-0001), and staged
+# files that Prettier would reformat or ESLint reports (ADR-0011).
+node scripts/check-secrets.mjs --staged || exit 1
+
+# Skipped until npm ci has installed Prettier and ESLint.
+[ -d node_modules/eslint ] && [ -d node_modules/prettier ] || exit 0
+exec node scripts/check-staged.mjs

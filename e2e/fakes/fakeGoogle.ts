@@ -88,9 +88,7 @@ export async function installFakeGoogle(page: Page, sheets: FakeSheets, options:
   await applyOnEveryPage(page, options);
   // Registered first so the specific routes below take precedence (Playwright checks the last one first).
   await page.context().route(/^https?:\/\/(?!localhost[:/])/, (route) => route.abort("blockedbyclient"));
-  await page.context().route("https://accounts.google.com/gsi/client", (route) =>
-    route.fulfill({ contentType: "text/javascript", body: GIS_SCRIPT }),
-  );
+  await page.context().route("https://accounts.google.com/gsi/client", (route) => route.fulfill({ contentType: "text/javascript", body: GIS_SCRIPT }));
   await page.context().route("https://apis.google.com/js/api.js", (route) => route.fulfill({ contentType: "text/javascript", body: GAPI_SCRIPT }));
   await page.context().route("https://sheets.googleapis.com/**", (route) => sheets.handle(route));
 }

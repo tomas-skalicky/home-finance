@@ -11,23 +11,23 @@ const TENANTS_RANGE = "bereich__odberatelia";
 
 // Values of every named range the rules use, plus the two top-level type lists.
 export const DEMO_LISTS: Record<string, string[]> = {
-  "bereich__druh_dokladu": Object.keys(INCOME_EXPENSES.taxCategoryRangeByDocumentType),
-  "bereich__danovy_alebo_nedanovy_prijem": ["PD", "PN"],
-  "bereich__danovy_alebo_nedanovy_vydaj": ["VD", "VN"],
-  "bereich__danovy_zavierkovy": ["VDZ"],
-  "bereich__druhy_danovych_prijmov": ["Nájemné", "Zálohy na služby", "Smluvní pokuta"],
-  "bereich__druhy_nedanovych_prijmov": ["Kauce", "Vrácení přeplatku"],
-  "bereich__druhy_danovych_vydavkov": ["Opravy a údržba", "Pojištění nemovitosti", "Daň z nemovitých věcí", "Poplatek správci"],
-  "bereich__druhy_nedanovych_vydavkov": ["Vrácení kauce", "Technické zhodnocení"],
-  "bereich__druhy_zavierkovy": ["Odpisy", "Časové rozlišení"],
-  "bereich__pohladavka_alebo_zavazok": ["Pohledávka", "Závazek"],
-  "bereich__typy_pohladavok": ["Nájemné", "Služby", "Vyúčtování"],
-  "bereich__typy_zavazkov": ["Energie", "Správa domu", "Opravy", "Vrácení kauce"],
-  "bereich__odberatelia": ["Nájemce A (demo)", "Nájemce B (demo)", "Nájemce C (demo)", "Nájemce D (demo)"],
+  bereich__druh_dokladu: Object.keys(INCOME_EXPENSES.taxCategoryRangeByDocumentType),
+  bereich__danovy_alebo_nedanovy_prijem: ["PD", "PN"],
+  bereich__danovy_alebo_nedanovy_vydaj: ["VD", "VN"],
+  bereich__danovy_zavierkovy: ["VDZ"],
+  bereich__druhy_danovych_prijmov: ["Nájemné", "Zálohy na služby", "Smluvní pokuta"],
+  bereich__druhy_nedanovych_prijmov: ["Kauce", "Vrácení přeplatku"],
+  bereich__druhy_danovych_vydavkov: ["Opravy a údržba", "Pojištění nemovitosti", "Daň z nemovitých věcí", "Poplatek správci"],
+  bereich__druhy_nedanovych_vydavkov: ["Vrácení kauce", "Technické zhodnocení"],
+  bereich__druhy_zavierkovy: ["Odpisy", "Časové rozlišení"],
+  bereich__pohladavka_alebo_zavazok: ["Pohledávka", "Závazek"],
+  bereich__typy_pohladavok: ["Nájemné", "Služby", "Vyúčtování"],
+  bereich__typy_zavazkov: ["Energie", "Správa domu", "Opravy", "Vrácení kauce"],
+  bereich__odberatelia: ["Nájemce A (demo)", "Nájemce B (demo)", "Nájemce C (demo)", "Nájemce D (demo)"],
   // Tenant D moved out and is owed the deposit back: a counterparty of a liability too.
-  "bereich__dodavatelia": ["Energie Demo s.r.o.", "Správa Demo a.s.", "Nájemce D (demo)"],
-  "bereich__druhy_pohladavok": ["Krátkodobá", "Dlouhodobá"],
-  "bereich__druhy_zavazkov": ["Krátkodobý", "Dlouhodobý"],
+  bereich__dodavatelia: ["Energie Demo s.r.o.", "Správa Demo a.s.", "Nájemce D (demo)"],
+  bereich__druhy_pohladavok: ["Krátkodobá", "Dlouhodobá"],
+  bereich__druhy_zavazkov: ["Krátkodobý", "Dlouhodobý"],
 };
 
 const I = INCOME_EXPENSES.headers;
@@ -47,7 +47,14 @@ export const DEMO_RECEIVABLES_HEADERS = ["Datum vzniku", R.itemType, R.itemSubty
 // Monthly rent of two tenants (A due on the 15th, B on the 10th), with the latest of A's unpaid, so
 // the alerts have something to find; plus one-off items.
 const rent = (tenant: string, month: string, day: number, amount: number, paid: string): (string | number)[] => [
-  `${month}-01`, "Pohledávka", "Nájemné", tenant, "Krátkodobá", amount, `${month}-${String(day).padStart(2, "0")}`, paid,
+  `${month}-01`,
+  "Pohledávka",
+  "Nájemné",
+  tenant,
+  "Krátkodobá",
+  amount,
+  `${month}-${String(day).padStart(2, "0")}`,
+  paid,
 ];
 export const DEMO_RECEIVABLES_ROWS: (string | number)[][] = [
   rent("Nájemce A (demo)", "2026-01", 15, 15000, "ano"),
@@ -114,11 +121,27 @@ export function demoSpreadsheetBody() {
     sheets: [
       {
         properties: { sheetId: INCOME_ID, title: INCOME_EXPENSES.sheetName, gridProperties: { frozenRowCount: INCOME_EXPENSES.headerRowNumber } },
-        data: [{ startRow: 0, startColumn: 0, rowData: rows(withTitle("Příjmy a výdaje (demo)", INCOME_EXPENSES.headerRowNumber, DEMO_INCOME_HEADERS, DEMO_INCOME_ROWS)) }],
+        data: [
+          {
+            startRow: 0,
+            startColumn: 0,
+            rowData: rows(withTitle("Příjmy a výdaje (demo)", INCOME_EXPENSES.headerRowNumber, DEMO_INCOME_HEADERS, DEMO_INCOME_ROWS)),
+          },
+        ],
       },
       {
-        properties: { sheetId: RECEIVABLES_ID, title: RECEIVABLES_PAYABLES.sheetName, gridProperties: { frozenRowCount: RECEIVABLES_PAYABLES.headerRowNumber } },
-        data: [{ startRow: 0, startColumn: 0, rowData: rows(withTitle("Pohledávky a závazky (demo)", RECEIVABLES_PAYABLES.headerRowNumber, DEMO_RECEIVABLES_HEADERS, DEMO_RECEIVABLES_ROWS)) }],
+        properties: {
+          sheetId: RECEIVABLES_ID,
+          title: RECEIVABLES_PAYABLES.sheetName,
+          gridProperties: { frozenRowCount: RECEIVABLES_PAYABLES.headerRowNumber },
+        },
+        data: [
+          {
+            startRow: 0,
+            startColumn: 0,
+            rowData: rows(withTitle("Pohledávky a závazky (demo)", RECEIVABLES_PAYABLES.headerRowNumber, DEMO_RECEIVABLES_HEADERS, DEMO_RECEIVABLES_ROWS)),
+          },
+        ],
       },
       {
         properties: { sheetId: LISTS_ID, title: LISTS_SHEET },

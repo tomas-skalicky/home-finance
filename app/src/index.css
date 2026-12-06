@@ -816,7 +816,9 @@ form.add-row {
 
 .add-row:has(.proposal-head input:checked) {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--border)), var(--shadow-1);
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--border)),
+    var(--shadow-1);
 }
 
 .sticky-actions {

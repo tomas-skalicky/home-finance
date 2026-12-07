@@ -334,9 +334,16 @@ The year is picked from the years that have rows, the newest first. Each row cou
 
 "Výsledek" is PD − VD − VDZ, the tax base with the actual expenses. "Celkem" sums every property.
 
-The columns are found by header text, as elsewhere: the date is "Datum" or the first header starting with "Datum" (as "Uhrazeno" writes it), the amount the first header with "částka", "suma" or "Kč", the property the first header with "nemovit" or "nehnuteľ" ("Nemovitost", "Týkající se těchto nemovitostí"). Without a property column every row is in one total, and the page says so; rows with an empty property are listed as "Bez nemovitosti". A cell naming several properties is its own group: the app does not split amounts between properties. Without the date, amount or "Daňový / Nedaňový" column the page names the missing ones.
+The columns are found by header text, as elsewhere: the date is "Datum" or the first header starting with "Datum" (as "Uhrazeno" writes it), the property the first header with "nemovit" or "nehnuteľ" ("Nemovitost", "Týkající se těchto nemovitostí"). Without a property column every row is in one total, and the page says so; rows with an empty property are listed as "Bez nemovitosti". A cell naming several properties is its own group: the app does not split amounts between properties.
 
-Empty rows are ignored. A row that cannot be counted is listed under "Nezapočtené řádky" with its number and reason instead of being guessed: no date (listed in every year), no amount or one that is not a number, no or an unknown tax category.
+The amount is in one of two layouts ([ADR-0017](adr/0017-tax-overview-split-amount-columns.md)):
+
+- **One amount column**: the first header with "částka", "suma" or "Kč" ("Částka" in the demo), for every row.
+- **Income and expense groups**: the row above the header row labels the amount columns "Příjem" and "Výdaj" (merged cells: a label holds up to the next one), each group with "Zdanitelná částka", "Nezdanitelná částka" and "Dohromady". PD and PN rows read the "Příjem" group, VD, VN and VDZ rows the "Výdaj" group. In the group the first non-zero amount counts: "Dohromady", then the amount matching the category ("Nezdanitelná částka" for PN and VN, "Zdanitelná částka" for the others), then the other one. An amount header with "příjem" or "výdaj" in its own text ("Částka příjmu") needs no label above it.
+
+Expenses may be written positive or negative: when most expense amounts are negative, all expense amounts are turned around, so an expense (depreciation too) always adds to the expenses and a refund written the other way takes from them. Without the date or "Daňový / Nedaňový" column, without an amount column, or with repeated amount headers but no "Příjem" / "Výdaj" labels, the page names the missing ones.
+
+Empty rows are ignored, also rows where formulas show only zeros. A row that cannot be counted is listed under "Nezapočtené řádky" with its number and reason instead of being guessed: no date (listed in every year), no amount or one that is not a number, no or an unknown tax category.
 
 ### SCN-TAX-FLAT-RATE: Actual expenses or the 30 % flat rate
 

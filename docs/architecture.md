@@ -140,4 +140,5 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Templates of recurring receivables and liabilities | [0013](adr/0013-templates-for-recurring-items.md) |
 | The overdue alert is a flag on a receivable's template | [0014](adr/0014-overdue-alert-as-a-template-flag.md) |
 | Annual tax overview, read only | [0016](adr/0016-annual-tax-overview.md) |
+| Tax overview: income and expense amounts in their own column groups | [0017](adr/0017-tax-overview-split-amount-columns.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

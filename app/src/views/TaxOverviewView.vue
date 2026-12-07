@@ -30,9 +30,10 @@ function load() {
   const id = spreadsheet.value.id;
   void run(async () => {
     const { sheetName, headerRowNumber } = INCOME_EXPENSES;
-    const { values } = await withToken((accessToken) => getRawValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber}:ZZ`)));
-    const [header = [], ...rows] = values;
-    data.value = readTaxRows(header, rows, headerRowNumber + 1);
+    // From the row above the header: its labels "Příjem" and "Výdaj" tell the split amount columns apart.
+    const { values } = await withToken((accessToken) => getRawValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber - 1}:ZZ`)));
+    const [groups = [], header = [], ...rows] = values;
+    data.value = readTaxRows(header, rows, headerRowNumber + 1, groups);
     if (year.value === null || !years.value.includes(year.value)) year.value = years.value[0] ?? null;
   });
 }

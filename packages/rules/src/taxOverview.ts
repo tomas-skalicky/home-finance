@@ -2,7 +2,7 @@
 // výdaje" for one year, by property and by tax category, and the comparison of the actual tax
 // expenses with the flat-rate deduction for rental income (SCN-TAX-FLAT-RATE). Read only: nothing is
 // written to the spreadsheet.
-import { detectExtraColumns } from "./alerts";
+import { AMOUNT_HEADER_PATTERN, detectExtraColumns } from "./alerts";
 import { type Column, findColumns, normalizeHeader } from "./columns";
 import { parseAmount, parseDate, parts } from "./dates";
 import { INCOME_EXPENSES } from "./sheets";
@@ -33,9 +33,18 @@ export type TaxTotals = Record<TaxBucket, number> & {
   taxResult: number;
 };
 
+// Where the amount of a row is. Either one amount column for every row ("Částka"), or the amounts
+// split into an income and an expense group (ADR-0017): a row of group labels "Příjem" and "Výdaj"
+// above the header row, each over its own "Zdanitelná částka", "Nezdanitelná částka" and
+// "Dohromady".
+export type AmountColumns = { kind: "single"; index: number } | { kind: "split"; income: AmountGroup; expense: AmountGroup };
+// The amount columns of one group, in the order they are tried: "Dohromady" first, then the taxable
+// and the non-taxable amount.
+export type AmountGroup = { total: number[]; taxable: number[]; nonTaxable: number[] };
+
 // The columns the overview needs besides the tax category: found by header text, as the alerts and
 // "Uhrazeno" find them, because the owner's layout may differ (columns.ts).
-export type TaxColumns = { taxCategoryCode: Column; date: number | null; amount: number | null; property: number | null };
+export type TaxColumns = { taxCategoryCode: Column; date: number; amount: AmountColumns; property: number | null };
 
 // "Nemovitost", "Týkající se těchto nemovitostí", Slovak "Nehnuteľnosť".
 const PROPERTY_PATTERN = /nemovit|nehnute/i;
@@ -45,6 +54,88 @@ export function detectPropertyColumn(headerRow: readonly unknown[]): number | nu
   return index === -1 ? null : index;
 }
 
+// Group labels: "Příjem", "Příjmy", Slovak "Príjem"; "Výdaj", "Výdaje", Slovak "Výdavok".
+const INCOME_GROUP_PATTERN = /příj|prij|príj/i;
+const EXPENSE_GROUP_PATTERN = /výda|vyda/i;
+// The sum of a group's amounts: "Dohromady", "Celkem", Slovak "Spolu".
+const TOTAL_AMOUNT_PATTERN = /dohromady|celkem|spolu/i;
+const NON_TAXABLE_PATTERN = /nezdaniteln|nedaňov|nedanov/i;
+
+// Header texts named when a column or a group label is not found.
+export const TAX_DATE_HEADER = "Datum";
+export const TAX_AMOUNT_HEADER = "Částka";
+export const TAX_INCOME_GROUP = "Příjem";
+export const TAX_EXPENSE_GROUP = "Výdaj";
+
+const INCOME_BUCKETS: ReadonlySet<TaxBucket> = new Set(["taxableIncome", "nonTaxableIncome"]);
+const NON_TAXABLE_BUCKETS: ReadonlySet<TaxBucket> = new Set(["nonTaxableIncome", "nonTaxableExpenses"]);
+
+// Finds the amount columns. groupRow is the row above the header row; a merged label there is only
+// in its first cell, so it holds for the cells to its right up to the next label. A header with
+// "příjem" or "výdaj" in it is its own label. Returns the missing headers when the amounts cannot be
+// told apart: amount headers that repeat without a group label.
+export function detectAmountColumns(
+  headerRow: readonly unknown[],
+  groupRow: readonly unknown[] = [],
+): { ok: true; amount: AmountColumns } | { ok: false; missingHeaders: string[] } {
+  const headers = headerRow.map(normalizeHeader);
+  const amountIndexes = headers.flatMap((h, i) => (AMOUNT_HEADER_PATTERN.test(h) || TOTAL_AMOUNT_PATTERN.test(h) ? [i] : []));
+  // A label naming both, as a title "Příjmy a výdaje", is no group.
+  const groupOf = (label: string) => {
+    const income = INCOME_GROUP_PATTERN.test(label);
+    const expense = EXPENSE_GROUP_PATTERN.test(label);
+    return income === expense ? null : income ? "income" : "expense";
+  };
+  const groups: ("income" | "expense" | null)[] = [];
+  let current: "income" | "expense" | null = null;
+  headers.forEach((h, i) => {
+    const label = normalizeHeader(groupRow[i]);
+    if (label !== "") current = groupOf(label);
+    groups.push(groupOf(h) ?? current);
+  });
+  const grouped = amountIndexes.filter((i) => groups[i] !== null);
+  if (grouped.length > 0) {
+    const group = (name: "income" | "expense"): AmountGroup => {
+      const indexes = grouped.filter((i) => groups[i] === name);
+      const total = indexes.filter((i) => TOTAL_AMOUNT_PATTERN.test(headers[i] ?? ""));
+      const rest = indexes.filter((i) => !total.includes(i));
+      return {
+        total,
+        taxable: rest.filter((i) => !NON_TAXABLE_PATTERN.test(headers[i] ?? "")),
+        nonTaxable: rest.filter((i) => NON_TAXABLE_PATTERN.test(headers[i] ?? "")),
+      };
+    };
+    const income = group("income");
+    const expense = group("expense");
+    const empty = (g: AmountGroup) => g.total.length + g.taxable.length + g.nonTaxable.length === 0;
+    const missingHeaders = [...(empty(income) ? [TAX_INCOME_GROUP] : []), ...(empty(expense) ? [TAX_EXPENSE_GROUP] : [])];
+    return missingHeaders.length > 0 ? { ok: false, missingHeaders } : { ok: true, amount: { kind: "split", income, expense } };
+  }
+  const amountHeaders = amountIndexes.map((i) => (headers[i] ?? "").toLowerCase());
+  if (new Set(amountHeaders).size < amountHeaders.length) return { ok: false, missingHeaders: [TAX_INCOME_GROUP, TAX_EXPENSE_GROUP] };
+  const { amount } = detectExtraColumns(headerRow);
+  return amount === null ? { ok: false, missingHeaders: [TAX_AMOUNT_HEADER] } : { ok: true, amount: { kind: "single", index: amount } };
+}
+
+// The amount of a row. In the split layout the row's group by its tax category, and in it the first
+// non-zero amount: "Dohromady", then the amount matching the category (taxable or not), then the
+// other one. Zero there means the amount is missing, e.g. typed in the other group.
+function rowAmount(row: readonly unknown[], amount: AmountColumns, bucket: TaxBucket): number | null {
+  if (amount.kind === "single") return parseAmount(row[amount.index]);
+  const group = INCOME_BUCKETS.has(bucket) ? amount.income : amount.expense;
+  const nonTaxable = NON_TAXABLE_BUCKETS.has(bucket);
+  const order = [...group.total, ...(nonTaxable ? group.nonTaxable : group.taxable), ...(nonTaxable ? group.taxable : group.nonTaxable)];
+  for (const index of order) {
+    const value = parseAmount(row[index]);
+    if (value !== null && value !== 0) return value;
+  }
+  return null;
+}
+
+// A cell that does not make a row worth counting: empty, or what a formula or checkbox shows on an
+// empty row.
+const isBlank = (cell: unknown) => cell === 0 || cell === false || normalizeHeader(cell) === "";
+
 export type TaxEntry = { rowNumber: number; year: number; property: string; bucket: TaxBucket; amount: number };
 
 export type SkipReason = "no-date" | "no-amount" | "no-category";
@@ -53,40 +144,54 @@ export type SkippedRow = { rowNumber: number; year: number | null; reason: SkipR
 
 export type TaxRows = { ok: true; entries: TaxEntry[]; skipped: SkippedRow[]; hasPropertyColumn: boolean } | { ok: false; missingHeaders: string[] };
 
-// Header texts named when the date or amount column is not found.
-export const TAX_DATE_HEADER = "Datum";
-export const TAX_AMOUNT_HEADER = "Částka";
-
-// Reads the rows of "Příjmy a výdaje" (raw values: dates as serial numbers or text). Empty rows are
-// ignored; a row that cannot be counted is reported instead of guessed.
-export function readTaxRows(headerRow: readonly unknown[], rows: readonly (readonly unknown[])[], firstRowNumber: number): TaxRows {
+// Reads the rows of "Příjmy a výdaje" (raw values: dates as serial numbers or text). groupRow is the
+// row above the header row, for the split amount layout. Empty rows are ignored; a row that cannot be
+// counted is reported instead of guessed.
+//
+// Expenses may be written as positive or as negative amounts. When most of them are negative, the
+// sheet writes expenses negative, and every expense amount is turned around: an expense (depreciation
+// too) always adds to the expenses, and a refund of one, written the other way, takes from them.
+export function readTaxRows(
+  headerRow: readonly unknown[],
+  rows: readonly (readonly unknown[])[],
+  firstRowNumber: number,
+  groupRow: readonly unknown[] = [],
+): TaxRows {
   const lookup = findColumns(headerRow, { taxCategoryCode: INCOME_EXPENSES.headers.taxCategoryCode });
   const date = detectPaymentDateColumn(headerRow);
-  const { amount } = detectExtraColumns(headerRow);
+  const amount = detectAmountColumns(headerRow, groupRow);
   const missingHeaders = [
     ...(lookup.ok ? [] : lookup.missingHeaders),
     ...(date === null ? [TAX_DATE_HEADER] : []),
-    ...(amount === null ? [TAX_AMOUNT_HEADER] : []),
+    ...(amount.ok ? [] : amount.missingHeaders),
   ];
-  if (!lookup.ok || date === null || amount === null) return { ok: false, missingHeaders };
+  if (!lookup.ok || date === null || !amount.ok) return { ok: false, missingHeaders };
   const property = detectPropertyColumn(headerRow);
-  const columns: TaxColumns = { taxCategoryCode: lookup.columns.taxCategoryCode, date, amount, property };
+  const columns: TaxColumns = { taxCategoryCode: lookup.columns.taxCategoryCode, date, amount: amount.amount, property };
 
   const entries: TaxEntry[] = [];
   const skipped: SkippedRow[] = [];
   rows.forEach((row, i) => {
     const rowNumber = firstRowNumber + i;
-    if (row.every((cell) => normalizeHeader(cell) === "")) return;
-    const iso = parseDate(row[date]);
+    if (row.every(isBlank)) return;
+    const iso = parseDate(row[columns.date]);
     const year = iso === null ? null : parts(iso).year;
     const bucket = TAX_BUCKET_BY_CODE[normalizeHeader(row[columns.taxCategoryCode.index]).toUpperCase()];
-    const value = parseAmount(row[amount]);
+    const value = bucket === undefined ? null : rowAmount(row, columns.amount, bucket);
     if (year === null) skipped.push({ rowNumber, year, reason: "no-date" });
     else if (bucket === undefined) skipped.push({ rowNumber, year, reason: "no-category" });
     else if (value === null) skipped.push({ rowNumber, year, reason: "no-amount" });
     else entries.push({ rowNumber, year, property: property === null ? "" : normalizeHeader(row[property]), bucket, amount: value });
   });
-  return { ok: true, entries, skipped, hasPropertyColumn: property !== null };
+  const expenses = entries.filter((e) => !INCOME_BUCKETS.has(e.bucket));
+  const negative = expenses.filter((e) => e.amount < 0).length;
+  const expensesNegative = negative > expenses.length - negative;
+  return {
+    ok: true,
+    entries: expensesNegative ? entries.map((e) => (INCOME_BUCKETS.has(e.bucket) ? e : { ...e, amount: -e.amount })) : entries,
+    skipped,
+    hasPropertyColumn: property !== null,
+  };
 }
 
 // The years that have an entry, newest first.

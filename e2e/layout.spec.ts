@@ -43,7 +43,7 @@ test("no page overflows the screen sideways, also with a form open", async ({ pa
   await expectNoSidewaysOverflow(page);
 
   await nav.getByRole("link", { name: "Seznamy" }).click();
-  // The tax overview has two tables: wait until the page has changed before looking for one.
+  // The tax overview has several tables: wait until the page has changed before looking for one.
   await expect(page.getByRole("heading", { name: "Seznamy", level: 2 })).toBeVisible();
   await expect(page.locator("table.sheet")).toBeVisible();
   await expectNoSidewaysOverflow(page);

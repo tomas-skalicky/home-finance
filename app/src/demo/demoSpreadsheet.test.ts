@@ -1,6 +1,9 @@
 import { INCOME_EXPENSES, RECEIVABLES_PAYABLES, findColumns } from "@home-finance/rules";
 import { describe, expect, it } from "vitest";
 import {
+  DEMO_ASSETS_HEADERS,
+  DEMO_ASSETS_HEADER_ROW_NUMBER,
+  DEMO_ASSETS_ROWS,
   DEMO_INCOME_HEADERS,
   DEMO_INCOME_ROWS,
   DEMO_LISTS,
@@ -11,7 +14,7 @@ import {
   demoSpreadsheetBody,
   listColumns,
 } from "./demoSpreadsheet";
-import { detectExtraColumns, proposeAlerts, proposeRecurring, readReceivables } from "@home-finance/rules";
+import { detectExtraColumns, proposeAlerts, proposeRecurring, readDepreciationRows, readReceivables } from "@home-finance/rules";
 
 // covers: SCN-DEMO
 describe("demo spreadsheet", () => {
@@ -49,6 +52,15 @@ describe("demo spreadsheet", () => {
     }
   });
 
+  it("has depreciation on Zásoby a majetek that the tax overview finds", () => {
+    const result = readDepreciationRows([["Zásoby a majetek (demo)"], DEMO_ASSETS_HEADERS, ...DEMO_ASSETS_ROWS]);
+    expect(result).toMatchObject({ ok: true, headerRowNumber: DEMO_ASSETS_HEADER_ROW_NUMBER, hasPropertyColumn: true });
+    expect(result.ok && result.entries.map((e) => [e.bucket, e.amount])).toEqual([
+      ["closingExpenses", 12000],
+      ["nonTaxableExpenses", 4000],
+    ]);
+  });
+
   it("puts the header rows where the rules expect them", () => {
     const [income, receivables] = demoSpreadsheetBody().sheets;
     const headerCells = (sheet: typeof income, rowNumber: number) =>
@@ -75,7 +87,7 @@ describe("demo for alerts", () => {
     const columns = listColumns();
     expect(columns[9]!.rangeName).toBe("bereich__odberatelia");
     expect(columns.every((c) => c.values.every((v) => !v.includes("@")))).toBe(true);
-    expect(demoSpreadsheetBody().sheets.map((s) => s.properties.title)).toEqual(["Příjmy a výdaje", "Pohledávky a závazky", "Seznamy"]);
+    expect(demoSpreadsheetBody().sheets.map((s) => s.properties.title)).toEqual(["Příjmy a výdaje", "Pohledávky a závazky", "Zásoby a majetek", "Seznamy"]);
   });
 
   it("has a liability to a tenant that gets no proposal", () => {

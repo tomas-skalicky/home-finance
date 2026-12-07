@@ -1,11 +1,11 @@
 // The annual tax overview per property (SCN-TAX-OVERVIEW, ADR-0016): totals of the rows of "Příjmy a
 // výdaje" for one year, by property and by tax category, and the comparison of the actual tax
 // expenses with the flat-rate deduction for rental income (SCN-TAX-FLAT-RATE). Read only: nothing is
-// written to the spreadsheet.
+// written to the spreadsheet. Depreciation kept on "Zásoby a majetek" counts too (ADR-0018).
 import { AMOUNT_HEADER_PATTERN, detectExtraColumns } from "./alerts";
 import { type Column, findColumns, normalizeHeader } from "./columns";
 import { parseAmount, parseDate, parts } from "./dates";
-import { INCOME_EXPENSES } from "./sheets";
+import { ASSETS, INCOME_EXPENSES } from "./sheets";
 import { detectPaymentDateColumn } from "./templates";
 
 // Czech income tax act, § 9 (4): rental income may be reduced by 30 % instead of the actual
@@ -136,7 +136,15 @@ function rowAmount(row: readonly unknown[], amount: AmountColumns, bucket: TaxBu
 // empty row.
 const isBlank = (cell: unknown) => cell === 0 || cell === false || normalizeHeader(cell) === "";
 
-export type TaxEntry = { rowNumber: number; year: number; property: string; bucket: TaxBucket; amount: number };
+export type TaxEntry = {
+  rowNumber: number;
+  year: number;
+  property: string;
+  bucket: TaxBucket;
+  amount: number;
+  // "assets" for depreciation read from "Zásoby a majetek" (ADR-0018); none for "Příjmy a výdaje".
+  source?: "assets";
+};
 
 export type SkipReason = "no-date" | "no-amount" | "no-category";
 // A row left out of the totals; `year` is null when the row has no date.
@@ -194,6 +202,80 @@ export function readTaxRows(
   };
 }
 
+// Values of "Druh" on "Zásoby a majetek". Only depreciation is read; any other kind (stock, the
+// purchase of an asset) is no expense of the year and is left out without a note.
+const DEPRECIATION_KIND = /^odpisy$/i;
+// "Odpisy, které není možné uplatnit", also "…nelze uplatnit", Slovak "…ktoré nie je možné uplatniť".
+const NON_DEDUCTIBLE_KIND = /^odpis.*(nen[ií] možn|nelze|nie je možn|neuplatn)/i;
+// "Peněžní suma", Slovak "Peňažná suma"; otherwise any amount header, as on "Příjmy a výdaje".
+const ASSETS_AMOUNT_PATTERN = /pen[ěe]žn[ií] suma|peňažná suma/i;
+const KIND_PATTERN = /^druh$/i;
+// How many rows from the top may hold the header row of "Zásoby a majetek".
+export const ASSETS_HEADER_SCAN_ROWS = 10;
+
+export type DepreciationSkipReason = "no-date" | "no-amount";
+export type DepreciationRows =
+  | {
+      ok: true;
+      // Row number of the header row found.
+      headerRowNumber: number;
+      // "Odpisy" in closingExpenses, "Odpisy, které není možné uplatnit" in nonTaxableExpenses.
+      entries: TaxEntry[];
+      skipped: { rowNumber: number; year: number | null; reason: DepreciationSkipReason }[];
+      hasPropertyColumn: boolean;
+    }
+  | { ok: false; missingHeaders: string[] };
+
+// Reads the depreciation of "Zásoby a majetek" (raw values from row 1, ADR-0018). The header row is
+// the first of the top rows with "Peněžní suma" or "Druh"; the columns are found by header text.
+//
+// "Odpisy" is a closing expense (VDZ): it lowers the tax base with the actual expenses. "Odpisy, které
+// není možné uplatnit" is an expense that does not, so it counts under the non-taxable expenses (VN)
+// and leaves the tax base as it is. Amounts are usually negative: when most depreciation amounts are
+// negative, all are turned around, as readTaxRows does for expenses.
+export function readDepreciationRows(values: readonly (readonly unknown[])[]): DepreciationRows {
+  const isHeaderRow = (row: readonly unknown[]) => row.map(normalizeHeader).some((h) => ASSETS_AMOUNT_PATTERN.test(h) || KIND_PATTERN.test(h));
+  const headerIndex = values.slice(0, ASSETS_HEADER_SCAN_ROWS).findIndex(isHeaderRow);
+  if (headerIndex === -1) return { ok: false, missingHeaders: [ASSETS.headers.amount, ASSETS.headers.kind] };
+  const headerRow = values[headerIndex] ?? [];
+  const headers = headerRow.map(normalizeHeader);
+  const kind = headers.findIndex((h) => KIND_PATTERN.test(h));
+  const named = headers.findIndex((h) => ASSETS_AMOUNT_PATTERN.test(h));
+  const amount = named !== -1 ? named : headers.findIndex((h) => AMOUNT_HEADER_PATTERN.test(h));
+  const date = detectPaymentDateColumn(headerRow);
+  const missingHeaders = [
+    ...(date === null ? [TAX_DATE_HEADER] : []),
+    ...(amount === -1 ? [ASSETS.headers.amount] : []),
+    ...(kind === -1 ? [ASSETS.headers.kind] : []),
+  ];
+  if (date === null || amount === -1 || kind === -1) return { ok: false, missingHeaders };
+  const property = detectPropertyColumn(headerRow);
+
+  const entries: TaxEntry[] = [];
+  const skipped: { rowNumber: number; year: number | null; reason: DepreciationSkipReason }[] = [];
+  values.slice(headerIndex + 1).forEach((row, i) => {
+    const rowNumber = headerIndex + 2 + i;
+    const kindText = normalizeHeader(row[kind]);
+    const bucket: TaxBucket | null = NON_DEDUCTIBLE_KIND.test(kindText) ? "nonTaxableExpenses" : DEPRECIATION_KIND.test(kindText) ? "closingExpenses" : null;
+    if (bucket === null) return;
+    const iso = parseDate(row[date]);
+    const year = iso === null ? null : parts(iso).year;
+    const value = parseAmount(row[amount]);
+    if (year === null) skipped.push({ rowNumber, year, reason: "no-date" });
+    else if (value === null || value === 0) skipped.push({ rowNumber, year, reason: "no-amount" });
+    else entries.push({ rowNumber, year, property: property === null ? "" : normalizeHeader(row[property]), bucket, amount: value, source: "assets" });
+  });
+  const negative = entries.filter((e) => e.amount < 0).length;
+  const turn = negative > entries.length - negative;
+  return {
+    ok: true,
+    headerRowNumber: headerIndex + 1,
+    entries: turn ? entries.map((e) => ({ ...e, amount: -e.amount })) : entries,
+    skipped,
+    hasPropertyColumn: property !== null,
+  };
+}
+
 // The years that have an entry, newest first.
 export function taxYears(entries: readonly TaxEntry[]): number[] {
   return [...new Set(entries.map((e) => e.year))].sort((a, b) => b - a);
@@ -215,12 +297,19 @@ export type FlatRateComparison = {
 
 export type PropertyTotals = { property: string; totals: TaxTotals };
 
+// Depreciation by where it comes from, so a depreciation recorded on both sheets is easy to see
+// (ADR-0018): the closing expenses (VDZ) of "Příjmy a výdaje", and "Odpisy" and "Odpisy, které není
+// možné uplatnit" of "Zásoby a majetek". Nothing is left out or merged: all of it is in the totals.
+export type DepreciationSources = { property: string; closingRows: number; assets: number; assetsNonDeductible: number };
+
 export type TaxOverview = {
   year: number;
   // Sorted by name; the rows without a property ("") last.
   properties: PropertyTotals[];
   total: TaxTotals;
   comparison: FlatRateComparison;
+  // Only when the year has depreciation from "Zásoby a majetek"; properties sorted as above.
+  depreciation: { properties: DepreciationSources[]; total: DepreciationSources } | null;
 };
 
 // Sums in whole hellers, so 0.1 + 0.2 stays 0.3.
@@ -252,19 +341,44 @@ export function compareWithFlatRate(income: number, actualExpenses: number): Fla
   };
 }
 
+// Named properties by name, the rows without a property ("") last.
+const byPropertyName = (a: { property: string }, b: { property: string }) =>
+  (a.property === "") !== (b.property === "") ? (a.property === "" ? 1 : -1) : a.property.localeCompare(b.property, "cs");
+
+function depreciationSources(entries: readonly TaxEntry[]): TaxOverview["depreciation"] {
+  if (!entries.some((e) => e.source === "assets")) return null;
+  const empty = (property: string): DepreciationSources => ({ property, closingRows: 0, assets: 0, assetsNonDeductible: 0 });
+  const byProperty = new Map<string, DepreciationSources>();
+  const total = empty("");
+  for (const e of entries) {
+    const key: keyof DepreciationSources | null =
+      e.source === "assets" ? (e.bucket === "closingExpenses" ? "assets" : "assetsNonDeductible") : e.bucket === "closingExpenses" ? "closingRows" : null;
+    if (key === null) continue;
+    const row = byProperty.get(e.property) ?? empty(e.property);
+    row[key] = round(row[key] + e.amount);
+    total[key] = round(total[key] + e.amount);
+    byProperty.set(e.property, row);
+  }
+  return { properties: [...byProperty.values()].sort(byPropertyName), total };
+}
+
 export function taxOverview(entries: readonly TaxEntry[], year: number): TaxOverview {
+  const inYear = entries.filter((e) => e.year === year);
   const byProperty = new Map<string, TaxTotals>();
   const total = emptyTotals();
-  for (const e of entries) {
-    if (e.year !== year) continue;
+  for (const e of inYear) {
     const totals = byProperty.get(e.property) ?? emptyTotals();
     totals[e.bucket] = round(totals[e.bucket] + e.amount);
     total[e.bucket] = round(total[e.bucket] + e.amount);
     byProperty.set(e.property, totals);
   }
-  const properties = [...byProperty.entries()]
-    .map(([property, totals]) => ({ property, totals: withResult(totals) }))
-    .sort((a, b) => ((a.property === "") !== (b.property === "") ? (a.property === "" ? 1 : -1) : a.property.localeCompare(b.property, "cs")));
+  const properties = [...byProperty.entries()].map(([property, totals]) => ({ property, totals: withResult(totals) })).sort(byPropertyName);
   const sum = withResult(total);
-  return { year, properties, total: sum, comparison: compareWithFlatRate(sum.taxableIncome, round(sum.taxableExpenses + sum.closingExpenses)) };
+  return {
+    year,
+    properties,
+    total: sum,
+    comparison: compareWithFlatRate(sum.taxableIncome, round(sum.taxableExpenses + sum.closingExpenses)),
+    depreciation: depreciationSources(inYear),
+  };
 }

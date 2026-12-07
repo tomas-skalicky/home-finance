@@ -64,7 +64,7 @@ const RecurringItems = (() => {
       itemsSheet.appendRow(cells);
       const rowNumber = itemsSheet.getLastRow();
       setDropdowns(spreadsheet, itemsSheet, columns, rowNumber, template);
-      const line = `${template.counterparty} / ${template.itemSubtype} / ${occurrence.periodKey} => row ${rowNumber}`;
+      const line = `${template.counterparty} / ${R.itemLabel(template)} / ${occurrence.periodKey} => row ${rowNumber}`;
       Logger.log(`Recorded ${line} ✅`);
       written.push(line);
     }

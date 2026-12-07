@@ -14,6 +14,7 @@
 | [0010](0010-tenant-emails-in-alert-definitions.md) | Tenants' e-mail addresses in the alert definitions | Accepted; amended by 0013 and 0014 (the address is a template column) |
 | [0011](0011-linting-and-formatting.md) | Linting with ESLint, formatting with Prettier | Accepted |
 | [0012](0012-rejected-alert-proposals.md) | Rejected alert proposals in the alert definitions sheet | Accepted; amended by 0014 ("Upozornění" keeps only rejections) |
-| [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014 |
-| [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted |
+| [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014, item identity amended by 0015 |
+| [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted; item identity amended by 0015 |
+| [0015](0015-properties-in-the-item-identity.md) | The properties an item concerns are part of its identity | Accepted |
 | [0016](0016-annual-tax-overview.md) | The annual tax overview is computed in the app, from "Příjmy a výdaje" | Accepted |

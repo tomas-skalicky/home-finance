@@ -28,6 +28,7 @@ const template = (overrides: Partial<SavedTemplate> = {}): SavedTemplate => ({
   active: true,
   itemType: "Pohledávka",
   itemSubtype: "Nájemné",
+  property: "",
   counterparty: "Nájemce A",
   itemKind: "Krátkodobá",
   amount: 15000,
@@ -51,6 +52,7 @@ const definition = (overrides: Partial<AlertDefinition> = {}): AlertDefinition =
   counterparty: "Nájemce A",
   tenantEmail: "najemce.a@example.com",
   itemSubtype: "Nájemné",
+  property: "",
   amount: 15000,
   period: "monthly",
   dueDay: 15,
@@ -66,6 +68,7 @@ const receivable = (counterparty: string, dueDate: string, options: Partial<Rece
   rowNumber: nextReceivable++,
   counterparty,
   itemSubtype: "Nájemné",
+  property: "",
   amount: 15000,
   dueDate,
   paid: true,
@@ -96,7 +99,7 @@ describe("the alert columns of Opakované položky", () => {
 
   it("leaves the alert cells of a template without an alert decision empty", () => {
     const row = templateToSheetRow(TEMPLATE_HEADER_ROW, template({ alert: "undecided", tenantEmail: "" }))!;
-    expect(row.slice(14)).toEqual(["", "", "", ""]);
+    expect(row.slice(-4)).toEqual(["", "", "", ""]);
     expect(readTemplates(TEMPLATE_HEADER_ROW, [row])).toMatchObject({ ok: true, templates: [{ alert: "undecided", graceDays: 5 }] });
   });
 
@@ -173,7 +176,7 @@ describe("saving an alert onto a template", () => {
     const own = template({ alert: "undecided", tenantEmail: "", fixedAmount: true });
     const d = definition({ amount: null, dueDay: 20, graceDays: 10, tenantEmail: "a@example.com", note: "byt A" });
     expect(templateForAlert([template({ itemType: "Závazek" }), own], d)).toBe(own);
-    expect(templateForAlert([own], { counterparty: "Nájemce A", itemSubtype: "Služby" })).toBeNull();
+    expect(templateForAlert([own], { counterparty: "Nájemce A", itemSubtype: "Služby", property: "" })).toBeNull();
     expect(withAlert(own, d)).toMatchObject({
       alert: "on",
       amount: null,
@@ -209,7 +212,7 @@ describe("saving an alert onto a template", () => {
 
   it("takes the kind of the item's latest receivable", () => {
     const item = (itemKind: string, dueDate: string, itemType = "Pohledávka") =>
-      ({ itemType, itemSubtype: "Nájemné", counterparty: "Nájemce A", itemKind, dueDate }) as RecordedItem;
+      ({ itemType, itemSubtype: "Nájemné", counterparty: "Nájemce A", property: "", itemKind, dueDate }) as RecordedItem;
     const items = [item("Dlouhodobá", "2026-05-15"), item("Krátkodobá", "2026-04-15"), item("Závazková", "2026-06-15", "Závazek")];
     expect(latestItemKind(items, definition())).toBe("Dlouhodobá");
     expect(latestItemKind([], definition())).toBe("");
@@ -281,10 +284,10 @@ describe("proposeTemplateAlerts", () => {
       rows,
       templates,
       rejected: [
-        { counterparty: "Nájemce A", itemSubtype: "Nájemné" },
-        { counterparty: "Nájemce C", itemSubtype: "Nájemné" },
+        { counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "" },
+        { counterparty: "Nájemce C", itemSubtype: "Nájemné", property: "" },
       ],
-      legacy: [{ counterparty: "Nájemce B", itemSubtype: "Nájemné", tenantEmail: "" }],
+      legacy: [{ counterparty: "Nájemce B", itemSubtype: "Nájemné", property: "", tenantEmail: "" }],
       defaultSubtype: "Nájemné",
     });
     expect(proposals.map((p) => p.counterparty)).toEqual(["Nájemce D"]);

@@ -7,6 +7,7 @@
 import {
   type AlertDefinition,
   DEFAULT_DUE_DAY,
+  type ItemIdentity,
   DEFAULT_GRACE_DAYS,
   GRACE_DAYS_RANGE,
   PERIODS,
@@ -15,17 +16,21 @@ import {
   type ReceivableRow,
   detectExtraColumns,
   dueDateInPeriod,
+  compareItems,
   isEmailAddress,
   isPeriodKey,
+  isSameItem,
+  itemKey,
+  itemLabel,
   parsePaid,
   periodFromText,
   periodKey,
   proposeAlerts,
   readPeriodKey,
 } from "./alerts";
-import { findColumns, normalizeHeader } from "./columns";
+import { findColumns, findOptionalColumn, normalizeHeader } from "./columns";
 import { type IsoDate, addDays, daysBetween, monthIndex, parseAmount, parseDate, parts, toIso } from "./dates";
-import { INCOME_EXPENSES, RECEIVABLES_PAYABLES } from "./sheets";
+import { INCOME_EXPENSES, PROPERTY_HEADER, RECEIVABLES_PAYABLES } from "./sheets";
 
 export const TEMPLATES = {
   sheetName: "Opakované položky",
@@ -47,6 +52,11 @@ export const TEMPLATES = {
     transactionType: "Popis transakce",
     note: "Poznámka",
   },
+  // Optional: the properties the item concerns (ADR-0015), part of the item's identity. A sheet
+  // made before it gets the column at the end of its header row when a template needs it.
+  optionalHeaders: {
+    property: PROPERTY_HEADER,
+  },
   // The overdue alert of a receivable (ADR-0014). Optional: a sheet without them has templates but
   // no alerts. The app adds them at the end of the header row when they are first needed.
   alertHeaders: {
@@ -64,8 +74,11 @@ export type TemplateAlertKey = keyof typeof TEMPLATES.alertHeaders;
 export const TEMPLATE_COLUMN_ORDER = Object.keys(TEMPLATES.headers) as TemplateKey[];
 export const TEMPLATE_ALERT_COLUMN_ORDER = Object.keys(TEMPLATES.alertHeaders) as TemplateAlertKey[];
 export const TEMPLATE_ALERT_HEADERS = TEMPLATE_ALERT_COLUMN_ORDER.map((k) => TEMPLATES.alertHeaders[k]);
-// The header row of a new sheet: the template's columns, then the alert's.
-export const TEMPLATE_HEADER_ROW = [...TEMPLATE_COLUMN_ORDER.map((k) => TEMPLATES.headers[k]), ...TEMPLATE_ALERT_HEADERS];
+// The header row of a new sheet: the template's columns (the properties after the counterparty),
+// then the alert's.
+export const TEMPLATE_HEADER_ROW: string[] = TEMPLATE_COLUMN_ORDER.flatMap((k): string[] =>
+  k === "counterparty" ? [TEMPLATES.headers[k], TEMPLATES.optionalHeaders.property] : [TEMPLATES.headers[k]],
+).concat(TEMPLATE_ALERT_HEADERS);
 
 export const ITEM_TYPES = { receivable: "Pohledávka", liability: "Závazek" } as const;
 // The document type of the payment: money in for a receivable, money out for a liability.
@@ -93,6 +106,9 @@ export type Template = {
   itemType: string;
   itemSubtype: string;
   counterparty: string;
+  // "Týkající se těchto nemovitostí" (ADR-0015); empty when the item concerns none, or the sheet
+  // lacks the column.
+  property: string;
   itemKind: string;
   // Null when it varies (energy): then it is typed each time.
   amount: number | null;
@@ -136,6 +152,7 @@ export function findAlertColumns(headerRow: readonly unknown[]): { columns: Part
 // Reads the templates below the header row. Rows without a type, counterparty or repetition are
 // skipped (e.g. notes the owner typed into the sheet). The alert columns are optional
 // (`missingAlertHeaders` names the ones the sheet lacks); without them a template has no alert.
+// The property column is optional too: without it no template has a property.
 export function readTemplates(
   headerRow: readonly unknown[],
   dataRows: readonly (readonly unknown[])[],
@@ -145,6 +162,7 @@ export function readTemplates(
   const c = lookup.columns;
   const alertColumns = findAlertColumns(headerRow);
   const a = alertColumns.columns;
+  const property = findOptionalColumn(headerRow, TEMPLATES.optionalHeaders.property) ?? undefined;
   const cell = (row: readonly unknown[], index: number | undefined) => (index === undefined ? "" : row[index]);
   const templates: SavedTemplate[] = [];
   dataRows.forEach((row, i) => {
@@ -159,6 +177,7 @@ export function readTemplates(
         itemType: text("itemType"),
         itemSubtype: text("itemSubtype"),
         counterparty: text("counterparty"),
+        property: normalizeHeader(cell(row, property)),
         itemKind: text("itemKind"),
         amount: parseAmount(row[c.amount.index]),
         fixedAmount: parsePaid(row[c.fixedAmount.index]),
@@ -180,8 +199,8 @@ export function readTemplates(
 }
 
 // One template as a row for a sheet with the given header row: each value under its own header,
-// wherever the owner moved the column. The alert's values go into the alert columns the sheet has.
-// Null when the sheet lacks a required column.
+// wherever the owner moved the column. The alert's values go into the alert columns the sheet has,
+// the properties into their column if the sheet has it. Null when the sheet lacks a required column.
 export function templateToSheetRow(headerRow: readonly unknown[], template: Template): (string | number)[] | null {
   const lookup = findColumns(headerRow, TEMPLATES.headers);
   if (!lookup.ok) return null;
@@ -210,10 +229,12 @@ export function templateToSheetRow(headerRow: readonly unknown[], template: Temp
     lastAlertedPeriod: t.lastAlertedPeriod,
   };
   const alertColumns = findAlertColumns(headerRow).columns;
-  const indexes = [...TEMPLATE_COLUMN_ORDER.map((k) => lookup.columns[k].index), ...Object.values(alertColumns)];
+  const property = findOptionalColumn(headerRow, TEMPLATES.optionalHeaders.property);
+  const indexes = [...TEMPLATE_COLUMN_ORDER.map((k) => lookup.columns[k].index), ...Object.values(alertColumns), property ?? 0];
   const row: (string | number)[] = Array.from({ length: Math.max(...indexes) + 1 }, () => "");
   for (const key of TEMPLATE_COLUMN_ORDER) row[lookup.columns[key].index] = values[key];
   for (const key of TEMPLATE_ALERT_COLUMN_ORDER) if (alertColumns[key] !== undefined) row[alertColumns[key]] = alertValues[key];
+  if (property !== null) row[property] = t.property;
   return row;
 }
 
@@ -223,6 +244,7 @@ export type TemplateInput = {
   itemType: string;
   itemSubtype: string;
   counterparty: string;
+  property: string;
   itemKind: string;
   amount: string;
   fixedAmount: boolean;
@@ -260,16 +282,16 @@ const CODE_PREFIX: Record<string, string> = { Příjem: "P", Výdaj: "V", Závě
 
 // Checks a template the owner entered: required fields, numbers in range, a fixed amount that is
 // given, a tax category that fits the document type, and no second template for the same item
-// (type, counterparty and subtype) among `existing` except the row being edited. For a receivable
+// (type, counterparty, subtype and properties) among `existing` except the row being edited. For a receivable
 // also the alert's values (ADR-0014): the address, the grace days and the alerted period; a
 // liability gets no alert, whatever was typed.
 export function parseTemplateInput(
   input: TemplateInput,
-  existing: readonly (Pick<Template, "itemType" | "counterparty" | "itemSubtype"> & { rowNumber: number })[] = [],
+  existing: readonly (Pick<Template, "itemType" | "counterparty" | "itemSubtype" | "property"> & { rowNumber: number })[] = [],
   ownRowNumber: number | null = null,
 ): { ok: true; template: Template } | { ok: false; errors: Partial<Record<keyof TemplateInput, TemplateError>> } {
   const errors: Partial<Record<keyof TemplateInput, TemplateError>> = {};
-  const text = (key: "itemType" | "itemSubtype" | "counterparty" | "itemKind" | "documentType" | "taxCategoryCode" | "transactionType" | "note") =>
+  const text = (key: "itemType" | "itemSubtype" | "counterparty" | "property" | "itemKind" | "documentType" | "taxCategoryCode" | "transactionType" | "note") =>
     normalizeHeader(input[key]);
   const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
   const dueDay = wholeNumber(input.dueDay, 1, 31);
@@ -283,10 +305,9 @@ export function parseTemplateInput(
   if (prefix && text("taxCategoryCode") && !text("taxCategoryCode").startsWith(prefix)) {
     errors.taxCategoryCode = { code: "tax-category", documentType: text("documentType") };
   }
-  const duplicate = existing.some(
-    (t) => t.itemType === text("itemType") && t.counterparty === text("counterparty") && t.itemSubtype === text("itemSubtype") && t.rowNumber !== ownRowNumber,
-  );
-  if (text("counterparty") && duplicate) errors.counterparty = { code: "duplicate", counterparty: text("counterparty"), type: text("itemSubtype") };
+  const item = { itemType: text("itemType"), counterparty: text("counterparty"), itemSubtype: text("itemSubtype"), property: text("property") };
+  const duplicate = existing.some((t) => isOccurrence(item, t) && t.rowNumber !== ownRowNumber);
+  if (text("counterparty") && duplicate) errors.counterparty = { code: "duplicate", counterparty: item.counterparty, type: itemLabel(item) };
   const alertable = isAlertable({ itemType: text("itemType") });
   const tenantEmail = normalizeHeader(input.tenantEmail);
   const graceDays = input.graceDays.trim() === "" ? DEFAULT_GRACE_DAYS : wholeNumber(input.graceDays, GRACE_DAYS_RANGE.min, GRACE_DAYS_RANGE.max);
@@ -304,6 +325,7 @@ export function parseTemplateInput(
       itemType: text("itemType"),
       itemSubtype: text("itemSubtype"),
       counterparty: text("counterparty"),
+      property: text("property"),
       itemKind: text("itemKind"),
       amount,
       fixedAmount: input.fixedAmount,
@@ -329,6 +351,7 @@ export function templateToInput(t: Partial<Template>): TemplateInput {
     itemType: t.itemType ?? "",
     itemSubtype: t.itemSubtype ?? "",
     counterparty: t.counterparty ?? "",
+    property: t.property ?? "",
     itemKind: t.itemKind ?? "",
     amount: t.amount === null || t.amount === undefined ? "" : String(t.amount),
     fixedAmount: t.fixedAmount ?? false,
@@ -365,6 +388,8 @@ export type RecordedItem = {
   itemType: string;
   itemSubtype: string;
   counterparty: string;
+  // "Týkající se těchto nemovitostí"; empty without the column (ADR-0015).
+  property: string;
   itemKind: string;
   amount: number | null;
   dueDate: IsoDate | null;
@@ -383,6 +408,7 @@ export function readItems(
   const c = lookup.columns;
   const extra = detectExtraColumns(headerRow);
   const entry = detectEntryDateColumn(headerRow);
+  const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
   const at = (row: readonly unknown[], index: number | null) => (index === null ? null : row[index]);
   const items: RecordedItem[] = [];
   dataRows.forEach((row, i) => {
@@ -393,6 +419,7 @@ export function readItems(
       itemType,
       itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
       counterparty: normalizeHeader(row[c.counterparty.index]),
+      property: normalizeHeader(at(row, property)),
       itemKind: normalizeHeader(row[c.itemKind.index]),
       amount: parseAmount(at(row, extra.amount)),
       dueDate: parseDate(at(row, extra.dueDate)),
@@ -403,12 +430,19 @@ export function readItems(
   return { ok: true, items };
 }
 
-// A row is an occurrence of a template when the type, counterparty and subtype are the same.
+// The properties the items name ("Týkající se těchto nemovitostí"), each once, in Czech order: the
+// forms offer them.
+export function propertiesOf(items: readonly { property: string }[]): string[] {
+  return [...new Set(items.map((i) => i.property).filter(Boolean))].sort((a, b) => a.localeCompare(b, "cs"));
+}
+
+// A row is an occurrence of a template when the type, counterparty, subtype and properties are the
+// same, exactly (ADR-0015): a template without properties matches only rows without them.
 export function isOccurrence(
-  item: Pick<RecordedItem, "itemType" | "counterparty" | "itemSubtype">,
-  t: Pick<Template, "itemType" | "counterparty" | "itemSubtype">,
+  item: Pick<RecordedItem, "itemType" | "counterparty" | "itemSubtype" | "property">,
+  t: Pick<Template, "itemType" | "counterparty" | "itemSubtype" | "property">,
 ) {
-  return item.itemType === t.itemType && item.counterparty === t.counterparty && item.itemSubtype === t.itemSubtype;
+  return item.itemType === t.itemType && isSameItem(item, t);
 }
 
 // The template a row belongs to, if any.
@@ -498,8 +532,7 @@ export function scheduleOf<T extends Template>(t: T, items: readonly RecordedIte
 // date, then counterparty. Switched-off templates come last, by counterparty.
 export function orderTemplates<T extends Template>(templates: readonly T[], items: readonly RecordedItem[], today: IsoDate): TemplateSchedule<T>[] {
   const schedules = templates.map((t) => scheduleOf(t, items, today));
-  const byName = (a: TemplateSchedule<T>, b: TemplateSchedule<T>) =>
-    a.template.counterparty.localeCompare(b.template.counterparty, "cs") || a.template.itemSubtype.localeCompare(b.template.itemSubtype, "cs");
+  const byName = (a: TemplateSchedule<T>, b: TemplateSchedule<T>) => compareItems(a.template, b.template);
   const active = schedules
     .filter((s) => s.template.active)
     .sort((a, b) => a.next.entryDate.localeCompare(b.next.entryDate) || a.next.dueDate.localeCompare(b.next.dueDate) || byName(a, b));
@@ -537,7 +570,8 @@ export function dueForAutoRecording<T extends Template>(
 // Writing rows
 
 // The cells of a new row of "Pohledávky a závazky" for one occurrence of a template: type,
-// subtype, counterparty, kind, amount, due date and the date it arose, each under its header.
+// subtype, counterparty, properties (if the sheet has the column), kind, amount, due date and the
+// date it arose, each under its header.
 // Dates are ISO text ("2026-12-15"), which Sheets reads as a date in any locale; `dateIndexes`
 // says which cells they are (Apps Script writes them as Date objects). Null when a required column
 // or the due date column is missing.
@@ -559,6 +593,8 @@ export function itemRowValues(
   values[c.itemSubtype.index] = t.itemSubtype;
   values[c.counterparty.index] = t.counterparty;
   values[c.itemKind.index] = t.itemKind;
+  const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
+  if (property !== null) values[property] = t.property;
   if (extra.amount !== null && amount !== null) values[extra.amount] = amount;
   values[extra.dueDate] = occurrence.dueDate;
   const dateIndexes = [extra.dueDate];
@@ -657,6 +693,7 @@ export function templateFromItem(
     itemType: item.itemType,
     itemSubtype: item.itemSubtype,
     counterparty: item.counterparty,
+    property: item.property,
     itemKind: item.itemKind,
     amount: item.amount,
     fixedAmount,
@@ -683,6 +720,7 @@ export function alertDefinitionOf(t: Template): AlertDefinition {
     counterparty: t.counterparty,
     tenantEmail: t.tenantEmail,
     itemSubtype: t.itemSubtype,
+    property: t.property,
     amount: t.amount,
     period: t.period,
     dueDay: t.dueDay,
@@ -705,9 +743,9 @@ export function alertedTemplates<T extends Template>(templates: readonly T[]): T
   return templates.filter((t) => isAlertable(t) && t.alert !== "undecided");
 }
 
-// The receivable template of an alert's item (tenant and receivable type), if any.
-export function templateForAlert<T extends Template>(templates: readonly T[], d: Pick<AlertDefinition, "counterparty" | "itemSubtype">): T | null {
-  return templates.find((t) => isAlertable(t) && t.counterparty === d.counterparty && t.itemSubtype === d.itemSubtype) ?? null;
+// The receivable template of an alert's item (tenant, receivable type and properties), if any.
+export function templateForAlert<T extends Template>(templates: readonly T[], d: ItemIdentity): T | null {
+  return templates.find((t) => isAlertable(t) && isSameItem(t, d)) ?? null;
 }
 
 // A template with an alert definition's values: the item's (tenant, type, amount, repetition, due
@@ -717,6 +755,7 @@ export function withAlert(t: Template, d: AlertDefinition): Template {
     ...t,
     counterparty: d.counterparty,
     itemSubtype: d.itemSubtype,
+    property: d.property,
     amount: d.amount,
     fixedAmount: t.fixedAmount && d.amount !== null,
     period: d.period,
@@ -742,6 +781,7 @@ export function templateFromAlert(
     itemType: ITEM_TYPES.receivable,
     itemSubtype: d.itemSubtype,
     counterparty: d.counterparty,
+    property: d.property,
     itemKind: context.itemKind,
     amount: d.amount,
     fixedAmount: false,
@@ -760,8 +800,8 @@ export function templateFromAlert(
 }
 
 // The kind ("Druh pohledávky / závazku") of the item's latest receivable, for a new template.
-export function latestItemKind(items: readonly RecordedItem[], d: Pick<AlertDefinition, "counterparty" | "itemSubtype">): string {
-  const own = items.filter((i) => isAlertable(i) && i.counterparty === d.counterparty && i.itemSubtype === d.itemSubtype && i.itemKind);
+export function latestItemKind(items: readonly RecordedItem[], d: ItemIdentity): string {
+  const own = items.filter((i) => isAlertable(i) && isSameItem(i, d) && i.itemKind);
   const dated = [...own].sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""));
   return dated.at(-1)?.itemKind ?? "";
 }
@@ -804,8 +844,6 @@ export function migrateDefinition<T extends Template>(
 // A proposal of the "Upozornění" page, and the template it would flag (null: one is created).
 export type AlertProposal = Proposal & { templateRowNumber: number | null };
 
-const itemKeyOf = (d: Pick<AlertDefinition, "counterparty" | "itemSubtype">) => `${d.counterparty}\u0000${d.itemSubtype}`;
-
 // The pending proposals of the "Upozornění" page (ADR-0014):
 // - every active receivable template without an alert decision, with its own values, marked
 //   "high" (the owner described the item already);
@@ -816,19 +854,19 @@ const itemKeyOf = (d: Pick<AlertDefinition, "counterparty" | "itemSubtype">) => 
 export function proposeTemplateAlerts(options: {
   rows: readonly ReceivableRow[];
   templates: readonly SavedTemplate[];
-  legacy?: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype" | "tenantEmail">[];
-  rejected?: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype">[];
+  legacy?: readonly (ItemIdentity & Pick<AlertDefinition, "tenantEmail">)[];
+  rejected?: readonly ItemIdentity[];
   defaultSubtype: string;
 }): AlertProposal[] {
   const receivables = options.templates.filter(isAlertable);
   const legacy = options.legacy ?? [];
-  const blocked = new Set([...legacy, ...(options.rejected ?? [])].map(itemKeyOf));
+  const blocked = new Set([...legacy, ...(options.rejected ?? [])].map(itemKey));
   const known = [...receivables, ...legacy];
   const emailOf = (tenant: string) => known.find((d) => d.counterparty === tenant && d.tenantEmail)?.tenantEmail ?? "";
   const fromTemplates = receivables
-    .filter((t) => t.active && t.alert === "undecided" && !blocked.has(itemKeyOf(t)))
+    .filter((t) => t.active && t.alert === "undecided" && !blocked.has(itemKey(t)))
     .map((t): AlertProposal => {
-      const own = options.rows.filter((r) => r.counterparty === t.counterparty && r.itemSubtype === t.itemSubtype && r.dueDate !== null);
+      const own = options.rows.filter((r) => isSameItem(r, t) && r.dueDate !== null);
       const dates = own.map((r) => r.dueDate!).sort();
       return {
         ...alertDefinitionOf(t),
@@ -845,5 +883,5 @@ export function proposeTemplateAlerts(options: {
   const analysed = proposeAlerts({ rows: options.rows, saved: known, rejected: options.rejected, defaultSubtype: options.defaultSubtype }).map(
     (p): AlertProposal => ({ ...p, tenantEmail: p.tenantEmail || emailOf(p.counterparty), templateRowNumber: null }),
   );
-  return [...fromTemplates, ...analysed].sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+  return [...fromTemplates, ...analysed].sort(compareItems);
 }

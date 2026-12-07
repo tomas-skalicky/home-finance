@@ -37,6 +37,11 @@ export const RECEIVABLES_PAYABLES = {
     counterparty: "Odběratel / Dodavatel",
     itemKind: "Druh pohledávky / závazku",
   },
+  // Optional: the properties the item concerns. Part of the item's identity (ADR-0015), so a tenant
+  // of two flats has two recurring rents. A sheet without the column has no property on any row.
+  optionalHeaders: {
+    property: "Týkající se těchto nemovitostí",
+  },
   // When the item type changes, each of these columns gets the list for that item type.
   dependentColumns: [
     {
@@ -53,6 +58,10 @@ export const RECEIVABLES_PAYABLES = {
     },
   ],
 } as const;
+
+// The header of the property column, shared by "Pohledávky a závazky", "Opakované položky" and
+// "Upozornění" (ADR-0015).
+export const PROPERTY_HEADER = RECEIVABLES_PAYABLES.optionalHeaders.property;
 
 // The sheet with the dropdown lists. Each list is a named range ("bereich__…") of one column in
 // this sheet; the app edits the lists through those named ranges, so other cells stay untouched.

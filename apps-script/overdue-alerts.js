@@ -73,7 +73,7 @@ const OverdueAlerts = (() => {
       const legacy = R.readDefinitions(alertValues[0] || [], alertValues.slice(1));
       if (!legacy.ok) notifier.problem(`List „${R.ALERTS.sheetName}“ nemá sloupce: ${legacy.missingHeaders.join(", ")}.`);
       else if (legacy.definitions.length > 0)
-        notifier.problem(R.legacyDefinitionsProblem(legacy.definitions.map((d) => `${d.counterparty} (${d.itemSubtype})`)));
+        notifier.problem(R.legacyDefinitionsProblem(legacy.definitions.map((d) => `${d.counterparty} (${R.itemLabel(d)})`)));
     }
 
     const templatesSheet = spreadsheet.getSheetByName(R.TEMPLATES.sheetName);
@@ -129,7 +129,7 @@ const OverdueAlerts = (() => {
 
     for (const definition of definitions) {
       const result = R.checkOverdue(definition, receivables.rows, today);
-      Logger.log(`${definition.counterparty} / ${definition.itemSubtype}: ${result.status} (${result.periodKey})`);
+      Logger.log(`${definition.counterparty} / ${R.itemLabel(definition)}: ${result.status} (${result.periodKey})`);
       if (result.status !== "overdue") continue;
 
       // An address that is not one (a typo, a name) makes no draft; the owner's alert says so.

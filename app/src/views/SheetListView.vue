@@ -27,6 +27,8 @@ import {
   readItems,
   repeatRowValues,
   templateFromItem,
+  itemLabel,
+  propertiesOf,
   templateOf,
   validateRows,
 } from "@home-finance/rules";
@@ -73,7 +75,7 @@ const status = ref<string | null>(null);
 // "Uhrazeno": the receivable or liability being paid, and the "Příjmy a výdaje" form for its payment.
 const paying = ref<{ row: Row; headers: string[]; prefill: Prefill } | null>(null);
 // "Uložit jako šablonu": the template made from a row, with what the form needs.
-const templating = ref<{ initial: Template; saved: SavedTemplates; lists: Map<string, string[]> } | null>(null);
+const templating = ref<{ initial: Template; saved: SavedTemplates; lists: Map<string, string[]>; properties: string[] } | null>(null);
 
 // The rows of "Pohledávky a závazky" carry a recurring item: those get "Uhrazeno" and "Uložit jako šablonu".
 const itemsSheet = computed(() => props.sheet === "receivablesPayables");
@@ -293,13 +295,18 @@ function startTemplate(row: Row) {
     }
     const existing = templateOf(item, saved.templates);
     if (existing) {
-      status.value = t("templates.exists", { counterparty: item.counterparty, type: item.itemSubtype, sheet: TEMPLATES.sheetName });
+      status.value = t("templates.exists", { counterparty: item.counterparty, type: itemLabel(item), sheet: TEMPLATES.sheetName });
       return;
     }
     const lists = await loadTemplateLists(withToken, id);
     const all = await loadItems(withToken, id);
     const items = "items" in all ? all.items : [item];
-    templating.value = { initial: templateFromItem(item, items, guessPaymentMapping(item.itemType, item.itemSubtype, lists)), saved, lists };
+    templating.value = {
+      initial: templateFromItem(item, items, guessPaymentMapping(item.itemType, item.itemSubtype, lists)),
+      saved,
+      lists,
+      properties: propertiesOf(items),
+    };
   });
 }
 
@@ -431,6 +438,7 @@ watch(
       v-if="templating"
       :initial="templating.initial"
       :lists="templating.lists"
+      :properties="templating.properties"
       :existing="templating.saved.templates"
       :busy="busy"
       @save="onTemplateSave"

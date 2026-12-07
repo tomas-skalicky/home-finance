@@ -18,6 +18,7 @@ const definition: AlertDefinition = {
   counterparty: "Nájemce A",
   tenantEmail: "a@example.com",
   itemSubtype: "Nájemné",
+  property: "",
   amount: 15000,
   period: "monthly",
   dueDay: 15,
@@ -30,7 +31,7 @@ const result: Extract<OverdueResult, { status: "overdue" }> = {
   status: "overdue",
   periodKey: "2026-04",
   dueDate: "2026-04-15",
-  row: { rowNumber: 14, counterparty: "Nájemce A", itemSubtype: "Nájemné", amount: 15000, dueDate: "2026-04-15", paid: false },
+  row: { rowNumber: 14, counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "", amount: 15000, dueDate: "2026-04-15", paid: false },
   daysOverdue: 10,
 };
 

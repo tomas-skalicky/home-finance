@@ -209,6 +209,11 @@ export class FakeSheets {
     return sheet;
   }
 
+  // Sets raw values from a cell on, for tests that need a column the demo lacks.
+  setValues(spreadsheetId: string, title: string, a1: string, values: CellValue[][]) {
+    this.write(this.spreadsheets.get(spreadsheetId)!, `${quote(title)}!${a1}`, values, false);
+  }
+
   // Puts a formula into a cell (its value stays as given), for tests of formula cells.
   setFormula(spreadsheetId: string, title: string, a1: string, formula: string, value: CellValue) {
     const spreadsheet = this.spreadsheets.get(spreadsheetId)!;

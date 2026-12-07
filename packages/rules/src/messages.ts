@@ -1,7 +1,7 @@
 // Texts of the overdue e-mails (ADR-0006), in Czech. The draft to the tenant is never sent
 // automatically: the owner reviews and sends it.
 import type { AlertDefinition, OverdueResult } from "./alerts";
-import { ALERTS, PERIODS } from "./alerts";
+import { ALERTS, PERIODS, itemLabel } from "./alerts";
 import { type IsoDate, parts } from "./dates";
 import { TEMPLATES } from "./templates";
 
@@ -23,7 +23,7 @@ type Overdue = Extract<OverdueResult, { status: "overdue" }>;
 
 function describe(definition: AlertDefinition): string {
   const amount = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
-  return `${definition.itemSubtype} (${PERIODS[definition.period]}${amount})`;
+  return `${itemLabel(definition)} (${PERIODS[definition.period]}${amount})`;
 }
 
 export function ownerAlert(definition: AlertDefinition, result: Overdue, context: { tenantEmail: string | null; spreadsheetUrl: string }): Email {
@@ -34,7 +34,7 @@ export function ownerAlert(definition: AlertDefinition, result: Overdue, context
     ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.`
     : `Koncept e-mailu nájemci připravený není: v listu „${TEMPLATES.sheetName}“ ve sloupci „${TEMPLATES.alertHeaders.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
   return {
-    subject: `Platba po splatnosti: ${definition.counterparty}, ${definition.itemSubtype} ${result.periodKey}`,
+    subject: `Platba po splatnosti: ${definition.counterparty}, ${itemLabel(definition)} ${result.periodKey}`,
     body: [
       `Nájemce: ${definition.counterparty}`,
       `Platba: ${describe(definition)}`,
@@ -55,11 +55,11 @@ export function ownerAlert(definition: AlertDefinition, result: Overdue, context
 export function tenantDraft(definition: AlertDefinition, result: Overdue): Email {
   const amount = definition.amount === null ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
   return {
-    subject: `Připomenutí platby: ${definition.itemSubtype} za ${result.periodKey}`,
+    subject: `Připomenutí platby: ${itemLabel(definition)} za ${result.periodKey}`,
     body: [
       "Dobrý den,",
       "",
-      `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
+      `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")}${definition.property ? ` (${definition.property})` : ""} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
       "",
       "Prosím o její úhradu. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.",
       "",

@@ -49,6 +49,12 @@ export function findColumns<K extends string>(headerRow: readonly unknown[], hea
   return missingHeaders.length > 0 ? { ok: false, missingHeaders } : { ok: true, columns };
 }
 
+// The index of an optional column, or null when the header row lacks it.
+export function findOptionalColumn(headerRow: readonly unknown[], header: string): number | null {
+  const index = headerRow.map(normalizeHeader).indexOf(normalizeHeader(header));
+  return index === -1 ? null : index;
+}
+
 // Headers of columns that show the result of a check rather than part of the entry, such as
 // "Stav dokladu", "Kontrola" or "Chyba". The row form leaves them out (SCN-ADD-ROW), unless the
 // sheet gives the column a dropdown: then the owner picks the value ("Stav": platná / ukončená).

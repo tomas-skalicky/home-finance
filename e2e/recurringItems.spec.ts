@@ -1,11 +1,13 @@
 import { dateSerial } from "../app/src/demo/demoSpreadsheet";
 import { expect, test, type Page } from "./fixtures";
 
+const PROPERTY = "Týkající se těchto nemovitostí";
 const TEMPLATES_HEADER = [
   "Aktivní",
   "Pohledávka / Závazek",
   "Typ pohledávky / závazku",
   "Odběratel / Dodavatel",
+  PROPERTY,
   "Druh pohledávky / závazku",
   "Částka",
   "Pevná částka",
@@ -26,6 +28,7 @@ const rentTemplate = (tenant: string, amount: number, dueDay: number) => [
   "Pohledávka",
   "Nájemné",
   tenant,
+  "",
   "Krátkodobá",
   amount,
   "ano",
@@ -36,7 +39,7 @@ const rentTemplate = (tenant: string, amount: number, dueDay: number) => [
   "PD",
   "Nájemné",
 ];
-const energyTemplate = ["ano", "Závazek", "Energie", "Energie Demo s.r.o.", "Krátkodobý", "", "ne", "měsíčně", 10, "", "Výdaj", "VD", "Opravy a údržba"];
+const energyTemplate = ["ano", "Závazek", "Energie", "Energie Demo s.r.o.", "", "Krátkodobý", "", "ne", "měsíčně", 10, "", "Výdaj", "VD", "Opravy a údržba"];
 
 // A form field by its exact label, inside the given form.
 const field = (page: Page, form: string, label: string) =>
@@ -91,6 +94,36 @@ test("saves a receivable as a template, with the repetition and the income side 
   await page.getByRole("checkbox", { name: "Pevná částka (denní úloha ji zapíše sama)" }).check();
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Pevná částka potřebuje částku.")).toBeVisible();
+});
+
+// covers: SCN-TEMPLATE-SAVE, SCN-ITEM-IDENTITY
+test("tells two flats of one tenant apart by the column Týkající se těchto nemovitostí", async ({ page, app, sheets, demoId }) => {
+  await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
+  // Nájemce A's rents: January to March for Byt A (rows 7, 9, 11), April for Byt B (row 14).
+  const items = "Pohledávky a závazky";
+  sheets.setValues(demoId, items, "I6", [[PROPERTY]]);
+  for (const row of [7, 9, 11]) sheets.setValues(demoId, items, `I${row}`, [["Byt A (demo)"]]);
+  sheets.setValues(demoId, items, "I14", [["Byt B (demo)"]]);
+  await open(page, app, items);
+  const form = "Nová šablona";
+
+  await sheetRow(page, 9).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await expect(field(page, form, PROPERTY)).toHaveValue("Byt A (demo)");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Šablona pro Nájemce A (demo) byla uložena do listu „Opakované položky“.")).toBeVisible();
+  // A new sheet has the column after the counterparty.
+  const header = sheets.row(demoId, "Opakované položky", 1);
+  expect(header.slice(3, 5)).toEqual(["Odběratel / Dodavatel", PROPERTY]);
+  expect(sheets.row(demoId, "Opakované položky", 2)[4]).toBe("Byt A (demo)");
+
+  // Another flat: another item, so a template can be made.
+  await sheetRow(page, 14).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await expect(field(page, form, PROPERTY)).toHaveValue("Byt B (demo)");
+  await page.getByRole("button", { name: "Zrušit" }).click();
+
+  // The same flat again: no second template.
+  await sheetRow(page, 11).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await expect(page.getByText("Šablona pro Nájemce A (demo) (Nájemné, Byt A (demo)) už v listu „Opakované položky“ je.")).toBeVisible();
 });
 
 // covers: SCN-TEMPLATE-ORDER, SCN-TEMPLATE-RECORD
@@ -166,7 +199,7 @@ test("edits, switches off and deletes a template", async ({ page, app, sheets, d
   await field(page, form, "Částka").fill("12 500");
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Šablona pro Nájemce B (demo) byla uložena.")).toBeVisible();
-  expect(sheets.row(demoId, "Opakované položky", 3).slice(0, 7)).toEqual(["ne", "Pohledávka", "Nájemné", "Nájemce B (demo)", "Krátkodobá", 12500, "ano"]);
+  expect(sheets.row(demoId, "Opakované položky", 3).slice(0, 8)).toEqual(["ne", "Pohledávka", "Nájemné", "Nájemce B (demo)", "", "Krátkodobá", 12500, "ano"]);
   await expect(templateRows(page).locator("strong")).toHaveText(["Nájemce A (demo)", "Nájemce B (demo)"]);
   await expect(templateRow(page, "Nájemce B (demo)")).toContainText("vypnuto");
   await expect(templateRow(page, "Nájemce B (demo)").getByRole("button", { name: /^Zapsat/ })).toHaveCount(0);
@@ -225,7 +258,7 @@ test("takes the income side of a payment from the item's template", async ({ pag
   await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
   sheets.addSheet(demoId, "Opakované položky", [
     TEMPLATES_HEADER,
-    ["ano", "Pohledávka", "Vyúčtování", "Nájemce B (demo)", "Krátkodobá", 2200, "ne", "ročně", 31, 5, "Příjem", "PD", "Zálohy na služby"],
+    ["ano", "Pohledávka", "Vyúčtování", "Nájemce B (demo)", "", "Krátkodobá", 2200, "ne", "ročně", 31, 5, "Příjem", "PD", "Zálohy na služby"],
   ]);
   await open(page, app, "Pohledávky a závazky");
   // Row 16: Nájemce B's "Vyúčtování", unpaid.

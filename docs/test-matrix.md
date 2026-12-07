@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 27
+    "Two or more layers" : 28
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -31,7 +31,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
 | [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | — | — | ✅ 3 | ✅ |
 | [SCN-ITEM-IDENTITY](business-logic.md#scn-item-identity-which-rows-are-one-item): Which rows are one item | ✅ 3 | ✅ 1 | ✅ 1 | — |
-| [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 6 | — | ✅ 3 | ✅ |
+| [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 6 | — | ✅ 4 | ✅ |
 | [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 2 | — | ✅ 3 | ✅ |
@@ -39,6 +39,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 4 | — | ✅ 4 | ✅ |
 | [SCN-TAX-FLAT-RATE](business-logic.md#scn-tax-flat-rate-actual-expenses-or-the-30--flat-rate): Actual expenses or the 30 % flat rate | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-LISTS-EDIT](business-logic.md#scn-lists-edit-edit-the-dropdown-lists): Edit the dropdown lists | ✅ 1 | — | ✅ 4 | ✅ |
+| [SCN-LISTS-SORTED](business-logic.md#scn-lists-sorted-lists-in-alphabetical-order): Lists in alphabetical order | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-ONEDIT](business-logic.md#scn-onedit-dependent-dropdowns-when-editing-the-sheet): Dependent dropdowns when editing the sheet | ✅ 4 | ✅ 3 | — | ✅ |
 | [SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template): The alert as a flag on a receivable's template | ✅ 2 | ✅ 1 | ✅ 1 | ✅ |
 | [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 6 | — | ✅ 5 | ✅ |
@@ -80,7 +81,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-DEMO: Create the demo spreadsheet
 
 - Unit: [demo spreadsheet](../app/src/demo/demoSpreadsheet.test.ts#L17) (`app/src/demo/demoSpreadsheet.test.ts`)
-- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L73) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L78) (`app/src/demo/demoSpreadsheet.test.ts`)
 - End-to-end: [creates the demo spreadsheet and selects it](../e2e/settings.spec.ts#L38) (`e2e/settings.spec.ts`)
 
 ### SCN-LANGUAGE: Switch language
@@ -102,7 +103,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [pagination](../app/src/pagination.test.ts#L8) (`app/src/pagination.test.ts`)
 - End-to-end: [lists receivables and payables, the last page of 10 rows first](../e2e/lists.spec.ts#L32) (`e2e/lists.spec.ts`)
 - End-to-end: [searches across all pages and shows the newest matches first](../e2e/lists.spec.ts#L55) (`e2e/lists.spec.ts`)
-- End-to-end: [pages a long list, the last page of 10 items first](../e2e/listsAndOtherSheets.spec.ts#L93) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [pages a long list, the last page of 10 items first](../e2e/listsAndOtherSheets.spec.ts#L95) (`e2e/listsAndOtherSheets.spec.ts`)
 
 ### SCN-SHEET-STRUCTURE: Missing sheet or column
 
@@ -151,9 +152,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-OTHER-SHEETS: Any other sheet
 
-- End-to-end: [lists, adds, edits and deletes rows of a sheet without a page of its own](../e2e/listsAndOtherSheets.spec.ts#L113) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [reads another sheet from the header row the owner picks](../e2e/listsAndOtherSheets.spec.ts#L163) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [says when there is no other sheet](../e2e/listsAndOtherSheets.spec.ts#L175) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [lists, adds, edits and deletes rows of a sheet without a page of its own](../e2e/listsAndOtherSheets.spec.ts#L147) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [reads another sheet from the header row the owner picks](../e2e/listsAndOtherSheets.spec.ts#L197) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [says when there is no other sheet](../e2e/listsAndOtherSheets.spec.ts#L209) (`e2e/listsAndOtherSheets.spec.ts`)
 
 ### SCN-ITEM-IDENTITY: Which rows are one item
 
@@ -174,6 +175,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [saves a receivable as a template, with the repetition and the income side guessed](../e2e/recurringItems.spec.ts#L63) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [tells two flats of one tenant apart by the column Týkající se těchto nemovitostí](../e2e/recurringItems.spec.ts#L100) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [edits, switches off and deletes a template](../e2e/recurringItems.spec.ts#L190) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [chooses the item, due day and tax category from select boxes](../e2e/recurringItems.spec.ts#L215) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-ORDER: Templates in the order they are entered
 
@@ -185,7 +187,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [skips periods already recorded, also ahead, and puts switched-off templates last](../packages/rules/src/templates.test.ts#L216) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [lists templates by the next expected entry and records them](../e2e/recurringItems.spec.ts#L130) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [edits, switches off and deletes a template](../e2e/recurringItems.spec.ts#L190) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [explains how to make the first template](../e2e/recurringItems.spec.ts#L215) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [explains how to make the first template](../e2e/recurringItems.spec.ts#L272) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-RECORD: Record a receivable or liability from its template
 
@@ -197,9 +199,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - Unit: [finds the template a row belongs to](../packages/rules/src/templates.test.ts#L158) (`packages/rules/src/templates.test.ts`)
 - Unit: [prefills the income row of a payment from the template](../packages/rules/src/templates.test.ts#L271) (`packages/rules/src/templates.test.ts`)
-- End-to-end: [marks a receivable as paid and writes the income row](../e2e/recurringItems.spec.ts#L222) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L257) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L273) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [marks a receivable as paid and writes the income row](../e2e/recurringItems.spec.ts#L279) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L314) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L330) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 
@@ -233,9 +235,17 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - Unit: [list items](../packages/rules/src/lists.test.ts#L5) (`packages/rules/src/lists.test.ts`)
 - End-to-end: [adds, renames and deletes items of a dropdown list, changing only its named range](../e2e/listsAndOtherSheets.spec.ts#L14) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [offers an added list item in the dropdowns of the records](../e2e/listsAndOtherSheets.spec.ts#L48) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [keeps the last item of a list and refuses a change when the list changed meanwhile](../e2e/listsAndOtherSheets.spec.ts#L71) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [pages a long list, the last page of 10 items first](../e2e/listsAndOtherSheets.spec.ts#L93) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [offers an added list item in the dropdowns of the records](../e2e/listsAndOtherSheets.spec.ts#L50) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [keeps the last item of a list and refuses a change when the list changed meanwhile](../e2e/listsAndOtherSheets.spec.ts#L73) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [pages a long list, the last page of 10 items first](../e2e/listsAndOtherSheets.spec.ts#L95) (`e2e/listsAndOtherSheets.spec.ts`)
+
+### SCN-LISTS-SORTED: Lists in alphabetical order
+
+- Unit: [has every list in alphabetical order](../app/src/demo/demoSpreadsheet.test.ts#L33) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [list order](../packages/rules/src/lists.test.ts#L26) (`packages/rules/src/lists.test.ts`)
+- End-to-end: [adds, renames and deletes items of a dropdown list, changing only its named range](../e2e/listsAndOtherSheets.spec.ts#L14) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [sorts a list typed unsorted into the sheet when an item is added](../e2e/listsAndOtherSheets.spec.ts#L113) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [only shows a list computed by formulas, so they are not replaced by text](../e2e/listsAndOtherSheets.spec.ts#L131) (`e2e/listsAndOtherSheets.spec.ts`)
 
 ### SCN-ONEDIT: Dependent dropdowns when editing the sheet
 
@@ -256,7 +266,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
-- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L73) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L78) (`app/src/demo/demoSpreadsheet.test.ts`)
 - Unit: [detectExtraColumns and readReceivables](../packages/rules/src/alerts.test.ts#L45) (`packages/rules/src/alerts.test.ts`)
 - Unit: [proposeRecurring](../packages/rules/src/alerts.test.ts#L83) (`packages/rules/src/alerts.test.ts`)
 - Unit: [proposeAlerts](../packages/rules/src/alerts.test.ts#L296) (`packages/rules/src/alerts.test.ts`)

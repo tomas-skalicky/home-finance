@@ -1,8 +1,11 @@
 <script setup lang="ts">
 // Adds a template of a recurring item, or edits a saved one (sheet "Opakované položky", ADR-0013).
 // The upper part is the item in "Pohledávky a závazky", the lower part its payment in "Příjmy a
-// výdaje". Values are offered from the spreadsheet's lists for the chosen type, but free text is
-// allowed. A receivable has a third part, its overdue alert (ADR-0014); a liability never has one.
+// výdaje". The item's type, counterparty, properties and kind, the due day and the tax category are
+// chosen from select boxes: the spreadsheet's lists for the chosen type (the properties used in
+// "Pohledávky a závazky", the days 1–31). A saved value that is not in the list stays offered,
+// marked, so opening a template never changes it. The transaction type takes free text with
+// suggestions. A receivable has a third part, its overdue alert (ADR-0014); a liability never has one.
 // The checks are the rules' (parseTemplateInput).
 import {
   type AlertFlag,
@@ -52,14 +55,20 @@ const itemList = (columnKey: string) => {
   const name = (column?.rangeNameByItemType as Record<string, string> | undefined)?.[form.itemType];
   return name ? (props.lists.get(name) ?? []) : [];
 };
-const datalists = computed(() => ({
+const DUE_DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
+const choices = computed(() => ({
   itemSubtype: itemList("itemSubtype"),
   counterparty: itemList("counterparty"),
   itemKind: itemList("itemKind"),
   property: props.properties ?? [],
+  dueDay: DUE_DAYS,
   taxCategoryCode: props.lists.get((INCOME_EXPENSES.taxCategoryRangeByDocumentType as Record<string, string>)[form.documentType] ?? "") ?? [],
   transactionType: props.lists.get((INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode as Record<string, string>)[form.taxCategoryCode] ?? "") ?? [],
 }));
+// A value of a select box that its list does not hold (typed into the sheet, or the list changed):
+// still offered, marked, so it is neither lost nor taken for a valid choice.
+type SelectKey = "itemSubtype" | "counterparty" | "property" | "itemKind" | "dueDay" | "taxCategoryCode";
+const notInList = (key: SelectKey) => form[key] !== "" && !choices.value[key].includes(form[key]);
 const documentTypes = Object.keys(INCOME_EXPENSES.taxCategoryRangeByDocumentType);
 
 function errorText(error: TemplateError): string {
@@ -111,10 +120,11 @@ function submit() {
       </label>
       <label v-for="key in ['itemSubtype', 'counterparty', 'property', 'itemKind'] as const" :key="key">
         <span>{{ t(`templates.field.${key}`) }}</span>
-        <input v-model="form[key]" type="text" :list="`${formId}-${key}`" :aria-invalid="errors[key] ? 'true' : undefined" />
-        <datalist :id="`${formId}-${key}`">
-          <option v-for="choice in datalists[key]" :key="choice" :value="choice" />
-        </datalist>
+        <select v-model="form[key]" :aria-invalid="errors[key] ? 'true' : undefined">
+          <option value="">{{ t("form.choose") }}</option>
+          <option v-if="notInList(key)" :value="form[key]">{{ form[key] }} ({{ t("form.notInList") }})</option>
+          <option v-for="choice in choices[key]" :key="choice" :value="choice">{{ choice }}</option>
+        </select>
         <small v-if="errors[key]" class="error">{{ errors[key] }}</small>
       </label>
       <label>
@@ -135,7 +145,11 @@ function submit() {
       </label>
       <label>
         <span>{{ t("templates.field.dueDay") }}</span>
-        <input v-model="form.dueDay" type="text" inputmode="numeric" :aria-invalid="errors.dueDay ? 'true' : undefined" />
+        <select v-model="form.dueDay" :aria-invalid="errors.dueDay ? 'true' : undefined">
+          <option value="">{{ t("form.choose") }}</option>
+          <option v-if="notInList('dueDay')" :value="form.dueDay">{{ form.dueDay }} ({{ t("form.notInList") }})</option>
+          <option v-for="day in choices.dueDay" :key="day" :value="day">{{ day }}</option>
+        </select>
         <small v-if="errors.dueDay" class="error">{{ errors.dueDay }}</small>
       </label>
       <label v-if="form.period !== 'monthly'">
@@ -155,13 +169,22 @@ function submit() {
         </select>
         <small v-if="errors.documentType" class="error">{{ errors.documentType }}</small>
       </label>
-      <label v-for="key in ['taxCategoryCode', 'transactionType'] as const" :key="key">
-        <span>{{ t(`templates.field.${key}`) }}</span>
-        <input v-model="form[key]" type="text" :list="`${formId}-${key}`" :aria-invalid="errors[key] ? 'true' : undefined" />
-        <datalist :id="`${formId}-${key}`">
-          <option v-for="choice in datalists[key]" :key="choice" :value="choice" />
+      <label>
+        <span>{{ t("templates.field.taxCategoryCode") }}</span>
+        <select v-model="form.taxCategoryCode" :aria-invalid="errors.taxCategoryCode ? 'true' : undefined">
+          <option value="">{{ t("form.choose") }}</option>
+          <option v-if="notInList('taxCategoryCode')" :value="form.taxCategoryCode">{{ form.taxCategoryCode }} ({{ t("form.notInList") }})</option>
+          <option v-for="choice in choices.taxCategoryCode" :key="choice" :value="choice">{{ choice }}</option>
+        </select>
+        <small v-if="errors.taxCategoryCode" class="error">{{ errors.taxCategoryCode }}</small>
+      </label>
+      <label>
+        <span>{{ t("templates.field.transactionType") }}</span>
+        <input v-model="form.transactionType" type="text" :list="`${formId}-transactionType`" :aria-invalid="errors.transactionType ? 'true' : undefined" />
+        <datalist :id="`${formId}-transactionType`">
+          <option v-for="choice in choices.transactionType" :key="choice" :value="choice" />
         </datalist>
-        <small v-if="errors[key]" class="error">{{ errors[key] }}</small>
+        <small v-if="errors.transactionType" class="error">{{ errors.transactionType }}</small>
       </label>
       <label>
         <span>{{ t("templates.field.note") }}</span>

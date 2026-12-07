@@ -2,14 +2,16 @@
 // The dropdown lists in "Seznamy": each list is a single-column named range (bereich__…). The owner
 // picks a list and adds, renames or deletes its items, a page at a time (the last page of 10 items
 // first). Only the cells of that named range change, so the other lists in the sheet stay as they
-// are, and every dropdown that points at the range offers the new items at once. What is allowed
-// comes from @home-finance/rules (listItemIssue, canDeleteListItem).
-import { LISTS, canDeleteListItem, columnNumberToLetter, listItemIssue } from "@home-finance/rules";
+// are, and every dropdown that points at the range offers the new items at once. Adding or renaming
+// writes the whole list back in alphabetical order, so a list stays sorted. A list computed by
+// formulas (e.g. "=CONCAT(B2; …)") is only shown: writing it would replace the formulas with text.
+// What is allowed comes from @home-finance/rules (listItemIssue, canDeleteListItem, sortListItems).
+import { LISTS, canDeleteListItem, columnNumberToLetter, listItemIssue, sortListItems } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Pager from "../components/Pager.vue";
 import SessionError from "../components/SessionError.vue";
-import { type NamedRange, SheetsApiError, a1Range, batchUpdate, getNamedRanges, getValues, updateCells } from "../google/sheets";
+import { type NamedRange, SheetsApiError, a1Range, batchUpdate, getFormulas, getNamedRanges, getValues, setValues } from "../google/sheets";
 import { usePagination } from "../pagination";
 import { useSession } from "../session";
 
@@ -27,6 +29,8 @@ const lists = ref<List[] | null>(null);
 const chosenName = ref("");
 const chosen = computed(() => lists.value?.find((l) => l.range.name === chosenName.value) ?? null);
 const cells = ref<string[]>([]);
+// Some cell of the chosen list holds a formula: the list is edited in the sheet, not here.
+const computedList = ref(false);
 const items = computed<Item[]>(() => cells.value.flatMap((value, i) => (value.trim() === "" ? [] : [{ rowNumber: (chosen.value?.firstRow ?? 0) + i, value }])));
 const pagination = usePagination(items);
 
@@ -38,7 +42,6 @@ const renaming = ref<{ item: Item; value: string; error: string | null } | null>
 const confirmDelete = ref<Item | null>(null);
 
 const values = () => items.value.map((i) => i.value);
-const cellAddress = (list: List, rowNumber: number) => a1Range(LISTS.sheetName, `${columnNumberToLetter(list.column)}${rowNumber}`);
 const rangeAddress = (list: List) =>
   a1Range(LISTS.sheetName, `${columnNumberToLetter(list.column)}${list.firstRow}:${columnNumberToLetter(list.column)}${list.lastRow}`);
 
@@ -46,9 +49,15 @@ function issueText(issue: "empty" | "duplicate", value: string): string {
   return issue === "empty" ? t("lists.empty") : t("lists.duplicate", { item: value.trim() });
 }
 
-async function readCells(list: List): Promise<string[]> {
-  const rows = await withToken((accessToken) => getValues(accessToken, spreadsheet.value!.id, rangeAddress(list)));
-  return Array.from({ length: list.lastRow - list.firstRow + 1 }, (_, i) => String(rows[i]?.[0] ?? ""));
+async function readCells(list: List): Promise<{ cells: string[]; hasFormula: boolean }> {
+  const id = spreadsheet.value!.id;
+  const [rows, formulas] = await withToken((accessToken) =>
+    Promise.all([getValues(accessToken, id, rangeAddress(list)), getFormulas(accessToken, id, rangeAddress(list))]),
+  );
+  return {
+    cells: Array.from({ length: list.lastRow - list.firstRow + 1 }, (_, i) => String(rows[i]?.[0] ?? "")),
+    hasFormula: formulas.some((row) => (row[0] ?? "").startsWith("=")),
+  };
 }
 
 function load(keepStatus = false) {
@@ -77,8 +86,18 @@ function load(keepStatus = false) {
       }))
       .sort((a, b) => a.range.name.localeCompare(b.range.name));
     if (!chosen.value) chosenName.value = lists.value[0]?.range.name ?? "";
-    cells.value = chosen.value ? await readCells(chosen.value) : [];
+    const read = chosen.value ? await readCells(chosen.value) : { cells: [], hasFormula: false };
+    cells.value = read.cells;
+    computedList.value = read.hasFormula;
   });
+}
+
+// Writes the items into the list's range in alphabetical order, from its first cell; the cells
+// left over are emptied. RAW: an item is text, also when it looks like a number or a date.
+async function writeSorted(list: List, items: string[]) {
+  const sorted = sortListItems(items);
+  const rows = Array.from({ length: list.lastRow - list.firstRow + 1 }, (_, i) => [sorted[i] ?? ""]);
+  await withToken((accessToken) => setValues(accessToken, spreadsheet.value!.id, rangeAddress(list), rows));
 }
 
 // Runs a change only if the list still holds what the owner saw; otherwise asks to reload.
@@ -90,7 +109,12 @@ function change(action: (list: List) => Promise<string>) {
     status.value = null;
     try {
       const current = await readCells(list);
-      if (JSON.stringify(current.map((c) => c.trim())) !== JSON.stringify(seen.map((c) => c.trim()))) {
+      if (current.hasFormula) {
+        computedList.value = true;
+        problem.value = t("lists.computed");
+        return;
+      }
+      if (JSON.stringify(current.cells.map((c) => c.trim())) !== JSON.stringify(seen.map((c) => c.trim()))) {
         problem.value = t("lists.conflict");
         return;
       }
@@ -117,12 +141,10 @@ function add() {
   if (issue) return;
   change(async (list) => {
     const id = spreadsheet.value!.id;
-    // An empty cell after the last item, inside the range, takes the item; otherwise the range
-    // grows by one cell, pushing only the cells below it in this column down.
-    const lastFilled = cells.value.reduce((last, c, i) => (c.trim() === "" ? last : i), -1);
-    let rowNumber = list.firstRow + lastFilled + 1;
-    if (rowNumber > list.lastRow) {
-      rowNumber = list.lastRow + 1;
+    // The range grows by one cell when it has no empty cell left, pushing only the cells below it
+    // in this column down.
+    let target = list;
+    if (values().length >= cells.value.length) {
       const cell = {
         sheetId: list.sheetId,
         startRowIndex: list.lastRow,
@@ -145,9 +167,9 @@ function add() {
           },
         ]),
       );
+      target = { ...list, lastRow: list.lastRow + 1 };
     }
-    // RAW: an item is text, also when it looks like a number or a date.
-    await withToken((accessToken) => updateCells(accessToken, id, [{ range: cellAddress(list, rowNumber), value }], "RAW"));
+    await writeSorted(target, [...values(), value]);
     return t("lists.added", { item: value });
   });
 }
@@ -170,7 +192,10 @@ function rename() {
   state.error = issue ? issueText(issue, value) : null;
   if (issue) return;
   change(async (list) => {
-    await withToken((accessToken) => updateCells(accessToken, spreadsheet.value!.id, [{ range: cellAddress(list, state.item.rowNumber), value }], "RAW"));
+    await writeSorted(
+      list,
+      items.value.map((i) => (i.rowNumber === state.item.rowNumber ? value : i.value)),
+    );
     return t("lists.renamed", { old: state.item.value, item: value });
   });
 }
@@ -244,7 +269,8 @@ watch(
     <p v-if="lists !== null && lists.length === 0 && !problem" class="hint">{{ t("lists.none") }}</p>
 
     <template v-if="chosen">
-      <form class="add-row" novalidate @submit.prevent="add">
+      <p v-if="computedList" class="hint">{{ t("lists.computed") }}</p>
+      <form v-else class="add-row" novalidate @submit.prevent="add">
         <div class="fields">
           <label>
             <span>{{ t("lists.newItem") }}</span>
@@ -272,7 +298,7 @@ watch(
             <tr>
               <th scope="col">#</th>
               <th scope="col">{{ t("lists.item") }}</th>
-              <th scope="col" class="row-actions">{{ t("list.actions") }}</th>
+              <th v-if="!computedList" scope="col" class="row-actions">{{ t("list.actions") }}</th>
             </tr>
           </thead>
           <tbody>
@@ -288,7 +314,7 @@ watch(
                 </form>
                 <template v-else>{{ item.value }}</template>
               </td>
-              <td class="row-actions">
+              <td v-if="!computedList" class="row-actions">
                 <div>
                   <button type="button" :disabled="busy" @click="startRename(item)">{{ t("lists.rename") }}</button>
                   <button type="button" class="ghost-danger" :disabled="busy" @click="startDelete(item)">{{ t("list.delete") }}</button>

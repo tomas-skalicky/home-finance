@@ -10,25 +10,26 @@ export const DEMO_TITLE = "Domácí finance – demo (vymyšlená data)";
 export const LISTS_SHEET = LISTS.sheetName;
 const TENANTS_RANGE = "bereich__odberatelia";
 
-// Values of every named range the rules use, plus the two top-level type lists.
+// Values of every named range the rules use, plus the two top-level type lists; each in alphabetical
+// order, as the app keeps them (SCN-LISTS-SORTED).
 export const DEMO_LISTS: Record<string, string[]> = {
   bereich__druh_dokladu: Object.keys(INCOME_EXPENSES.taxCategoryRangeByDocumentType),
   bereich__danovy_alebo_nedanovy_prijem: ["PD", "PN"],
   bereich__danovy_alebo_nedanovy_vydaj: ["VD", "VN"],
   bereich__danovy_zavierkovy: ["VDZ"],
-  bereich__druhy_danovych_prijmov: ["Nájemné", "Zálohy na služby", "Smluvní pokuta"],
+  bereich__druhy_danovych_prijmov: ["Nájemné", "Smluvní pokuta", "Zálohy na služby"],
   bereich__druhy_nedanovych_prijmov: ["Kauce", "Vrácení přeplatku"],
-  bereich__druhy_danovych_vydavkov: ["Opravy a údržba", "Pojištění nemovitosti", "Daň z nemovitých věcí", "Poplatek správci"],
-  bereich__druhy_nedanovych_vydavkov: ["Vrácení kauce", "Technické zhodnocení"],
-  bereich__druhy_zavierkovy: ["Odpisy", "Časové rozlišení"],
+  bereich__druhy_danovych_vydavkov: ["Daň z nemovitých věcí", "Opravy a údržba", "Pojištění nemovitosti", "Poplatek správci"],
+  bereich__druhy_nedanovych_vydavkov: ["Technické zhodnocení", "Vrácení kauce"],
+  bereich__druhy_zavierkovy: ["Časové rozlišení", "Odpisy"],
   bereich__pohladavka_alebo_zavazok: ["Pohledávka", "Závazek"],
   bereich__typy_pohladavok: ["Nájemné", "Služby", "Vyúčtování"],
-  bereich__typy_zavazkov: ["Energie", "Správa domu", "Opravy", "Vrácení kauce"],
+  bereich__typy_zavazkov: ["Energie", "Opravy", "Správa domu", "Vrácení kauce"],
   bereich__odberatelia: ["Nájemce A (demo)", "Nájemce B (demo)", "Nájemce C (demo)", "Nájemce D (demo)"],
   // Tenant D moved out and is owed the deposit back: a counterparty of a liability too.
-  bereich__dodavatelia: ["Energie Demo s.r.o.", "Správa Demo a.s.", "Nájemce D (demo)"],
-  bereich__druhy_pohladavok: ["Krátkodobá", "Dlouhodobá"],
-  bereich__druhy_zavazkov: ["Krátkodobý", "Dlouhodobý"],
+  bereich__dodavatelia: ["Energie Demo s.r.o.", "Nájemce D (demo)", "Správa Demo a.s."],
+  bereich__druhy_pohladavok: ["Dlouhodobá", "Krátkodobá"],
+  bereich__druhy_zavazkov: ["Dlouhodobý", "Krátkodobý"],
 };
 
 const I = INCOME_EXPENSES.headers;

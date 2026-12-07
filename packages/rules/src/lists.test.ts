@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canDeleteListItem, listItemIssue } from "./lists";
+import { canDeleteListItem, listItemIssue, sortListItems } from "./lists";
 
 // covers: SCN-LISTS-EDIT
 describe("list items", () => {
@@ -19,5 +19,24 @@ describe("list items", () => {
   it("keeps at least one item in a list", () => {
     expect(canDeleteListItem(items)).toBe(true);
     expect(canDeleteListItem(["Nájemné"])).toBe(false);
+  });
+});
+
+// covers: SCN-LISTS-SORTED
+describe("list order", () => {
+  it("sorts in Czech alphabetical order, ignoring case", () => {
+    expect(sortListItems(["Vyúčtování", "služby", "Nájemné", "Chata", "Hala", "Čistírna", "Cena"])).toEqual([
+      "Cena",
+      "Čistírna",
+      "Hala",
+      "Chata",
+      "Nájemné",
+      "služby",
+      "Vyúčtování",
+    ]);
+  });
+
+  it("orders numbers in the text by value and drops empty cells", () => {
+    expect(sortListItems(["Byt 10", " ", "Byt 2", " Byt 1 "])).toEqual(["Byt 1", "Byt 2", "Byt 10"]);
   });
 });

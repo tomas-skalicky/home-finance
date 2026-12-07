@@ -10,37 +10,39 @@ async function openLists(page: Page, app: { ready(): Promise<void> }, list: stri
   await page.getByRole("combobox", { name: /^Seznam/ }).selectOption(list);
 }
 
-// covers: SCN-LISTS-EDIT
+// covers: SCN-LISTS-EDIT, SCN-LISTS-SORTED
 test("adds, renames and deletes items of a dropdown list, changing only its named range", async ({ page, app, sheets, demoId }) => {
   await openLists(page, app, "bereich__typy_pohladavok");
   await expect(items(page)).toHaveText(["Nájemné", "Služby", "Vyúčtování"]);
   const otherList = sheets.namedRangeValues(demoId, "bereich__typy_zavazkov");
 
-  // Add: the range grows by one cell; the next list's cells in other columns stay.
+  // Add: the range grows by one cell; the next list's cells in other columns stay. The list is
+  // written back in alphabetical order.
   await page.getByLabel("Nová položka").fill("služby");
   await page.getByRole("button", { name: "Přidat položku" }).click();
   await expect(page.getByText("Položka „služby“ už v seznamu je.")).toBeVisible();
   await page.getByLabel("Nová položka").fill("Kauce");
   await page.getByRole("button", { name: "Přidat položku" }).click();
   await expect(page.getByText("Položka „Kauce“ byla přidána.")).toBeVisible();
-  await expect(items(page)).toHaveText(["Nájemné", "Služby", "Vyúčtování", "Kauce"]);
-  expect(sheets.namedRangeValues(demoId, "bereich__typy_pohladavok")).toEqual(["Nájemné", "Služby", "Vyúčtování", "Kauce"]);
+  await expect(items(page)).toHaveText(["Kauce", "Nájemné", "Služby", "Vyúčtování"]);
+  expect(sheets.namedRangeValues(demoId, "bereich__typy_pohladavok")).toEqual(["Kauce", "Nájemné", "Služby", "Vyúčtování"]);
   expect(sheets.namedRangeValues(demoId, "bereich__typy_zavazkov")).toEqual(otherList);
 
-  // Rename.
+  // Rename: the item moves to its place in the order.
   await item(page, "Služby").getByRole("button", { name: "Přejmenovat" }).click();
-  await page.getByLabel("Přejmenovat").fill("Služby a energie");
+  await page.getByLabel("Přejmenovat").fill("Energie a služby");
   await page.locator("form.rename").getByRole("button", { name: "Uložit", exact: true }).click();
-  await expect(page.getByText("Položka „Služby“ je nyní „Služby a energie“.")).toBeVisible();
-  expect(sheets.namedRangeValues(demoId, "bereich__typy_pohladavok")).toEqual(["Nájemné", "Služby a energie", "Vyúčtování", "Kauce"]);
+  await expect(page.getByText("Položka „Služby“ je nyní „Energie a služby“.")).toBeVisible();
+  await expect(items(page)).toHaveText(["Energie a služby", "Kauce", "Nájemné", "Vyúčtování"]);
+  expect(sheets.namedRangeValues(demoId, "bereich__typy_pohladavok")).toEqual(["Energie a služby", "Kauce", "Nájemné", "Vyúčtování"]);
 
   // Delete: the cells below move up and the range shrinks.
   await item(page, "Vyúčtování").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText(/Smazat položku „Vyúčtování“\?/)).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Položka „Vyúčtování“ byla smazána.")).toBeVisible();
-  await expect(items(page)).toHaveText(["Nájemné", "Služby a energie", "Kauce"]);
-  expect(sheets.namedRangeValues(demoId, "bereich__typy_pohladavok")).toEqual(["Nájemné", "Služby a energie", "Kauce"]);
+  await expect(items(page)).toHaveText(["Energie a služby", "Kauce", "Nájemné"]);
+  expect(sheets.namedRangeValues(demoId, "bereich__typy_pohladavok")).toEqual(["Energie a služby", "Kauce", "Nájemné"]);
   expect(sheets.namedRangeValues(demoId, "bereich__typy_zavazkov")).toEqual(otherList);
 });
 
@@ -76,7 +78,7 @@ test("keeps the last item of a list and refuses a change when the list changed m
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
   await page.getByRole("combobox", { name: /^Seznam/ }).selectOption("bereich__druhy_pohladavok");
-  await expect(items(page)).toHaveText(["Krátkodobá", "Dlouhodobá"]);
+  await expect(items(page)).toHaveText(["Dlouhodobá", "Krátkodobá"]);
   // Someone edits the list in the sheet.
   const range = sheets.spreadsheets.get(demoId)!.namedRanges.get("bereich__druhy_pohladavok")!;
   sheets.spreadsheets
@@ -86,7 +88,7 @@ test("keeps the last item of a list and refuses a change when the list changed m
   await page.getByLabel("Nová položka").fill("Střednědobá");
   await page.getByRole("button", { name: "Přidat položku" }).click();
   await expect(page.getByRole("alert")).toHaveText("Seznam se mezitím změnil. Nic nebylo změněno; načtěte znovu.");
-  expect(sheets.namedRangeValues(demoId, "bereich__druhy_pohladavok")).toEqual(["Jiná", "Dlouhodobá"]);
+  expect(sheets.namedRangeValues(demoId, "bereich__druhy_pohladavok")).toEqual(["Jiná", "Krátkodobá"]);
 });
 
 // covers: SCN-LISTS-EDIT, SCN-PAGINATION
@@ -104,7 +106,39 @@ test("pages a long list, the last page of 10 items first", async ({ page, app, s
   await expect(items(page)).toHaveCount(10);
   await expect(items(page).last()).toHaveText("Dodavatel 12");
   await pager.getByRole("button", { name: "První stránka" }).click();
-  await expect(items(page)).toHaveText(["Energie Demo s.r.o.", "Správa Demo a.s.", "Nájemce D (demo)", "Dodavatel 1", "Dodavatel 2"]);
+  await expect(items(page)).toHaveText(["Energie Demo s.r.o.", "Nájemce D (demo)", "Správa Demo a.s.", "Dodavatel 1", "Dodavatel 2"]);
+});
+
+// covers: SCN-LISTS-SORTED
+test("sorts a list typed unsorted into the sheet when an item is added", async ({ page, app, sheets, demoId }) => {
+  const spreadsheet = sheets.spreadsheets.get(demoId)!;
+  const range = spreadsheet.namedRanges.get("bereich__dodavatelia")!;
+  const lists = spreadsheet.sheets.find((s) => s.title === "Seznamy")!;
+  // Typed at the end of the list, with an empty cell left inside the range.
+  for (const [i, value] of ["Dodavatel 10", "Dodavatel 2", ""].entries()) lists.cells.set(`${range.r2 + 1 + i},${range.c1}`, { value });
+  spreadsheet.namedRanges.set("bereich__dodavatelia", { ...range, r2: range.r2 + 3 });
+
+  await openLists(page, app, "bereich__dodavatelia");
+  await page.getByLabel("Nová položka").fill("Čistírna Demo");
+  await page.getByRole("button", { name: "Přidat položku" }).click();
+  await expect(page.getByText("Položka „Čistírna Demo“ byla přidána.")).toBeVisible();
+  await expect(items(page)).toHaveText(["Čistírna Demo", "Dodavatel 2", "Dodavatel 10", "Energie Demo s.r.o.", "Nájemce D (demo)", "Správa Demo a.s."]);
+  // The empty cell took the item: the range did not grow.
+  expect(spreadsheet.namedRanges.get("bereich__dodavatelia")!.r2).toBe(range.r2 + 3);
+});
+
+// covers: SCN-LISTS-SORTED
+test("only shows a list computed by formulas, so they are not replaced by text", async ({ page, app, sheets, demoId }) => {
+  const range = sheets.spreadsheets.get(demoId)!.namedRanges.get("bereich__druhy_pohladavok")!;
+  const cell = `${String.fromCharCode(64 + range.c1)}${range.r1}`;
+  sheets.setFormula(demoId, "Seznamy", cell, '=CONCAT("Dlouho"; "dobá")', "Dlouhodobá");
+
+  await openLists(page, app, "bereich__druhy_pohladavok");
+  await expect(items(page)).toHaveText(["Dlouhodobá", "Krátkodobá"]);
+  await expect(page.getByText("Tento seznam počítají vzorce v listu „Seznamy“. Upravte ho tam, aplikace by vzorce přepsala textem.")).toBeVisible();
+  await expect(page.getByLabel("Nová položka")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Přejmenovat" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Smazat" })).toHaveCount(0);
 });
 
 const OTHER_HEADER = ["Nemovitost", "Smlouva od", "Nájemné", "Stav"];

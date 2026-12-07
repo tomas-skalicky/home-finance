@@ -344,6 +344,7 @@ export default {
     duplicate: "Položka „{item}“ už v seznamu je.",
     lastItem: "Seznam musí mít aspoň jednu položku.",
     conflict: "Seznam se mezitím změnil. Nic nebylo změněno; načtěte znovu.",
+    computed: "Tento seznam počítají vzorce v listu „Seznamy“. Upravte ho tam, aplikace by vzorce přepsala textem.",
     pager: "Stránky seznamu",
   },
   otherSheets: {

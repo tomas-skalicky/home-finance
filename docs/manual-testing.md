@@ -68,6 +68,10 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 - [ ] [SCN-OTHER-SHEETS] Add a sheet "Nájemní smlouvy" with a header in row 1 and two rows, one column with a dropdown (Data → Data validation). "Další listy" offers only that sheet; add a row (the dropdown column offers its list), edit it, delete it, and check the sheet each time. Enter header row 0: "Zadejte číslo řádku od 1."
 - [ ] [SCN-ONEDIT] Directly in the sheet (spreadsheet with the Apps Script), change "Druh dokladu" of a row: the tax category and transaction type are cleared and get the right lists.
 
+**Tax overview**
+- [ ] [SCN-TAX-OVERVIEW] "Daňový přehled" on the demo: year 2026; "Byt A (demo)" has 30 000,00 PD, 2 400,00 VD, 42 000,00 VDZ and "Výsledek" -14 400,00; "Celkem" -18 000,00. Clear the date of a row in "Příjmy a výdaje", "Načíst znovu": "Nezapočtené řádky" names it. Rename "Nemovitost": one total, and the page says the column is missing.
+- [ ] [SCN-TAX-FLAT-RATE] Same page: "Výhodnější jsou skutečné výdaje: základ daně je o 39 000,00 Kč nižší." Delete the "Odpisy" row: the flat rate wins.
+
 **Recurring items**
 - [ ] [SCN-TEMPLATE-SAVE] "Uložit jako šablonu" on a rent row of Nájemce A: "měsíčně", due day 15, "Pevná částka" ticked, "Příjem" / "PD" / "Nájemné". Save: "Šablona pro Nájemce A (demo) byla uložena do listu „Opakované položky“."; the sheet exists with one row. The same button again says the template exists. On the energy liability: "Výdaj", the amount not fixed. Untick nothing but clear "Částka" with "Pevná částka" ticked: "Pevná částka potřebuje částku."
 - [ ] [SCN-TEMPLATE-ORDER] "Opakované položky": with templates due on different days, the one expected soonest (or late this month) is on top; a template whose period is recorded shows "zapsáno za toto období" and next month's date. Switch one off in "Upravit": it moves to the end.

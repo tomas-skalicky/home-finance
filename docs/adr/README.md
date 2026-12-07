@@ -16,3 +16,4 @@
 | [0012](0012-rejected-alert-proposals.md) | Rejected alert proposals in the alert definitions sheet | Accepted; amended by 0014 ("Upozornění" keeps only rejections) |
 | [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014 |
 | [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted |
+| [0016](0016-annual-tax-overview.md) | The annual tax overview is computed in the app, from "Příjmy a výdaje" | Accepted |

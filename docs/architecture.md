@@ -49,7 +49,7 @@ The repository is one npm workspace. The rules shared by the app and Apps Script
 ```mermaid
 flowchart TB
     subgraph repo[Repository]
-        rules["packages/rules<br/>pure TypeScript: sheets, columns,<br/>dropdown chains, validation,<br/>recurrence, overdue, alert input,<br/>recurring-item templates and their alerts,<br/>list items, message texts"]
+        rules["packages/rules<br/>pure TypeScript: sheets, columns,<br/>dropdown chains, validation,<br/>recurrence, overdue, alert input,<br/>recurring-item templates and their alerts,<br/>annual tax overview, list items, message texts"]
         app["app/<br/>Vue 3 + TypeScript, Vite<br/>views, session, Google calls"]
         android["app/android/<br/>Capacitor project"]
         bundle["apps-script/generated-rules.js<br/>(esbuild bundle, global HomeFinanceRules)"]
@@ -67,10 +67,10 @@ flowchart TB
 
 | Where | What lives there |
 |---|---|
-| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), repeating a row a month later ([`repeat.ts`](../packages/rules/src/repeat.ts)), templates of recurring items, their order, the rows they write and their overdue alerts ([`templates.ts`](../packages/rules/src/templates.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
+| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), repeating a row a month later ([`repeat.ts`](../packages/rules/src/repeat.ts)), the annual tax overview ([`taxOverview.ts`](../packages/rules/src/taxOverview.ts)), templates of recurring items, their order, the rows they write and their overdue alerts ([`templates.ts`](../packages/rules/src/templates.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
 | [`app/src/session.ts`](../app/src/session.ts) | Sign-in state, selected spreadsheet, shared busy and error handling |
 | [`app/src/google/`](../app/src/google/) | Sign-in (web and Android), Google Picker (web and Android), Sheets API calls |
-| [`app/src/views/`](../app/src/views/) | One page per sheet: the record lists with validation (also for any other sheet), the templates of "Opakované položky", the dropdown lists of "Seznamy", the alerts; settings |
+| [`app/src/views/`](../app/src/views/) | One page per sheet: the record lists with validation (also for any other sheet), the templates of "Opakované položky", the dropdown lists of "Seznamy", the alerts, the annual tax overview; settings |
 | [`app/src/components/`](../app/src/components/) | The row form (add, edit, repeat and a payment's row), the template form, the alert form, the page controls, the "pick for the app" page |
 | [`app/src/pagination.ts`](../app/src/pagination.ts) | Pages of every list: 10, 20, 50 or 100 rows, the last (newest) page first |
 | [`app/src/templates/`](../app/src/templates/) | Reading and writing "Opakované položky" and the rows "Zapsat" adds |
@@ -105,6 +105,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check; "Zopakovat" repeats a row a month later; on receivables and liabilities "Uhrazeno" writes the payment into "Příjmy a výdaje" and "Uložit jako šablonu" makes a template |
 | Opakované položky | "Opakované položky" | Templates of recurring items, ordered by the next expected entry (not paged); "Zapsat" and "Zapsat vše za tento měsíc" write their rows into "Pohledávky a závazky"; a receivable's template may carry its overdue alert |
 | Upozornění | "Opakované položky" (alert columns), "Upozornění" | The alerts on receivable templates, with proposals and the daily check's status; rejected proposals and the migration of old definitions in "Upozornění" |
+| Daňový přehled | "Příjmy a výdaje" (read only) | Not edited: one year's totals per property and tax category, and the actual expenses compared with the 30 % flat rate |
 | Seznamy | "Seznamy" | Items of each named range (`bereich__…`); only that range's cells change |
 | Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |
 
@@ -138,4 +139,5 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Rejected alert proposals kept in "Upozornění" | [0012](adr/0012-rejected-alert-proposals.md) |
 | Templates of recurring receivables and liabilities | [0013](adr/0013-templates-for-recurring-items.md) |
 | The overdue alert is a flag on a receivable's template | [0014](adr/0014-overdue-alert-as-a-template-flag.md) |
+| Annual tax overview, read only | [0016](adr/0016-annual-tax-overview.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

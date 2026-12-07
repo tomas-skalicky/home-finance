@@ -2,8 +2,10 @@
 // Adds a template of a recurring item, or edits a saved one (sheet "Opakované položky", ADR-0013).
 // The upper part is the item in "Pohledávky a závazky", the lower part its payment in "Příjmy a
 // výdaje". Values are offered from the spreadsheet's lists for the chosen type, but free text is
-// allowed. The checks are the rules' (parseTemplateInput).
+// allowed. A receivable has a third part, its overdue alert (ADR-0014); a liability never has one.
+// The checks are the rules' (parseTemplateInput).
 import {
+  type AlertFlag,
   INCOME_EXPENSES,
   ITEM_TYPES,
   PERIODS,
@@ -11,6 +13,7 @@ import {
   type SavedTemplate,
   type Template,
   type TemplateError,
+  isAlertable,
   parseTemplateInput,
   templateToInput,
 } from "@home-finance/rules";
@@ -32,6 +35,13 @@ const { t } = useI18n();
 
 const form = reactive(templateToInput(props.template ?? props.initial ?? { itemType: ITEM_TYPES.receivable, documentType: "Příjem" }));
 const errors = reactive<Record<string, string>>({});
+// "Upozornit" as a checkbox: ticked is "ano"; unticking a saved "ano" or "ne" is "ne" (switched
+// off), unticking an undecided one leaves it undecided, so the item can still be proposed.
+const initialAlert: AlertFlag = form.alert;
+const alertOn = computed({
+  get: () => form.alert === "on",
+  set: (on: boolean) => (form.alert = on ? "on" : initialAlert === "undecided" ? "undecided" : "off"),
+});
 const formId = `template-form-${Math.random().toString(36).slice(2)}`;
 
 // The list of a dependent column of "Pohledávky a závazky" for the chosen type.
@@ -63,6 +73,10 @@ function errorText(error: TemplateError): string {
       return t("templates.form.taxCategory", { documentType: error.documentType });
     case "duplicate":
       return t("templates.form.duplicate", { counterparty: error.counterparty, type: error.type });
+    case "email":
+      return t("alerts.form.invalidEmail");
+    case "period-format":
+      return t(`alerts.form.periodFormat.${error.period}`);
   }
 }
 
@@ -151,6 +165,40 @@ function submit() {
         <input v-model="form.note" type="text" />
       </label>
     </div>
+    <template v-if="isAlertable(form)">
+      <h4>{{ t("templates.form.alertTitle") }}</h4>
+      <p class="hint">{{ t("templates.form.alertHint") }}</p>
+      <div class="fields">
+        <label class="choice">
+          <input v-model="alertOn" type="checkbox" />
+          {{ t("templates.form.alert") }}
+        </label>
+        <template v-if="alertOn">
+          <label>
+            <span>{{ t("alerts.form.tenantEmail") }}</span>
+            <input v-model="form.tenantEmail" type="email" autocomplete="off" :aria-invalid="errors.tenantEmail ? 'true' : undefined" />
+            <small class="hint">{{ t("alerts.form.tenantEmailHint") }}</small>
+            <small v-if="errors.tenantEmail" class="error">{{ errors.tenantEmail }}</small>
+          </label>
+          <label>
+            <span>{{ t("alerts.field.graceDays") }}</span>
+            <input v-model="form.graceDays" type="text" inputmode="numeric" :aria-invalid="errors.graceDays ? 'true' : undefined" />
+            <small v-if="errors.graceDays" class="error">{{ errors.graceDays }}</small>
+          </label>
+          <label>
+            <span>{{ t("alerts.form.lastAlertedPeriod") }}</span>
+            <input
+              v-model="form.lastAlertedPeriod"
+              type="text"
+              :placeholder="t(`alerts.form.periodPlaceholder.${form.period}`)"
+              :aria-invalid="errors.lastAlertedPeriod ? 'true' : undefined"
+            />
+            <small class="hint">{{ t("alerts.form.lastAlertedHint") }}</small>
+            <small v-if="errors.lastAlertedPeriod" class="error">{{ errors.lastAlertedPeriod }}</small>
+          </label>
+        </template>
+      </div>
+    </template>
     <p class="actions">
       <button type="submit" :disabled="busy">{{ t("common.save") }}</button>
       <button type="button" :disabled="busy" @click="emit('cancel')">{{ t("common.cancel") }}</button>

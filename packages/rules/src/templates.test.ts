@@ -36,6 +36,10 @@ const template = (overrides: Partial<Template> = {}): Template => ({
   taxCategoryCode: "PD",
   transactionType: "Nájemné",
   note: "",
+  alert: "undecided",
+  tenantEmail: "",
+  graceDays: 5,
+  lastAlertedPeriod: "",
   ...overrides,
 });
 
@@ -74,7 +78,7 @@ describe("the sheet Opakované položky", () => {
     expect(row[header.indexOf("Opakování")]).toBe("čtvrtletně");
     expect(row[header.indexOf("Pevná částka")]).toBe("ne");
     const read = readTemplates(header, [row, ["", "", ""]]);
-    expect(read).toEqual({ ok: true, templates: [{ ...saved, rowNumber: 2 }] });
+    expect(read).toEqual({ ok: true, templates: [{ ...saved, rowNumber: 2 }], missingAlertHeaders: [] });
   });
 
   // covers: SCN-TEMPLATE-SAVE

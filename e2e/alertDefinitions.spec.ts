@@ -1,3 +1,4 @@
+import { TEMPLATE_HEADER_ROW } from "@home-finance/rules";
 import { expect, test, type Page } from "./fixtures";
 
 // 25 April 2026, as in alerts.spec.ts.
@@ -47,22 +48,31 @@ test("adds an alert with every field, checking the values first", async ({ page,
   await form(page).getByRole("checkbox").uncheck();
   await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Upozornění pro Nájemce C (demo) bylo přidáno.")).toBeVisible();
-  // Stored as given: the period stays text, the amount a number.
-  expect(sheets.row(demoId, "Upozornění", 2)).toEqual([
-    "ne",
-    "Nájemce C (demo)",
-    "najemce.c@example.com",
+  // C has no template for "Služby": one is created (ADR-0014), with the alert switched off as
+  // entered. Stored as given: the period stays text, the amount a number.
+  expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(TEMPLATE_HEADER_ROW);
+  expect(sheets.row(demoId, "Opakované položky", 2)).toEqual([
+    "ano",
+    "Pohledávka",
     "Služby",
+    "Nájemce C (demo)",
+    "",
     1500.5,
+    "ne",
     "čtvrtletně",
     10,
     1,
+    "Příjem",
+    "",
+    "",
+    "čtvrtletní služby",
+    "ne",
+    "najemce.c@example.com",
     7,
     "2026-Q1",
-    "čtvrtletní služby",
   ]);
   const card = page.locator(".cards li").filter({ hasText: "Nájemce C (demo)" });
-  await expect(card).toContainText("neaktivní");
+  await expect(card).toContainText("vypnuto");
   await expect(card).toContainText("E-mail nájemce: najemce.c@example.com");
 });
 
@@ -111,19 +121,18 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
   await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
 
   await expect(page.getByText("Upozornění pro Nájemce A (demo) bylo uloženo.")).toBeVisible();
-  expect(sheets.row(demoId, "Upozornění", 2)).toEqual([
-    "ano",
-    "Nájemce A (demo)",
-    "novy.najemce@example.com",
-    "Nájemné",
+  // The template's row: the amount and note are the template's, the rest the alert's.
+  const row = sheets.row(demoId, "Opakované položky", 2);
+  const at = (header: string) => row[(TEMPLATE_HEADER_ROW as readonly string[]).indexOf(header)];
+  expect(["Částka", "Poznámka", "Upozornit", "E-mail nájemce", "Tolerance (dny)", "Upozorněno za období"].map(at)).toEqual([
     16000,
-    "měsíčně",
-    15,
-    "",
+    "nová nájemní smlouva",
+    "ano",
+    "novy.najemce@example.com",
     12,
     "2026-03",
-    "nová nájemní smlouva",
   ]);
+  expect(sheets.row(demoId, "Opakované položky", 3)).toEqual([]);
   // 12 days' grace: on 25 April the April deadline is still ahead, so March is checked, and the
   // edited "Upozorněno za období" says March was already alerted.
   await expect(card).toContainText("2026-03: upozornění už bylo odesláno.");

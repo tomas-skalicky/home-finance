@@ -16,6 +16,10 @@ const TEMPLATES_HEADER = [
   "Daňový / Nedaňový",
   "Popis transakce",
   "Poznámka",
+  "Upozornit",
+  "E-mail nájemce",
+  "Tolerance (dny)",
+  "Upozorněno za období",
 ];
 const rentTemplate = (tenant: string, amount: number, dueDay: number) => [
   "ano",

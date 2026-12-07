@@ -1,20 +1,31 @@
-// Loads what the alerts view needs from the spreadsheet: the receivables, the saved definitions
-// (with the tenants' e-mail addresses, ADR-0010), the rejected proposals (ADR-0012) and the tenants'
-// names. All parsing and decisions are in @home-finance/rules.
+// Loads and writes what the alerts view needs. The alert is a flag on the template of a recurring
+// receivable (ADR-0014), written through templatesData. The old sheet "Upozornění" holds the
+// rejected proposals (ADR-0012) and, until "Převést do šablon", the definitions from before. All
+// parsing and decisions are in @home-finance/rules.
 import {
   ALERTS,
   ALERT_HEADER_ROW,
   type AlertDefinition,
   type ExtraColumns,
+  ITEM_TYPES,
+  type MigrationDifference,
   RECEIVABLES_PAYABLES,
+  type RecordedItem,
   type RejectedProposal,
-  definitionToRow,
-  definitionToSheetRow,
+  type SavedTemplate,
+  type Template,
+  guessPaymentMapping,
+  latestItemKind,
+  migrateDefinition,
   readDefinitions,
   readReceivables,
   rejectionToSheetRow,
+  templateForAlert,
+  templateFromAlert,
+  withAlert,
 } from "@home-finance/rules";
-import { ALERT_COLUMN_ORDER, columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
+import { columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
+import { type SavedTemplates, saveTemplate, updateTemplate } from "../templates/templatesData";
 import {
   SheetsApiError,
   a1Range,
@@ -26,7 +37,6 @@ import {
   getSheetInfo,
   getSheetTitles,
   setValues,
-  updateCells,
 } from "../google/sheets";
 
 const RECEIVABLE_TYPES_RANGE = "bereich__typy_pohladavok";
@@ -48,7 +58,8 @@ export function receivablesFrom(sheet: ReceivablesSheet, extra: ExtraColumns) {
 
 export type SavedDefinitions = {
   exists: boolean;
-  // The approved definitions, which the daily check watches.
+  // The definitions from before ADR-0014, waiting for "Převést do šablon"; the daily check reports
+  // them instead of checking them.
   definitions: (AlertDefinition & { rowNumber: number })[];
   // The proposals the owner rejected ("Stav" = "zamítnuto", ADR-0012).
   rejected: RejectedProposal[];
@@ -110,18 +121,6 @@ async function createAlertsSheet(withToken: Call, spreadsheetId: string): Promis
   return ALERT_HEADER_ROW;
 }
 
-// Appends definitions to the "Upozornění" sheet, creating the sheet with its header row if needed
-// (`header` null). Each value goes under its own header, wherever the owner put the column.
-export async function saveDefinitions(withToken: Call, spreadsheetId: string, header: string[] | null, definitions: AlertDefinition[]) {
-  const columns = header ?? (await createAlertsSheet(withToken, spreadsheetId));
-  // RAW: a period such as "2026-04" stays text instead of becoming a date.
-  for (const definition of definitions) {
-    const row = definitionToSheetRow(columns, definition);
-    if (!row) throw new Error(`Missing columns in "${ALERTS.sheetName}"`);
-    await withToken((t) => appendRow(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber, row, "RAW"));
-  }
-}
-
 // Records a rejected proposal as a row of "Upozornění" with "Stav" = "zamítnuto" (ADR-0012), so it
 // is not proposed again on any device. Creates the sheet if needed (`header` null), and adds the
 // optional column "Stav" at the end of an older sheet's header row.
@@ -155,36 +154,8 @@ async function assertSameDefinition(
 
 export class DefinitionMovedError extends Error {}
 
-export async function setDefinitionActive(
-  withToken: Call,
-  spreadsheetId: string,
-  header: string[],
-  definition: AlertDefinition & { rowNumber: number },
-  active: boolean,
-) {
-  const columns = await assertSameDefinition(withToken, spreadsheetId, header, definition);
-  const cell = a1Range(ALERTS.sheetName, `${columnNumberToLetter(columns.active.number)}${definition.rowNumber}`);
-  await withToken((t) => updateCells(t, spreadsheetId, [{ range: cell, value: active ? "ano" : "ne" }], "RAW"));
-}
-
-// Rewrites every field of a saved definition, column by column (the owner may have reordered them).
-export async function updateDefinition(
-  withToken: Call,
-  spreadsheetId: string,
-  header: string[],
-  original: AlertDefinition & { rowNumber: number },
-  updated: AlertDefinition,
-) {
-  const columns = await assertSameDefinition(withToken, spreadsheetId, header, original);
-  const values = definitionToRow(updated);
-  const cells = ALERT_COLUMN_ORDER.map((key, i) => ({
-    range: a1Range(ALERTS.sheetName, `${columnNumberToLetter(columns[key].number)}${original.rowNumber}`),
-    value: values[i]!,
-  }));
-  await withToken((t) => updateCells(t, spreadsheetId, cells, "RAW"));
-}
-
-// Deletes a definition's row, or a rejected proposal's row (which brings the proposal back).
+// Deletes a rejected proposal's row (which brings the proposal back), or a definition's row once
+// "Převést do šablon" moved it onto a template.
 export async function deleteDefinition(
   withToken: Call,
   spreadsheetId: string,
@@ -194,4 +165,66 @@ export async function deleteDefinition(
   await assertSameDefinition(withToken, spreadsheetId, header, definition);
   const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber + 1));
   await withToken((t) => deleteRow(t, spreadsheetId, sheetId, definition.rowNumber));
+}
+
+// What a new template for an alert needs besides the alert: the kind of the item's latest
+// receivable and the payment side guessed from the spreadsheet's lists ("Příjem", the first tax
+// category whose list holds the type).
+export type NewTemplateContext = { items: readonly RecordedItem[]; lists: ReadonlyMap<string, readonly string[]> };
+
+function newTemplateContext(context: NewTemplateContext, d: AlertDefinition) {
+  return { itemKind: latestItemKind(context.items, d), mapping: guessPaymentMapping(ITEM_TYPES.receivable, d.itemSubtype, context.lists) };
+}
+
+// Saves a confirmed proposal or the alert form (ADR-0014): onto `original` when editing a saved
+// alert, otherwise onto the item's receivable template, or into a new template ("Pevná částka"
+// "ne") when the item has none. Returns the header row of "Opakované položky" afterwards.
+export async function saveAlert(
+  withToken: Call,
+  spreadsheetId: string,
+  templates: Pick<SavedTemplates, "header" | "templates">,
+  definition: AlertDefinition,
+  context: NewTemplateContext,
+  original: SavedTemplate | null = null,
+): Promise<string[]> {
+  const target = original ?? templateForAlert(templates.templates, definition);
+  if (target) return updateTemplate(withToken, spreadsheetId, templates.header, target, withAlert(target, definition));
+  return saveTemplate(withToken, spreadsheetId, templates.header, templateFromAlert(definition, newTemplateContext(context, definition)));
+}
+
+// "Zapnout" / "Vypnout" / "Smazat" of a saved alert: "Upozornit" "ano", "ne", or empty (the
+// template stays, and the item is proposed again).
+export async function setAlertFlag(withToken: Call, spreadsheetId: string, header: string[], template: SavedTemplate, alert: Template["alert"]) {
+  await updateTemplate(withToken, spreadsheetId, header, template, { ...template, alert });
+}
+
+export type MigrationResult = { counterparty: string; itemSubtype: string; created: boolean; differences: MigrationDifference[] };
+
+// "Převést do šablon" (ADR-0014): moves every definition of the old "Upozornění" onto its item's
+// receivable template, or a new one, then deletes the definition's rows (bottom up, each only if it
+// still holds the same item). Rejected proposals stay.
+export async function migrateDefinitions(
+  withToken: Call,
+  spreadsheetId: string,
+  saved: SavedDefinitions,
+  templates: Pick<SavedTemplates, "header" | "templates">,
+  context: NewTemplateContext,
+): Promise<MigrationResult[]> {
+  let header = templates.header;
+  const known: Template[] = [...templates.templates];
+  const results: MigrationResult[] = [];
+  for (const definition of saved.definitions) {
+    const existing = templateForAlert(known, definition);
+    const { template, created, differences } = migrateDefinition(definition, existing, newTemplateContext(context, definition));
+    if (existing && "rowNumber" in existing) header = await updateTemplate(withToken, spreadsheetId, header, existing as SavedTemplate, template);
+    else if (!existing) header = await saveTemplate(withToken, spreadsheetId, header, template);
+    // A second definition of the same item (typed by hand) only fills what the first left empty.
+    if (existing) known[known.indexOf(existing)] = template;
+    else known.push(template);
+    results.push({ counterparty: definition.counterparty, itemSubtype: definition.itemSubtype, created, differences });
+  }
+  for (const definition of [...saved.definitions].sort((a, b) => b.rowNumber - a.rowNumber)) {
+    await deleteDefinition(withToken, spreadsheetId, saved.header, definition);
+  }
+  return results;
 }

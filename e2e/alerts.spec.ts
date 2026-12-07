@@ -1,3 +1,4 @@
+import { TEMPLATE_HEADER_ROW } from "@home-finance/rules";
 import { expect, test } from "./fixtures";
 
 // 25 April 2026: tenant A's April rent (due 15th, 5 days' grace) is unpaid; tenant B's is paid.
@@ -42,29 +43,49 @@ test("saves confirmed proposals and shows today's status", async ({ page, app, s
   await page.getByRole("button", { name: "Uložit vybrané (2)" }).click();
 
   await expect(page.getByText("Uloženo: 2")).toBeVisible();
-  expect(sheets.row(demoId, "Upozornění", 1)).toEqual([
-    "Aktivní",
-    "Odběratel",
-    "E-mail nájemce",
-    "Typ pohledávky",
-    "Částka",
-    "Opakování",
-    "Den splatnosti",
-    "Měsíc splatnosti",
-    "Tolerance (dny)",
-    "Upozorněno za období",
-    "Poznámka",
-    "Stav",
+  // Each confirmed proposal creates the item's template with the alert on (ADR-0014): the payment
+  // side guessed, "Pevná částka" "ne", so the daily job does not start writing rows.
+  expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(TEMPLATE_HEADER_ROW);
+  const rent = ["Pohledávka", "Nájemné"];
+  const income = ["Příjem", "PD", "Nájemné", ""];
+  expect(sheets.row(demoId, "Opakované položky", 2)).toEqual([
+    "ano",
+    ...rent,
+    "Nájemce A (demo)",
+    "Krátkodobá",
+    15000,
+    "ne",
+    "měsíčně",
+    15,
+    "",
+    ...income,
+    "ano",
+    "najemce.a@example.com",
+    5,
   ]);
-  expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "najemce.a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 5]);
-  expect(sheets.row(demoId, "Upozornění", 3)).toEqual(["ano", "Nájemce B (demo)", "", "Nájemné", 12000, "měsíčně", 10, "", 3]);
+  expect(sheets.row(demoId, "Opakované položky", 3)).toEqual([
+    "ano",
+    ...rent,
+    "Nájemce B (demo)",
+    "Krátkodobá",
+    12000,
+    "ne",
+    "měsíčně",
+    10,
+    "",
+    ...income,
+    "ano",
+    "",
+    3,
+  ]);
+  expect(sheets.spreadsheets.get(demoId)!.sheets.map((s) => s.title)).not.toContain("Upozornění");
 
   const saved = page.locator(".cards li");
   await expect(saved.filter({ hasText: "Nájemce A (demo)" })).toContainText("2026-04: 10 dní po splatnosti 15. 4. 2026. Apps Script by dnes upozornil.");
   await expect(saved.filter({ hasText: "Nájemce A (demo)" })).toContainText("E-mail nájemce: najemce.a@example.com");
   await expect(saved.filter({ hasText: "Nájemce B (demo)" })).toContainText("2026-04: zaplaceno.");
   await expect(saved.filter({ hasText: "Nájemce B (demo)" })).toContainText("E-mail nájemce chybí. Koncept e-mailu nájemci se nevytvoří.");
-  // Only tenant C is left without a saved definition.
+  // Only tenant C is left without a saved alert.
   await expect(page.locator(".add-row")).toHaveCount(1);
   await expect(proposal(page, "Nájemce C (demo)")).toBeVisible();
 });
@@ -84,7 +105,7 @@ test("checks the entered numbers before saving", async ({ page, app, sheets, dem
     "Zadejte částku, například 15000 nebo 15 000,50.",
     "Zadejte celé číslo od 1 do 31.",
   ]);
-  expect(sheets.spreadsheets.get(demoId)!.sheets.map((s) => s.title)).not.toContain("Upozornění");
+  expect(sheets.spreadsheets.get(demoId)!.sheets.map((s) => s.title)).not.toContain("Opakované položky");
 });
 
 // covers: SCN-ALERT-PROPOSE
@@ -119,8 +140,8 @@ test("offers a tenant's saved e-mail address in further proposals for that tenan
   await expect(page.locator(".add-row").filter({ hasText: "Nájemce A (demo) · Služby" }).getByLabel("E-mail nájemce")).toHaveValue("najemce.a@example.com");
 });
 
-// covers: SCN-ALERT-SAVE
-test("adds the e-mail column to an alerts sheet made before it existed", async ({ page, app, sheets, demoId }) => {
+// covers: SCN-ALERT-SAVE, SCN-ALERT-MIGRATE
+test("adds the e-mail column to an alerts sheet made before it existed, so its definitions can be migrated", async ({ page, app, sheets, demoId }) => {
   const spreadsheet = sheets.spreadsheets.get(demoId)!;
   sheets.batchUpdate(spreadsheet, [{ addSheet: { properties: { title: "Upozornění" } } }]);
   const older = [
@@ -143,12 +164,7 @@ test("adds the e-mail column to an alerts sheet made before it existed", async (
   await page.getByRole("button", { name: "Doplnit chybějící sloupce" }).click();
   await expect(page.getByText("Sloupce byly doplněny na konec záhlaví listu „Upozornění“.")).toBeVisible();
   expect(sheets.row(demoId, "Upozornění", 1)).toEqual([...older, "E-mail nájemce"]);
-  const card = page.locator(".cards li").filter({ hasText: "Nájemce A (demo)" });
-  await card.getByRole("button", { name: "Upravit" }).click();
-  const form = page.locator("form.add-row").filter({ has: page.getByRole("heading", { name: "Úprava upozornění: Nájemce A (demo)" }) });
-  await form.getByLabel("E-mail nájemce").fill("najemce.a@example.com");
-  await form.getByRole("button", { name: "Uložit", exact: true }).click();
-  await expect(page.getByText("Upozornění pro Nájemce A (demo) bylo uloženo.")).toBeVisible();
-  // The address lands in the added column at the end, the other values stay where they were.
-  expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "Nájemné", 15000, "měsíčně", 15, "", 5, "", "", "najemce.a@example.com"]);
+  // Now readable: the definition waits for the migration.
+  await expect(page.locator("section[aria-labelledby=alert-legacy]")).toContainText("Nájemce A (demo) (Nájemné)");
+  await expect(page.getByRole("button", { name: "Převést do šablon (1)" })).toBeEnabled();
 });

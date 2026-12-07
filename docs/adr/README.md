@@ -7,11 +7,12 @@
 | [0003](0003-github-pages-and-google-sign-in-without-server.md) | GitHub Pages hosting and Google sign-in without a server | Accepted; Android picking amended by 0005 |
 | [0004](0004-vue-instead-of-react.md) | Vue instead of React | Accepted |
 | [0005](0005-android-picks-spreadsheets-in-the-browser.md) | The Android app picks spreadsheets in the phone's browser | Accepted |
-| [0006](0006-overdue-receivable-alerts.md) | Alerts for overdue receivables | Accepted; notification channel amended by 0007 and 0008, tenants' addresses and proposals by 0010, rejected proposals by 0012, recorded receivables by 0013 |
+| [0006](0006-overdue-receivable-alerts.md) | Alerts for overdue receivables | Accepted; notification channel amended by 0007 and 0008, tenants' addresses and proposals by 0010, rejected proposals by 0012, recorded receivables by 0013, alerts on templates by 0014 |
 | [0007](0007-push-notifications-via-ntfy.md) | Push notifications through ntfy | Superseded by 0008 |
 | [0008](0008-push-notifications-via-telegram-bot.md) | Push notifications through a Telegram bot | Accepted |
 | [0009](0009-exact-version-pins.md) | Exact version pins for dependencies and Node.js | Accepted |
-| [0010](0010-tenant-emails-in-alert-definitions.md) | Tenants' e-mail addresses in the alert definitions | Accepted; amended by 0013 |
+| [0010](0010-tenant-emails-in-alert-definitions.md) | Tenants' e-mail addresses in the alert definitions | Accepted; amended by 0013 and 0014 (the address is a template column) |
 | [0011](0011-linting-and-formatting.md) | Linting with ESLint, formatting with Prettier | Accepted |
-| [0012](0012-rejected-alert-proposals.md) | Rejected alert proposals in the alert definitions sheet | Accepted |
-| [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted |
+| [0012](0012-rejected-alert-proposals.md) | Rejected alert proposals in the alert definitions sheet | Accepted; amended by 0014 ("Upozornění" keeps only rejections) |
+| [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014 |
+| [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted |

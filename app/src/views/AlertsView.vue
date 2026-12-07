@@ -1,39 +1,48 @@
 <script setup lang="ts">
-// Overdue-receivable alerts (ADR-0006): proposes alert definitions (at least one per tenant) from
-// the owner's receivables in "Pohledávky a závazky" (never from liabilities), lets the user check and
-// save them or reject them (ADR-0012), add and edit definitions with every field (including the
-// tenant's e-mail address, ADR-0010), switch them off or delete them, and shows what the daily Apps
-// Script job would do today for each saved one, a page at a time. Rejected proposals are listed and
-// can be restored. Everything is computed in the browser.
+// Overdue-receivable alerts (ADR-0006). The alert is a flag on the template of a recurring
+// receivable in "Opakované položky" (ADR-0014). The page proposes alerts: for receivable templates
+// without a decision, and from the owner's receivables in "Pohledávky a závazky" (never from
+// liabilities) for items without a template. Confirming one flags the item's template, or creates
+// one. The saved alerts can be edited (including the tenant's e-mail address, ADR-0010), switched
+// off, or deleted (the template stays). Rejected proposals are kept in "Upozornění" (ADR-0012) and
+// can be restored. Definitions left in "Upozornění" from before are moved onto templates with
+// "Převést do šablon". It shows what the daily Apps Script job would do today for each saved alert.
 import {
   type AlertDefinition,
+  type AlertProposal,
   type ExtraColumns,
   PERIODS,
   type Period,
-  type Proposal,
+  RECEIVABLES_PAYABLES,
+  type SavedTemplate,
+  alertDefinitionOf,
+  alertedTemplates,
   checkOverdue,
   detectExtraColumns,
+  isAlertable,
   parseDefinitionInput,
-  proposeAlerts,
+  proposeTemplateAlerts,
+  readItems,
   toIso,
 } from "@home-finance/rules";
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   DefinitionMovedError,
+  type MigrationResult,
   type ReceivablesSheet,
   addMissingHeaders,
   type SavedDefinitions,
   deleteDefinition,
-  setDefinitionActive,
   loadDefinitions,
   loadReceivableTypes,
   loadReceivablesSheet,
   loadTenants,
+  migrateDefinitions,
   receivablesFrom,
   rejectProposal,
-  saveDefinitions,
-  updateDefinition,
+  saveAlert,
+  setAlertFlag,
 } from "../alerts/alertsData";
 import { definitionErrorText } from "../alerts/definitionErrors";
 import AlertForm from "../components/AlertForm.vue";
@@ -42,6 +51,7 @@ import SessionError from "../components/SessionError.vue";
 import { LOCALE_TAGS, currentLocale } from "../i18n";
 import { usePagination } from "../pagination";
 import { useSession } from "../session";
+import { type SavedTemplates, TemplateMovedError, loadTemplateLists, loadTemplates } from "../templates/templatesData";
 
 defineProps<{ title: string }>();
 
@@ -50,22 +60,42 @@ const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withTok
 
 const sheet = ref<ReceivablesSheet | null>(null);
 const extra = reactive<ExtraColumns>({ dueDate: null, amount: null, paid: null });
+// The old sheet "Upozornění": rejected proposals, and definitions waiting for the migration.
 const saved = ref<SavedDefinitions>({ exists: false, definitions: [], rejected: [], missingHeaders: [], header: [] });
-type SavedDefinition = SavedDefinitions["definitions"][number];
+const templates = ref<SavedTemplates>({ exists: false, templates: [], missingHeaders: [], missingAlertHeaders: [], header: [] });
+const lists = ref(new Map<string, string[]>());
 type RejectedItem = SavedDefinitions["rejected"][number];
-const savedList = computed(() => saved.value.definitions);
+// The saved alerts: receivable templates with "Upozornit" "ano" or "ne".
+const savedList = computed(() =>
+  alertedTemplates(templates.value.templates).sort(
+    (a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"),
+  ),
+);
 const savedPages = usePagination(savedList);
 const rejectedList = computed(() => saved.value.rejected);
 const rejectedPages = usePagination(rejectedList);
-// Every item the form must not add again: the approved definitions and the rejected proposals.
-const knownItems = computed(() => [...saved.value.definitions, ...saved.value.rejected.map((r) => ({ ...r, rejected: true }))]);
-const confirmDelete = ref<SavedDefinition | null>(null);
+const confirmDelete = ref<SavedTemplate | null>(null);
 const manageStatus = ref<string | null>(null);
 const rejectStatus = ref<string | null>(null);
+const migrationStatus = ref<string[]>([]);
 
-// Switching a definition off or on, deleting it, rejecting a proposal or restoring it, after checking
-// the row is still the same one. `status` is where the result is shown.
-function manage(action: () => Promise<void>, done: string, status = manageStatus) {
+// The items the form must not add again: the saved alerts, the definitions waiting for the
+// migration and the rejected proposals. When editing, also every other receivable template, so the
+// edited one cannot become a second template of another item. Each gets its own negative row
+// number, because the rows are in two different sheets.
+function knownItems(except: SavedTemplate | null) {
+  const taken = except ? templates.value.templates.filter((t) => isAlertable(t) && t !== except) : savedList.value;
+  return [...taken, ...saved.value.definitions, ...saved.value.rejected.map((r) => ({ ...r, rejected: true }))].map((item, i) => ({
+    counterparty: item.counterparty,
+    itemSubtype: item.itemSubtype,
+    rejected: "rejected" in item,
+    rowNumber: -1 - i,
+  }));
+}
+
+// Changing an alert, rejecting a proposal or restoring it, after checking the row is still the same
+// one. `status` is where the result is shown.
+function manage(action: () => Promise<unknown>, done: string, status = manageStatus) {
   if (!spreadsheet.value) return;
   manageStatus.value = null;
   rejectStatus.value = null;
@@ -77,6 +107,11 @@ function manage(action: () => Promise<void>, done: string, status = manageStatus
         problem.value = t("alerts.moved");
         return;
       }
+      if (e instanceof TemplateMovedError) {
+        problem.value = t("templates.moved");
+        await load();
+        return;
+      }
       throw e;
     }
     confirmDelete.value = null;
@@ -85,17 +120,19 @@ function manage(action: () => Promise<void>, done: string, status = manageStatus
   });
 }
 
-function toggle(definition: SavedDefinition) {
+function toggle(template: SavedTemplate) {
   const id = spreadsheet.value!.id;
+  const on = template.alert === "on";
   manage(
-    () => setDefinitionActive(withToken, id, saved.value.header, definition, !definition.active),
-    definition.active ? t("alerts.deactivated", { tenant: definition.counterparty }) : t("alerts.activated", { tenant: definition.counterparty }),
+    () => setAlertFlag(withToken, id, templates.value.header, template, on ? "off" : "on"),
+    on ? t("alerts.deactivated", { tenant: template.counterparty }) : t("alerts.activated", { tenant: template.counterparty }),
   );
 }
 
-function remove(definition: SavedDefinition) {
+// Clears "Upozornit": the template stays, and the item is proposed again.
+function remove(template: SavedTemplate) {
   const id = spreadsheet.value!.id;
-  manage(() => deleteDefinition(withToken, id, saved.value.header, definition), t("alerts.deleted", { tenant: definition.counterparty }));
+  manage(() => setAlertFlag(withToken, id, templates.value.header, template, "undecided"), t("alerts.deleted", { tenant: template.counterparty }));
 }
 
 // Dismisses a proposal: stored in "Upozornění" as rejected, so it is not proposed again (ADR-0012).
@@ -112,10 +149,12 @@ function restore(item: RejectedItem) {
   const { counterparty: tenant, itemSubtype: type } = item;
   manage(() => deleteDefinition(withToken, id, saved.value.header, item), t("alerts.restored", { tenant, type }), rejectStatus);
 }
+
 const tenantNames = ref<string[]>([]);
 const receivableTypes = ref<string[]>([]);
 // The add or edit form; a proposal can be opened in it too.
-const formState = ref<{ kind: "add"; initial: Partial<AlertDefinition> | null } | { kind: "edit"; definition: SavedDefinition } | null>(null);
+const formState = ref<{ kind: "add"; initial: Partial<AlertDefinition> | null } | { kind: "edit"; template: SavedTemplate } | null>(null);
+const editedDefinition = computed(() => (formState.value?.kind === "edit" ? { ...alertDefinitionOf(formState.value.template), rowNumber: 0 } : null));
 
 function openAdd(initial: Partial<AlertDefinition> | null = null) {
   manageStatus.value = null;
@@ -124,24 +163,29 @@ function openAdd(initial: Partial<AlertDefinition> | null = null) {
   formState.value = { kind: "add", initial };
 }
 
-function openEdit(definition: SavedDefinition) {
+function openEdit(template: SavedTemplate) {
   manageStatus.value = null;
   confirmDelete.value = null;
-  formState.value = { kind: "edit", definition };
+  formState.value = { kind: "edit", template };
+}
+
+// What a new template needs besides the alert: the kind of the item's latest receivable, and the
+// spreadsheet's lists to guess the payment side.
+function newTemplateContext() {
+  const items = sheet.value ? readItems(sheet.value.header, sheet.value.rows, RECEIVABLES_PAYABLES.headerRowNumber + 1) : null;
+  return { items: items?.ok ? items.items : [], lists: lists.value };
 }
 
 function onFormSave(definition: AlertDefinition) {
   const state = formState.value;
   if (!state || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
-  if (state.kind === "edit") {
-    manage(() => updateDefinition(withToken, id, saved.value.header, state.definition, definition), t("alerts.updated", { tenant: definition.counterparty }));
-    formState.value = null;
-    return;
-  }
-  const header = saved.value.exists ? saved.value.header : null;
-  manage(() => saveDefinitions(withToken, id, header, [definition]), t("alerts.added", { tenant: definition.counterparty }));
+  const original = state.kind === "edit" ? state.template : null;
   formState.value = null;
+  manage(
+    () => saveAlert(withToken, id, templates.value, definition, newTemplateContext(), original),
+    t(original ? "alerts.updated" : "alerts.added", { tenant: definition.counterparty }),
+  );
 }
 const problem = ref<string | null>(null);
 const savedCount = ref<number | null>(null);
@@ -149,7 +193,7 @@ const savedCount = ref<number | null>(null);
 // Editable proposals; numbers are edited as text and checked on save.
 type Editable = {
   selected: boolean;
-  proposal: Proposal;
+  proposal: AlertProposal;
   tenantEmail: string;
   amount: string;
   period: Period;
@@ -180,17 +224,19 @@ function formatAmount(amount: number | null): string {
   return amount === null ? "–" : amount.toLocaleString(LOCALE_TAGS[currentLocale()], { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Proposals: every recurring series not saved yet, and at least one for each tenant without a saved
-// definition; never an item that is approved or rejected (rules: proposeAlerts).
+// Proposals: receivable templates without a decision, every recurring series without a template,
+// and a starting point for each tenant without anything else; never an item that is rejected or
+// waiting for the migration (rules: proposeTemplateAlerts).
 function rebuildProposals() {
   const result = receivables.value;
   if (!result?.ok) {
     editable.value = [];
     return;
   }
-  editable.value = proposeAlerts({
+  editable.value = proposeTemplateAlerts({
     rows: result.rows,
-    saved: saved.value.definitions,
+    templates: templates.value.templates,
+    legacy: saved.value.definitions,
     rejected: saved.value.rejected,
     defaultSubtype: receivableTypes.value[0] ?? "Nájemné",
   }).map((proposal) => ({
@@ -202,7 +248,7 @@ function rebuildProposals() {
     dueDay: String(proposal.dueDay),
     dueMonth: proposal.dueMonth === null ? "" : String(proposal.dueMonth),
     graceDays: String(proposal.graceDays),
-    note: "",
+    note: proposal.note,
     errors: {},
   }));
 }
@@ -215,15 +261,20 @@ function load() {
     savedCount.value = null;
     manageStatus.value = null;
     rejectStatus.value = null;
-    const [receivablesSheet, definitions, tenants, types] = await Promise.all([
+    migrationStatus.value = [];
+    const [receivablesSheet, definitions, savedTemplates, templateLists, tenants, types] = await Promise.all([
       loadReceivablesSheet(withToken, id),
       loadDefinitions(withToken, id),
+      loadTemplates(withToken, id),
+      loadTemplateLists(withToken, id),
       loadTenants(withToken, id),
       loadReceivableTypes(withToken, id),
     ]);
     sheet.value = receivablesSheet;
     Object.assign(extra, detectExtraColumns(receivablesSheet.header));
     saved.value = definitions;
+    templates.value = savedTemplates;
+    lists.value = templateLists;
     tenantNames.value = tenants;
     receivableTypes.value = types;
     if (definitions.missingHeaders.length > 0) {
@@ -247,14 +298,15 @@ function toDefinition(item: Editable): AlertDefinition | null {
     dueDay: item.dueDay,
     dueMonth: item.dueMonth,
     graceDays: item.graceDays,
-    lastAlertedPeriod: "",
+    lastAlertedPeriod: item.proposal.lastAlertedPeriod,
     note: item.note,
   });
   item.errors = result.ok ? {} : Object.fromEntries(Object.entries(result.errors).map(([field, error]) => [field, definitionErrorText(t, error)]));
   return result.ok ? result.definition : null;
 }
 
-// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail nájemce", ADR-0010).
+// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail nájemce", ADR-0010), so its
+// rejected proposals and definitions can be read.
 function fixHeaders() {
   if (!spreadsheet.value) return;
   const id = spreadsheet.value.id;
@@ -266,25 +318,63 @@ function fixHeaders() {
   });
 }
 
+// The templates sheet must have its required columns before an alert can be written into it.
+const templatesBroken = computed(() => templates.value.missingHeaders.length > 0);
 const selectedCount = computed(() => editable.value.filter((e) => e.selected).length);
 
+// "Uložit vybrané": flags each chosen item's template, or creates one.
 function save() {
   if (!spreadsheet.value) return;
   const chosen = editable.value.filter((e) => e.selected);
   const definitions = chosen.map(toDefinition);
   if (definitions.some((d) => d === null)) return;
   const id = spreadsheet.value.id;
-  const header = saved.value.exists ? saved.value.header : null;
+  const context = newTemplateContext();
   void run(async () => {
-    await saveDefinitions(withToken, id, header, definitions as AlertDefinition[]);
+    let state = templates.value;
+    for (const definition of definitions as AlertDefinition[]) {
+      const header = await saveAlert(withToken, id, state, definition, context);
+      state = { ...state, header };
+    }
     const count = definitions.length;
     await load();
     savedCount.value = count;
   });
 }
 
-function evidenceText(proposal: Proposal): string {
-  if (proposal.occurrences === 0 || !proposal.firstDueDate || !proposal.lastDueDate) return t("alerts.evidenceNone");
+const fieldName = (field: string) => t(`alerts.difference.${field}`);
+
+// "Převést do šablon": moves the old definitions onto templates and says what happened to each.
+function migrate() {
+  if (!spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  const context = newTemplateContext();
+  formState.value = null;
+  void run(async () => {
+    let results: MigrationResult[];
+    try {
+      results = await migrateDefinitions(withToken, id, saved.value, templates.value, context);
+    } catch (e) {
+      if (!(e instanceof DefinitionMovedError || e instanceof TemplateMovedError)) throw e;
+      await load();
+      problem.value = t("alerts.migrationMoved");
+      return;
+    }
+    await load();
+    manageStatus.value = t("alerts.migrated", { n: results.length });
+    migrationStatus.value = results.map((r) => {
+      const params = { tenant: r.counterparty, type: r.itemSubtype };
+      if (r.created) return t("alerts.migratedCreated", params);
+      if (r.differences.length > 0) return t("alerts.migratedDifferences", { ...params, fields: r.differences.map(fieldName).join(", ") });
+      return t("alerts.migratedFlagged", params);
+    });
+  });
+}
+
+function evidenceText(proposal: AlertProposal): string {
+  if (proposal.occurrences === 0 || !proposal.firstDueDate || !proposal.lastDueDate) {
+    return proposal.templateRowNumber === null ? t("alerts.evidenceNone") : t("alerts.evidenceTemplate");
+  }
   const params = {
     count: proposal.occurrences,
     first: formatDate(proposal.firstDueDate),
@@ -295,11 +385,12 @@ function evidenceText(proposal: Proposal): string {
 }
 
 // What the daily job would do today; the kind colours the card's status line.
-function alertStatus(definition: AlertDefinition): { kind: string; text: string } {
-  if (!definition.active) return { kind: "inactive", text: t("alerts.status.inactive") };
+function alertStatus(template: SavedTemplate): { kind: string; text: string } {
+  if (!template.active) return { kind: "inactive", text: t("alerts.status.templateOff") };
+  if (template.alert !== "on") return { kind: "inactive", text: t("alerts.status.inactive") };
   const result = receivables.value;
   if (!result?.ok) return { kind: "unknown", text: "" };
-  const check = checkOverdue(definition, result.rows, today);
+  const check = checkOverdue(alertDefinitionOf(template), result.rows, today);
   const params = { period: check.periodKey, due: formatDate(check.dueDate) };
   if (check.status === "overdue") return { kind: check.status, text: t("alerts.status.overdue", { ...params, days: check.daysOverdue }) };
   return { kind: check.status, text: t(`alerts.status.${check.status}`, params) };
@@ -321,16 +412,18 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
     <p class="hint">{{ t("alerts.intro") }}</p>
     <div class="toolbar">
       <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
-      <button type="button" class="primary" :disabled="busy || !sheet || formState !== null" @click="openAdd()">{{ t("alerts.add") }}</button>
+      <button type="button" class="primary" :disabled="busy || !sheet || formState !== null || templatesBroken" @click="openAdd()">
+        {{ t("alerts.add") }}
+      </button>
     </div>
     <AlertForm
       v-if="formState"
-      :key="formState.kind === 'edit' ? `edit-${formState.definition.rowNumber}` : 'add'"
-      :definition="formState.kind === 'edit' ? formState.definition : null"
+      :key="formState.kind === 'edit' ? `edit-${formState.template.rowNumber}` : 'add'"
+      :definition="editedDefinition"
       :initial="formState.kind === 'add' ? formState.initial : null"
       :tenants="tenantNames"
       :types="receivableTypes"
-      :existing="knownItems"
+      :existing="knownItems(formState.kind === 'edit' ? formState.template : null)"
       :busy="busy"
       @save="onFormSave"
       @cancel="formState = null"
@@ -340,6 +433,9 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <p v-if="saved.missingHeaders.length > 0" class="actions">
       <button type="button" :disabled="busy" @click="fixHeaders">{{ t("alerts.addMissingHeaders") }}</button>
+    </p>
+    <p v-if="templatesBroken" class="error" role="alert">
+      {{ t("templates.missingHeaders", { headers: templates.missingHeaders.join(", ") }) }}
     </p>
     <p v-if="receivables && !receivables.ok" class="error" role="alert">
       {{ t("list.missingHeaders", { sheet: "Pohledávky a závazky", headers: receivables.missingHeaders.join(", ") }) }}
@@ -360,12 +456,29 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         </div>
       </section>
 
+      <section v-if="saved.definitions.length > 0" class="card" aria-labelledby="alert-legacy">
+        <h3 id="alert-legacy">{{ t("alerts.legacyTitle") }}</h3>
+        <p class="hint">{{ t("alerts.legacyHint") }}</p>
+        <ul>
+          <li v-for="definition in saved.definitions" :key="definition.rowNumber">{{ definition.counterparty }} ({{ definition.itemSubtype }})</li>
+        </ul>
+        <p class="actions">
+          <button type="button" class="primary" :disabled="busy || templatesBroken" @click="migrate">
+            {{ t("alerts.migrate", { n: saved.definitions.length }) }}
+          </button>
+        </p>
+      </section>
+
       <section aria-labelledby="alert-saved">
         <h3 id="alert-saved">{{ t("alerts.savedTitle") }}</h3>
+        <p class="hint">{{ t("alerts.savedHint") }}</p>
         <p v-if="manageStatus" class="ok" role="status">{{ manageStatus }}</p>
-        <p v-if="saved.definitions.length === 0" class="hint">{{ t("alerts.none") }}</p>
+        <ul v-if="migrationStatus.length > 0" class="hint" :aria-label="t('alerts.migrationReport')">
+          <li v-for="line in migrationStatus" :key="line">{{ line }}</li>
+        </ul>
+        <p v-if="savedList.length === 0" class="hint">{{ t("alerts.none") }}</p>
         <ul v-else class="cards">
-          <li v-for="definition in savedPages.visible.value" :key="definition.rowNumber" :class="{ inactive: !definition.active }">
+          <li v-for="definition in savedPages.visible.value" :key="definition.rowNumber" :class="{ inactive: definition.alert !== 'on' || !definition.active }">
             <div class="card-head">
               <strong class="card-title">{{ definition.counterparty }}</strong>
               <span class="amount">{{ formatAmount(definition.amount) }}</span>
@@ -383,7 +496,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             <p class="actions">
               <button type="button" :disabled="busy" @click="openEdit(definition)">{{ t("alerts.edit") }}</button>
               <button type="button" :disabled="busy" @click="toggle(definition)">
-                {{ definition.active ? t("alerts.deactivate") : t("alerts.activate") }}
+                {{ definition.alert === "on" ? t("alerts.deactivate") : t("alerts.activate") }}
               </button>
               <button type="button" class="ghost-danger" :disabled="busy" @click="((confirmDelete = definition), (manageStatus = null))">
                 {{ t("alerts.delete") }}
@@ -398,7 +511,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             </div>
           </li>
         </ul>
-        <Pager v-if="saved.definitions.length > 0" :pagination="savedPages" :label="t('list.pager')" />
+        <Pager v-if="savedList.length > 0" :pagination="savedPages" :label="t('list.pager')" />
       </section>
 
       <section aria-labelledby="alert-proposals">
@@ -412,7 +525,8 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
                 <span
                   ><strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}</span
                 >
-                <span class="badge" :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">{{
+                <span v-if="item.proposal.templateRowNumber !== null" class="badge ok">{{ t("alerts.fromTemplate") }}</span>
+                <span v-else class="badge" :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">{{
                   t(`alerts.confidence.${item.proposal.confidence}`)
                 }}</span>
               </label>
@@ -471,7 +585,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             </div>
           </div>
           <p class="actions sticky-actions">
-            <button type="submit" :disabled="busy || selectedCount === 0">{{ t("alerts.save", { n: selectedCount }) }}</button>
+            <button type="submit" :disabled="busy || selectedCount === 0 || templatesBroken">{{ t("alerts.save", { n: selectedCount }) }}</button>
           </p>
         </form>
         <p v-if="savedCount !== null" class="ok" role="status">{{ t("alerts.saved", { n: savedCount }) }}</p>

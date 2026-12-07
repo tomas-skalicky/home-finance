@@ -1,0 +1,166 @@
+// The overdue alert as a flag on the template of a recurring receivable (ADR-0014).
+import { TEMPLATE_HEADER_ROW } from "@home-finance/rules";
+import { expect, test, type Page } from "./fixtures";
+
+// 25 April 2026, as in alerts.spec.ts: tenant A's April rent is unpaid, B's paid.
+test.beforeEach(async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-04-25T10:00:00+02:00"));
+});
+
+// "Opakované položky" as #25 made it, without the alert columns.
+const OLD_TEMPLATES_HEADER = TEMPLATE_HEADER_ROW.slice(0, 14);
+const rentTemplate = (tenant: string, amount: number, dueDay: number) => [
+  "ano",
+  "Pohledávka",
+  "Nájemné",
+  tenant,
+  "Krátkodobá",
+  amount,
+  "ano",
+  "měsíčně",
+  dueDay,
+  "",
+  "Příjem",
+  "PD",
+  "Nájemné",
+  "",
+];
+const ALERTS_HEADER = [
+  "Aktivní",
+  "Odběratel",
+  "E-mail nájemce",
+  "Typ pohledávky",
+  "Částka",
+  "Opakování",
+  "Den splatnosti",
+  "Měsíc splatnosti",
+  "Tolerance (dny)",
+  "Upozorněno za období",
+  "Poznámka",
+  "Stav",
+];
+
+const proposal = (page: Page, tenant: string) => page.locator(".add-row").filter({ hasText: tenant });
+const savedAlerts = (page: Page) => page.locator("section[aria-labelledby=alert-saved] .cards li");
+const cell = (row: unknown[], header: string) => row[(TEMPLATE_HEADER_ROW as readonly string[]).indexOf(header)];
+const templateField = (page: Page, label: string) =>
+  page
+    .locator("form.add-row")
+    .locator("label")
+    .filter({ has: page.locator("span", { hasText: new RegExp(`^${label.replace(/[/()]/g, "\\$&")}$`) }) })
+    .locator("select, input");
+
+async function open(page: Page, app: { ready(): Promise<void> }, link: string) {
+  await app.ready();
+  await page.getByRole("navigation").getByRole("link", { name: link }).click();
+}
+
+// covers: SCN-ALERT-MIGRATE
+test("moves the definitions of the old Upozornění onto templates, keeping the rejected proposals", async ({ page, app, sheets, demoId }) => {
+  sheets.addSheet(demoId, "Opakované položky", [OLD_TEMPLATES_HEADER, rentTemplate("Nájemce B (demo)", 12500, 10)]);
+  sheets.addSheet(demoId, "Upozornění", [
+    ALERTS_HEADER,
+    ["ano", "Nájemce A (demo)", "najemce.a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 8, "2026-04", "", ""],
+    ["ne", "Nájemce C (demo)", "", "Nájemné", 9000, "měsíčně", 5, "", 5, "", "", "zamítnuto"],
+    ["ano", "Nájemce B (demo)", "najemce.b@example.com", "Nájemné", 12000, "měsíčně", 10, "", 5, "", "", ""],
+  ]);
+  await open(page, app, "Upozornění");
+  const legacy = page.locator("section[aria-labelledby=alert-legacy]");
+  await expect(legacy.locator("li")).toHaveText(["Nájemce A (demo) (Nájemné)", "Nájemce B (demo) (Nájemné)"]);
+  // Waiting items are neither saved alerts nor proposals.
+  await expect(savedAlerts(page)).toHaveCount(0);
+  await expect(page.locator(".add-row")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Převést do šablon (2)" }).click();
+  await expect(page.getByText("Převedeno do šablon: 2.")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Výsledek převodu" }).locator("li")).toHaveText([
+    "Nájemce A (demo) (Nájemné): vytvořena nová šablona. Zkontrolujte v „Opakované položky“ druh pohledávky a úhradu.",
+    "Nájemce B (demo) (Nájemné): upozornění zapsáno do šablony; šablona měla jiné hodnoty (částka), ty zůstaly.",
+  ]);
+  await expect(legacy).toHaveCount(0);
+
+  // The alert columns are added at the end of the older header row.
+  expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(TEMPLATE_HEADER_ROW);
+  const b = sheets.row(demoId, "Opakované položky", 2);
+  expect([cell(b, "Částka"), cell(b, "Pevná částka"), cell(b, "Upozornit"), cell(b, "E-mail nájemce"), cell(b, "Tolerance (dny)")]).toEqual([
+    12500,
+    "ano",
+    "ano",
+    "najemce.b@example.com",
+    5,
+  ]);
+  const a = sheets.row(demoId, "Opakované položky", 3);
+  expect([
+    cell(a, "Odběratel / Dodavatel"),
+    cell(a, "Pevná částka"),
+    cell(a, "Upozornit"),
+    cell(a, "Tolerance (dny)"),
+    cell(a, "Upozorněno za období"),
+  ]).toEqual(["Nájemce A (demo)", "ne", "ano", 8, "2026-04"]);
+  // Only the rejected proposal is left in "Upozornění".
+  expect(sheets.row(demoId, "Upozornění", 2).slice(0, 2)).toEqual(["ne", "Nájemce C (demo)"]);
+  expect(sheets.row(demoId, "Upozornění", 3)).toEqual([]);
+
+  await expect(savedAlerts(page).locator("strong")).toHaveText(["Nájemce A (demo)", "Nájemce B (demo)"]);
+  await expect(savedAlerts(page).filter({ hasText: "Nájemce A (demo)" })).toContainText("2026-04: upozornění už bylo odesláno.");
+  await expect(page.locator("section[aria-labelledby=alert-rejected] .cards li")).toContainText("Nájemce C (demo)");
+  await expect(page.locator(".add-row")).toHaveCount(0);
+});
+
+// covers: SCN-ALERT-TEMPLATE, SCN-ALERT-PROPOSE
+test("turns the alert on in the template form, only for a receivable", async ({ page, app, sheets, demoId }) => {
+  sheets.addSheet(demoId, "Opakované položky", [TEMPLATE_HEADER_ROW, rentTemplate("Nájemce A (demo)", 15000, 15)]);
+  await open(page, app, "Upozornění");
+  // A receivable template without a decision is proposed with its own values, pre-selected.
+  const a = proposal(page, "Nájemce A (demo)");
+  await expect(a).toContainText("ze šablony");
+  await expect(a.getByRole("checkbox")).toBeChecked();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Opakované položky" }).click();
+  await page.locator("table.templates tbody tr").getByRole("button", { name: "Upravit" }).click();
+  await expect(page.getByRole("heading", { name: "Upozornění na platbu po splatnosti" })).toBeVisible();
+  await page.getByRole("checkbox", { name: "Upozornit, když platba nepřijde" }).check();
+  await templateField(page, "E-mail nájemce").fill("najemce.a(at)example.com");
+  await templateField(page, "Tolerance (dny)").fill("3");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Zadejte e-mailovou adresu, například najemce@example.com, nebo pole nechte prázdné.")).toBeVisible();
+  await templateField(page, "E-mail nájemce").fill("najemce.a@example.com");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Šablona pro Nájemce A (demo) byla uložena.")).toBeVisible();
+  await expect(page.locator("table.templates tbody tr")).toContainText("upozornění zapnuto");
+  const row = sheets.row(demoId, "Opakované položky", 2);
+  expect([cell(row, "Upozornit"), cell(row, "E-mail nájemce"), cell(row, "Tolerance (dny)")]).toEqual(["ano", "najemce.a@example.com", 3]);
+
+  // A liability's template has no alert part.
+  await page.getByRole("button", { name: "Přidat šablonu" }).click();
+  await templateField(page, "Pohledávka / Závazek").selectOption("Závazek");
+  await expect(page.getByRole("heading", { name: "Upozornění na platbu po splatnosti" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Zrušit" }).click();
+
+  await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();
+  await expect(savedAlerts(page).filter({ hasText: "Nájemce A (demo)" })).toContainText("2026-04: 10 dní po splatnosti 15. 4. 2026.");
+  await expect(proposal(page, "Nájemce A (demo)")).toHaveCount(0);
+});
+
+// covers: SCN-ALERT-MANAGE
+test("switches an alert off and deletes it, keeping the template", async ({ page, app, sheets, demoId }) => {
+  await open(page, app, "Upozornění");
+  await proposal(page, "Nájemce A (demo)").getByRole("checkbox").check();
+  await page.getByRole("button", { name: "Uložit vybrané (1)" }).click();
+  const card = savedAlerts(page).filter({ hasText: "Nájemce A (demo)" });
+
+  await card.getByRole("button", { name: "Vypnout" }).click();
+  await expect(page.getByText("Upozornění pro Nájemce A (demo) je vypnuté.")).toBeVisible();
+  await expect(card).toContainText("vypnuto");
+  expect(cell(sheets.row(demoId, "Opakované položky", 2), "Upozornit")).toBe("ne");
+
+  await card.getByRole("button", { name: "Smazat" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Šablona v „Opakované položky“ zůstane");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
+  await expect(page.getByText("Upozornění pro Nájemce A (demo) bylo smazáno.")).toBeVisible();
+  await expect(savedAlerts(page)).toHaveCount(0);
+  const row = sheets.row(demoId, "Opakované položky", 2);
+  expect([cell(row, "Odběratel / Dodavatel"), cell(row, "Upozornit") ?? ""]).toEqual(["Nájemce A (demo)", ""]);
+  // Undecided again: proposed from its template.
+  await expect(proposal(page, "Nájemce A (demo)")).toContainText("ze šablony");
+});

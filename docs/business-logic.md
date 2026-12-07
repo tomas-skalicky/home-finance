@@ -9,7 +9,7 @@ flowchart LR
     end
     subgraph records[Records: Příjmy a výdaje, Pohledávky a závazky, any other sheet]
         LS[List, pages and search] --> VD[Validation results]
-        LS --> AD[Add] & ED[Edit] & DL[Delete]
+        LS --> AD[Add] & ED[Edit] & RP[Repeat a month later] & DL[Delete]
     end
     subgraph lists[Seznamy: dropdown lists]
         LL[Pick a list] --> LA[Add] & LR[Rename] & LD[Delete item]
@@ -138,6 +138,20 @@ flowchart TD
 ```
 
 A value the list no longer offers stays visible, marked as not in the list.
+
+### SCN-REPEAT-ROW: Repeat a row a month later
+
+"Zopakovat" on a row of "Příjmy a výdaje" or "Pohledávky a závazky" opens the add form ("Nový řádek podle řádku …") prefilled from that row, so a recurring receivable, liability, income or expense takes two clicks: check the amount, "Uložit". The form is the one of SCN-ADD-ROW, with the dropdown chain built from the copied values as when editing. It copies whatever columns the row has, so it needs no new sheet and no knowledge of the owner's layout:
+
+| Cell | In the new row |
+|---|---|
+| A date ("Datum vzniku", "Splatnost", "Datum", any other) | One month later, in the same format ("15. 3. 2026" → "15. 4. 2026"); in a shorter month the last day (31. 1. → 28. 2.) |
+| The paid column, found as the alerts find it ("Uhrazeno", "Datum úhrady", …) | Empty |
+| "Číslo dokladu" | Empty |
+| A formula | Empty: the app never writes over a formula, as in editing |
+| Anything else | Copied as it is |
+
+Other sheets ("Další listy") have no "Zopakovat": the app knows nothing about their columns. Code: [`repeat.ts`](../packages/rules/src/repeat.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
 
 ### SCN-DELETE-ROW: Delete a row
 

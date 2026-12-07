@@ -81,6 +81,8 @@ var HomeFinanceRules = (() => {
     readReceivables: () => readReceivables,
     receivablesPayablesChanges: () => receivablesPayablesChanges,
     rejectionToSheetRow: () => rejectionToSheetRow,
+    repeatRowValues: () => repeatRowValues,
+    shiftDateText: () => shiftDateText,
     telegramMessage: () => telegramMessage,
     tenantDraft: () => tenantDraft,
     testEmail: () => testEmail,
@@ -761,6 +763,42 @@ ${escapeHtml(push.message)}`,
   }
   function testPush() {
     return { emoji: "✅", title: "Test upozornění", message: "Push upozornění z home-finance fungují.", silent: false };
+  }
+
+  // packages/rules/src/repeat.ts
+  var DOCUMENT_NUMBER = /^(číslo|č\.) dokladu$/i;
+  function shiftDateText(text, months) {
+    const value = text.trim();
+    const move = (year2, month2, day2) => {
+      const index = year2 * 12 + (month2 - 1) + months;
+      const y2 = Math.floor(index / 12);
+      const m2 = index % 12 + 1;
+      return { y: y2, m: m2, d: Math.min(day2, daysInMonth(y2, m2)) };
+    };
+    if (isIsoDate(value)) {
+      const { year: year2, month: month2, day: day2 } = parts(value);
+      const { y: y2, m: m2, d: d2 } = move(year2, month2, day2);
+      return toIso(y2, m2, d2);
+    }
+    const local = /^(\d{1,2})(\.\s*)(\d{1,2})(\.\s*)(\d{4})$/.exec(value);
+    if (!local) return null;
+    const [, dayText, sep1, monthText, sep2, yearText] = local;
+    const day = Number(dayText);
+    const month = Number(monthText);
+    const year = Number(yearText);
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
+    const { y, m, d } = move(year, month, day);
+    const padded = dayText.startsWith("0") || monthText.startsWith("0");
+    const pad = (n) => padded ? String(n).padStart(2, "0") : String(n);
+    return `${pad(d)}${sep1}${pad(m)}${sep2}${y}`;
+  }
+  function repeatRowValues(headers, values, formulas = []) {
+    const { paid } = detectExtraColumns(headers);
+    return values.map((value, index) => {
+      if (formulas[index] === true) return "";
+      if (index === paid || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
+      return shiftDateText(value, 1) ?? value;
+    });
   }
 
   // packages/rules/src/validation.ts

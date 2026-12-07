@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // One sheet as a list: every column from the header row down, with search, pages (the last page of
 // 10 rows first), a check of every row against the dropdown rules (@home-finance/rules), and adding,
-// editing and deleting rows. A sheet without rules of its own (`sheet` null, see OtherSheetsView)
+// editing, repeating ("Zopakovat") and deleting rows. A sheet without rules of its own (`sheet` null, see OtherSheetsView)
 // gets the same list without the rule check. Nothing is cached (ADR-0001).
 import {
   DEPENDENT_SHEETS,
@@ -12,12 +12,13 @@ import {
   findColumns,
   namedRangesFor,
   normalizeHeader,
+  repeatRowValues,
   validateRows,
 } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Pager from "../components/Pager.vue";
-import RowForm, { type EditTarget } from "../components/RowForm.vue";
+import RowForm, { type EditTarget, type RepeatSource } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
 import { SheetsApiError, a1Range, deleteRow, getRangeLists, getRowFormulas, getSheetInfo, getValues, validationSource } from "../google/sheets";
 import { usePagination } from "../pagination";
@@ -47,6 +48,7 @@ const sheetId = ref<number | null>(null);
 
 const adding = ref(false);
 const editing = ref<EditTarget | null>(null);
+const repeating = ref<RepeatSource | null>(null);
 const confirmDelete = ref<Row | null>(null);
 const status = ref<string | null>(null);
 
@@ -142,6 +144,7 @@ function load() {
 function closeForms() {
   adding.value = false;
   editing.value = null;
+  repeating.value = null;
   confirmDelete.value = null;
 }
 
@@ -159,6 +162,19 @@ function startEdit(row: Row) {
   void run(async () => {
     const formulas = await withToken((accessToken) => getRowFormulas(accessToken, id, definition.value.sheetName, row.rowNumber));
     editing.value = { rowNumber: row.rowNumber, values: [...row.cells], formulas: row.cells.map((_, i) => (formulas[i] ?? "").startsWith("=")) };
+  });
+}
+
+// A new row from this one, a month later (repeatRowValues). Formula cells are read as in editing.
+function startRepeat(row: Row) {
+  if (!spreadsheet.value) return;
+  closeForms();
+  status.value = null;
+  const id = spreadsheet.value.id;
+  void run(async () => {
+    const formulas = await withToken((accessToken) => getRowFormulas(accessToken, id, definition.value.sheetName, row.rowNumber));
+    const isFormula = row.cells.map((_, i) => (formulas[i] ?? "").startsWith("="));
+    repeating.value = { rowNumber: row.rowNumber, values: repeatRowValues(headers.value, row.cells, isFormula) };
   });
 }
 
@@ -255,6 +271,17 @@ watch(
       @saved="onSaved"
       @cancel="editing = null"
     />
+    <RowForm
+      v-if="repeating && loaded"
+      :key="`repeat-${repeating.rowNumber}`"
+      :sheet="sheet"
+      :sheet-name="definition.sheetName"
+      :header-row-number="definition.headerRowNumber"
+      :headers="headers"
+      :repeat="repeating"
+      @saved="onSaved"
+      @cancel="repeating = null"
+    />
     <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
       <p>{{ t("list.confirmDelete", { row: confirmDelete.rowNumber }) }}</p>
       <p class="hint">{{ confirmDelete.cells.filter((c) => c.trim()).join(" · ") }}</p>
@@ -308,6 +335,7 @@ watch(
               <td class="row-actions">
                 <div>
                   <button type="button" :disabled="busy" @click="startEdit(row)">{{ t("list.edit") }}</button>
+                  <button v-if="sheet" type="button" :disabled="busy" @click="startRepeat(row)">{{ t("list.repeat") }}</button>
                   <button type="button" class="ghost-danger" :disabled="busy" @click="startDelete(row)">{{ t("list.delete") }}</button>
                 </div>
               </td>

@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 16
+    "Two or more layers" : 17
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -27,6 +27,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 3 | — | ✅ 3 | ✅ |
 | [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 3 | ✅ |
+| [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
 | [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | — | — | ✅ 3 | ✅ |
 | [SCN-LISTS-EDIT](business-logic.md#scn-lists-edit-edit-the-dropdown-lists): Edit the dropdown lists | ✅ 1 | — | ✅ 4 | ✅ |
@@ -121,6 +122,14 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L50) (`e2e/editDelete.spec.ts`)
 - End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L68) (`e2e/editDelete.spec.ts`)
 - End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L83) (`e2e/editDelete.spec.ts`)
+
+### SCN-REPEAT-ROW: Repeat a row a month later
+
+- Unit: [shiftDateText](../packages/rules/src/repeat.test.ts#L5) (`packages/rules/src/repeat.test.ts`)
+- Unit: [repeatRowValues](../packages/rules/src/repeat.test.ts#L30) (`packages/rules/src/repeat.test.ts`)
+- End-to-end: [repeats a receivable a month later in two clicks](../e2e/repeatRow.spec.ts#L13) (`e2e/repeatRow.spec.ts`)
+- End-to-end: [repeats an income row without its document number and formula cells](../e2e/repeatRow.spec.ts#L37) (`e2e/repeatRow.spec.ts`)
+- End-to-end: [offers no repeat on a sheet without rules of its own](../e2e/repeatRow.spec.ts#L59) (`e2e/repeatRow.spec.ts`)
 
 ### SCN-DELETE-ROW: Delete a row
 

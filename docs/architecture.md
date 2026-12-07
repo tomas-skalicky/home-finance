@@ -67,11 +67,11 @@ flowchart TB
 
 | Where | What lives there |
 |---|---|
-| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
+| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), repeating a row a month later ([`repeat.ts`](../packages/rules/src/repeat.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
 | [`app/src/session.ts`](../app/src/session.ts) | Sign-in state, selected spreadsheet, shared busy and error handling |
 | [`app/src/google/`](../app/src/google/) | Sign-in (web and Android), Google Picker (web and Android), Sheets API calls |
 | [`app/src/views/`](../app/src/views/) | One page per sheet: the record lists with validation (also for any other sheet), the dropdown lists of "Seznamy", the alerts; settings |
-| [`app/src/components/`](../app/src/components/) | The row form (add and edit), the alert form, the page controls, the "pick for the app" page |
+| [`app/src/components/`](../app/src/components/) | The row form (add, edit and repeat), the alert form, the page controls, the "pick for the app" page |
 | [`app/src/pagination.ts`](../app/src/pagination.ts) | Pages of every list: 10, 20, 50 or 100 rows, the last (newest) page first |
 | [`app/src/demo/`](../app/src/demo/) | The demo spreadsheet with made-up data |
 | [`app/src/i18n/`](../app/src/i18n/) | Czech and Slovak texts |
@@ -100,7 +100,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 
 | Page | Sheet | How it is edited |
 |---|---|---|
-| Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check |
+| Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check; "Zopakovat" repeats a row a month later |
 | Upozornění | "Upozornění" | Alert definitions, with proposals, rejected proposals and the daily check's status |
 | Seznamy | "Seznamy" | Items of each named range (`bereich__…`); only that range's cells change |
 | Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |

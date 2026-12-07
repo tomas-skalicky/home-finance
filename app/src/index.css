@@ -814,6 +814,12 @@ form.add-row {
   flex-wrap: wrap;
 }
 
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+}
+
 .add-row:has(.proposal-head input:checked) {
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
   box-shadow:

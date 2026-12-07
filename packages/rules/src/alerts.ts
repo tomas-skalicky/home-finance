@@ -24,7 +24,13 @@ export const ALERTS = {
     lastAlertedPeriod: "Upozorněno za období",
     note: "Poznámka",
   },
+  // Optional columns (ADR-0012): a sheet without them still works. "Stav" marks a dismissed
+  // proposal ("zamítnuto"); empty means a definition the owner approved.
+  optionalHeaders: {
+    state: "Stav",
+  },
 } as const;
+export const REJECTED = "zamítnuto";
 export type AlertKey = keyof typeof ALERTS.headers;
 export const ALERT_COLUMN_ORDER: AlertKey[] = [
   "active",
@@ -214,6 +220,11 @@ export function proposeRecurring(rows: readonly ReceivableRow[]): Proposal[] {
 
 export const DEFAULT_DUE_DAY = 15;
 
+// The item an alert or proposal is about: one tenant and one receivable type.
+function itemKey(d: Pick<AlertDefinition, "counterparty" | "itemSubtype">): string {
+  return `${d.counterparty}\u0000${d.itemSubtype}`;
+}
+
 // Proposals for the alerts view, only ever for the owner's receivables ("moje pohledávky"): `rows`
 // are what readReceivables returns, so liabilities (Závazek) never lead to a proposal, not even for
 // a counterparty that is also a tenant. Every recurring series not saved yet is proposed, plus one
@@ -221,16 +232,21 @@ export const DEFAULT_DUE_DAY = 15;
 // recurring series. That starting point takes the type, amount and due day from the counterparty's
 // latest receivable; it is marked "low" so the owner checks it. A proposal gets the tenant's e-mail
 // address from a saved definition of the same tenant, if there is one.
+//
+// An item (tenant and receivable type) is proposed at most once, and never when it is already
+// approved (`saved`) or rejected (`rejected`, ADR-0012). A tenant with an approved or rejected item
+// gets no starting point either; its other recurring series are still proposed.
 export function proposeAlerts(options: {
   rows: readonly ReceivableRow[];
   saved: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype" | "tenantEmail">[];
+  rejected?: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype">[];
   defaultSubtype: string;
 }): Proposal[] {
-  const savedKeys = new Set(options.saved.map((d) => `${d.counterparty}\u0000${d.itemSubtype}`));
-  const savedTenants = new Set(options.saved.map((d) => d.counterparty));
+  const known = [...options.saved, ...(options.rejected ?? [])];
+  const knownKeys = new Set(known.map(itemKey));
   const emailOf = (tenant: string) => options.saved.find((d) => d.counterparty === tenant && d.tenantEmail)?.tenantEmail ?? "";
-  const recurring = proposeRecurring(options.rows).filter((p) => !savedKeys.has(`${p.counterparty}\u0000${p.itemSubtype}`));
-  const covered = new Set([...savedTenants, ...recurring.map((p) => p.counterparty)]);
+  const recurring = proposeRecurring(options.rows).filter((p) => !knownKeys.has(itemKey(p)));
+  const covered = new Set([...known.map((d) => d.counterparty), ...recurring.map((p) => p.counterparty)]);
   const tenants = [...new Set(options.rows.map((r) => r.counterparty))].filter((t) => t && !covered.has(t));
 
   const fallbacks = tenants.map((tenant): Proposal => {
@@ -257,7 +273,10 @@ export function proposeAlerts(options: {
       confidence: "low",
     };
   });
-  return [...recurring, ...fallbacks]
+  // Pending proposals: one per item, none for an approved or rejected item.
+  const pending = new Map<string, Proposal>();
+  for (const p of [...recurring, ...fallbacks]) if (!knownKeys.has(itemKey(p)) && !pending.has(itemKey(p))) pending.set(itemKey(p), p);
+  return [...pending.values()]
     .map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) }))
     .sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
 }
@@ -335,22 +354,40 @@ export function checkOverdue(definition: AlertDefinition, rows: readonly Receiva
   return { status: "overdue", periodKey: key, dueDate, row: unpaid, daysOverdue: daysBetween(dueDate, today) };
 }
 
-// Reads alert definitions from the "Upozornění" sheet's rows (below its header row).
+// A proposal the owner dismissed: a row of "Upozornění" with "Stav" = "zamítnuto" (ADR-0012). It
+// keeps the item (tenant and type) from being proposed again; the daily check never sees it.
+export type RejectedProposal = { rowNumber: number; counterparty: string; itemSubtype: string };
+
+// Whether a "Stav" cell marks a dismissed proposal.
+export function isRejectedState(value: unknown): boolean {
+  return normalizeHeader(value).toLowerCase() === REJECTED;
+}
+
+// Reads the "Upozornění" sheet's rows (below its header row): the alert definitions the owner
+// approved, and the proposals the owner rejected. Without the optional column "Stav" every row is a
+// definition.
 export function readDefinitions(
   headerRow: readonly unknown[],
   dataRows: readonly (readonly unknown[])[],
-): { ok: true; definitions: (AlertDefinition & { rowNumber: number })[] } | { ok: false; missingHeaders: string[] } {
+): { ok: true; definitions: (AlertDefinition & { rowNumber: number })[]; rejected: RejectedProposal[] } | { ok: false; missingHeaders: string[] } {
   const lookup = findColumns(headerRow, ALERTS.headers);
   if (!lookup.ok) return lookup;
   const c = lookup.columns;
+  const stateIndex = headerRow.map(normalizeHeader).indexOf(ALERTS.optionalHeaders.state);
   const definitions: (AlertDefinition & { rowNumber: number })[] = [];
+  const rejected: RejectedProposal[] = [];
   dataRows.forEach((row, i) => {
+    const rowNumber = ALERTS.headerRowNumber + 1 + i;
     const counterparty = normalizeHeader(row[c.counterparty.index]);
+    if (stateIndex !== -1 && isRejectedState(row[stateIndex])) {
+      if (counterparty) rejected.push({ rowNumber, counterparty, itemSubtype: normalizeHeader(row[c.itemSubtype.index]) });
+      return;
+    }
     const period = periodFromText(row[c.period.index]);
     const dueDay = parseAmount(row[c.dueDay.index]);
     if (!counterparty || !period || dueDay === null) return;
     definitions.push({
-      rowNumber: ALERTS.headerRowNumber + 1 + i,
+      rowNumber,
       active: parsePaid(row[c.active.index]),
       counterparty,
       tenantEmail: normalizeHeader(row[c.tenantEmail.index]),
@@ -364,7 +401,7 @@ export function readDefinitions(
       note: normalizeHeader(row[c.note.index]),
     });
   });
-  return { ok: true, definitions };
+  return { ok: true, definitions, rejected };
 }
 
 // Sheets turns a typed "2026-04" into a date and "2026" into a number. Such values are read back as
@@ -396,7 +433,8 @@ export function definitionToRow(d: AlertDefinition): (string | number)[] {
   return ALERT_COLUMN_ORDER.map((k) => values[k]);
 }
 
-export const ALERT_HEADER_ROW = ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]);
+// The header row of a new "Upozornění" sheet: the required columns, then the optional ones.
+export const ALERT_HEADER_ROW = [...ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]), ALERTS.optionalHeaders.state];
 
 // One definition as a row for an "Upozornění" sheet with the given header row: each value under its
 // own header, so a sheet whose columns the owner moved or added later (e.g. "E-mail nájemce" at the
@@ -407,6 +445,18 @@ export function definitionToSheetRow(headerRow: readonly unknown[], d: AlertDefi
   const values = definitionToRow(d);
   const row: (string | number)[] = Array.from({ length: Math.max(...ALERT_COLUMN_ORDER.map((k) => lookup.columns[k].number)) }, () => "");
   ALERT_COLUMN_ORDER.forEach((key, i) => (row[lookup.columns[key].index] = values[i]!));
+  return row;
+}
+
+// A rejected proposal as a row for an "Upozornění" sheet with the given header row (ADR-0012): the
+// proposal's values, switched off ("Aktivní" = "ne", so even an older daily check skips it), with
+// "Stav" = "zamítnuto". Null when the sheet lacks a column, "Stav" included.
+export function rejectionToSheetRow(headerRow: readonly unknown[], proposal: AlertDefinition): (string | number)[] | null {
+  const stateIndex = headerRow.map(normalizeHeader).indexOf(ALERTS.optionalHeaders.state);
+  const row = definitionToSheetRow(headerRow, { ...proposal, active: false, lastAlertedPeriod: "" });
+  if (!row || stateIndex === -1) return null;
+  while (row.length <= stateIndex) row.push("");
+  row[stateIndex] = REJECTED;
   return row;
 }
 
@@ -431,7 +481,8 @@ export type DefinitionError =
   | { code: "amount" }
   | { code: "email" }
   | { code: "period-format"; period: Period }
-  | { code: "duplicate"; tenant: string; type: string };
+  | { code: "duplicate"; tenant: string; type: string }
+  | { code: "rejected"; tenant: string; type: string };
 
 export const DUE_DAY_RANGE = { min: 1, max: 31 } as const;
 export const DUE_MONTH_RANGE = { min: 1, max: 12 } as const;
@@ -444,10 +495,11 @@ function wholeNumber(text: string, range: { min: number; max: number }): number 
 
 // Checks a definition the owner entered, in the app's form or in a proposal: required fields,
 // numbers in range, the e-mail address, the period key matching the repetition, and no second
-// definition for the same tenant and type among `existing` (except the row being edited).
+// definition for the same tenant and type among `existing` (except the row being edited). An
+// existing entry marked `rejected` is a dismissed proposal (ADR-0012): it blocks the item too.
 export function parseDefinitionInput(
   input: DefinitionInput,
-  existing: readonly (Pick<AlertDefinition, "counterparty" | "itemSubtype"> & { rowNumber: number })[] = [],
+  existing: readonly (Pick<AlertDefinition, "counterparty" | "itemSubtype"> & { rowNumber: number; rejected?: boolean })[] = [],
   ownRowNumber: number | null = null,
 ): { ok: true; definition: AlertDefinition } | { ok: false; errors: Partial<Record<keyof DefinitionInput, DefinitionError>> } {
   const errors: Partial<Record<keyof DefinitionInput, DefinitionError>> = {};
@@ -467,8 +519,10 @@ export function parseDefinitionInput(
   if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", ...DUE_MONTH_RANGE };
   if (graceDays === null) errors.graceDays = { code: "number", ...GRACE_DAYS_RANGE };
   if (lastAlertedPeriod && !isPeriodKey(input.period, lastAlertedPeriod)) errors.lastAlertedPeriod = { code: "period-format", period: input.period };
-  const duplicate = existing.some((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== ownRowNumber);
-  if (counterparty && itemSubtype && duplicate) errors.counterparty = { code: "duplicate", tenant: counterparty, type: itemSubtype };
+  const duplicate = existing.find((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== ownRowNumber);
+  if (counterparty && itemSubtype && duplicate) {
+    errors.counterparty = { code: duplicate.rejected ? "rejected" : "duplicate", tenant: counterparty, type: itemSubtype };
+  }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
     ok: true,

@@ -27,7 +27,11 @@ for (const file of files) {
 
 const eslint = new ESLint();
 const results = [];
-for (const file of files) {
+// Vue files first: once a .ts file has been linted, the TypeScript program it built (without the
+// .vue extension) is reused, and every later .vue file fails with "none of those TSConfigs include
+// this file".
+const vueFirst = [...files].sort((a, b) => Number(b.endsWith(".vue")) - Number(a.endsWith(".vue")));
+for (const file of vueFirst) {
   // Only files the config lints (TypeScript, Vue, JavaScript) and does not ignore.
   if ((await eslint.isPathIgnored(file)) || !(await eslint.calculateConfigForFile(file))) continue;
   results.push(...(await eslint.lintText(staged(file), { filePath: file })));

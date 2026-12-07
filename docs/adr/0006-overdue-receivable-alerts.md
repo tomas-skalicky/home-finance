@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-03
-- **Amended by:** [ADR-0007](0007-push-notifications-via-ntfy.md): notifications by e-mail, push, or both; push through a Telegram bot since [ADR-0008](0008-push-notifications-via-telegram-bot.md). [ADR-0010](0010-tenant-emails-in-alert-definitions.md): tenants' addresses in "Upozornění" instead of "Seznamy" K, proposals only for receivables
+- **Amended by:** [ADR-0007](0007-push-notifications-via-ntfy.md): notifications by e-mail, push, or both; push through a Telegram bot since [ADR-0008](0008-push-notifications-via-telegram-bot.md). [ADR-0010](0010-tenant-emails-in-alert-definitions.md): tenants' addresses in "Upozornění" instead of "Seznamy" K, proposals only for receivables. [ADR-0012](0012-rejected-alert-proposals.md): rejected proposals stored in "Upozornění" (column "Stav"), never proposed again
 
 ## Context
 

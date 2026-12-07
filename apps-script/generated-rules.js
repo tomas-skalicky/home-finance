@@ -33,6 +33,7 @@ var HomeFinanceRules = (() => {
     DOCUMENT_TYPE_BY_ITEM_TYPE: () => DOCUMENT_TYPE_BY_ITEM_TYPE,
     DUE_DAY_RANGE: () => DUE_DAY_RANGE,
     DUE_MONTH_RANGE: () => DUE_MONTH_RANGE,
+    FLAT_RATE_RENTAL: () => FLAT_RATE_RENTAL,
     GRACE_DAYS_RANGE: () => GRACE_DAYS_RANGE,
     INCOME_EXPENSES: () => INCOME_EXPENSES,
     ITEM_TYPES: () => ITEM_TYPES,
@@ -43,6 +44,10 @@ var HomeFinanceRules = (() => {
     RECEIVABLE: () => RECEIVABLE,
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
     REJECTED: () => REJECTED,
+    TAX_AMOUNT_HEADER: () => TAX_AMOUNT_HEADER,
+    TAX_BUCKETS: () => TAX_BUCKETS,
+    TAX_BUCKET_BY_CODE: () => TAX_BUCKET_BY_CODE,
+    TAX_DATE_HEADER: () => TAX_DATE_HEADER,
     TEMPLATES: () => TEMPLATES,
     TEMPLATE_ALERT_COLUMN_ORDER: () => TEMPLATE_ALERT_COLUMN_ORDER,
     TEMPLATE_ALERT_HEADERS: () => TEMPLATE_ALERT_HEADERS,
@@ -57,6 +62,7 @@ var HomeFinanceRules = (() => {
     checkOverdue: () => checkOverdue,
     columnNumberToLetter: () => columnNumberToLetter,
     compareItems: () => compareItems,
+    compareWithFlatRate: () => compareWithFlatRate,
     czechDate: () => czechDate,
     daysBetween: () => daysBetween,
     daysInMonth: () => daysInMonth,
@@ -65,6 +71,7 @@ var HomeFinanceRules = (() => {
     detectEntryDateColumn: () => detectEntryDateColumn,
     detectExtraColumns: () => detectExtraColumns,
     detectPaymentDateColumn: () => detectPaymentDateColumn,
+    detectPropertyColumn: () => detectPropertyColumn,
     draftNotice: () => draftNotice,
     draftPush: () => draftPush,
     dueDateInPeriod: () => dueDateInPeriod,
@@ -120,12 +127,15 @@ var HomeFinanceRules = (() => {
     readItems: () => readItems,
     readPeriodKey: () => readPeriodKey,
     readReceivables: () => readReceivables,
+    readTaxRows: () => readTaxRows,
     readTemplates: () => readTemplates,
     receivablesPayablesChanges: () => receivablesPayablesChanges,
     rejectionToSheetRow: () => rejectionToSheetRow,
     repeatRowValues: () => repeatRowValues,
     scheduleOf: () => scheduleOf,
     shiftDateText: () => shiftDateText,
+    taxOverview: () => taxOverview,
+    taxYears: () => taxYears,
     telegramMessage: () => telegramMessage,
     templateForAlert: () => templateForAlert,
     templateFromAlert: () => templateFromAlert,
@@ -1434,6 +1444,95 @@ ${escapeHtml(push.message)}`,
       if (index === paid || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
       return shiftDateText(value, 1) ?? value;
     });
+  }
+
+  // packages/rules/src/taxOverview.ts
+  var FLAT_RATE_RENTAL = { rate: 0.3, cap: 6e5 };
+  var TAX_BUCKET_BY_CODE = {
+    PD: "taxableIncome",
+    PN: "nonTaxableIncome",
+    VD: "taxableExpenses",
+    // Closing entries ("Závěrkový": depreciation, accruals) are tax expenses too, but only when the
+    // actual expenses are claimed; the flat rate covers them.
+    VDZ: "closingExpenses",
+    VN: "nonTaxableExpenses"
+  };
+  var TAX_BUCKETS = ["taxableIncome", "nonTaxableIncome", "taxableExpenses", "closingExpenses", "nonTaxableExpenses"];
+  var PROPERTY_PATTERN = /nemovit|nehnute/i;
+  function detectPropertyColumn(headerRow) {
+    const index = headerRow.map(normalizeHeader).findIndex((h) => PROPERTY_PATTERN.test(h));
+    return index === -1 ? null : index;
+  }
+  var TAX_DATE_HEADER = "Datum";
+  var TAX_AMOUNT_HEADER = "Částka";
+  function readTaxRows(headerRow, rows, firstRowNumber) {
+    const lookup2 = findColumns(headerRow, { taxCategoryCode: INCOME_EXPENSES.headers.taxCategoryCode });
+    const date = detectPaymentDateColumn(headerRow);
+    const { amount } = detectExtraColumns(headerRow);
+    const missingHeaders = [
+      ...lookup2.ok ? [] : lookup2.missingHeaders,
+      ...date === null ? [TAX_DATE_HEADER] : [],
+      ...amount === null ? [TAX_AMOUNT_HEADER] : []
+    ];
+    if (!lookup2.ok || date === null || amount === null) return { ok: false, missingHeaders };
+    const property = detectPropertyColumn(headerRow);
+    const columns = { taxCategoryCode: lookup2.columns.taxCategoryCode, date, amount, property };
+    const entries = [];
+    const skipped = [];
+    rows.forEach((row, i) => {
+      const rowNumber = firstRowNumber + i;
+      if (row.every((cell) => normalizeHeader(cell) === "")) return;
+      const iso = parseDate(row[date]);
+      const year = iso === null ? null : parts(iso).year;
+      const bucket = TAX_BUCKET_BY_CODE[normalizeHeader(row[columns.taxCategoryCode.index]).toUpperCase()];
+      const value = parseAmount(row[amount]);
+      if (year === null) skipped.push({ rowNumber, year, reason: "no-date" });
+      else if (bucket === void 0) skipped.push({ rowNumber, year, reason: "no-category" });
+      else if (value === null) skipped.push({ rowNumber, year, reason: "no-amount" });
+      else entries.push({ rowNumber, year, property: property === null ? "" : normalizeHeader(row[property]), bucket, amount: value });
+    });
+    return { ok: true, entries, skipped, hasPropertyColumn: property !== null };
+  }
+  function taxYears(entries) {
+    return [...new Set(entries.map((e) => e.year))].sort((a, b) => b - a);
+  }
+  var round = (value) => Math.round(value * 100) / 100;
+  function emptyTotals() {
+    return { taxableIncome: 0, nonTaxableIncome: 0, taxableExpenses: 0, closingExpenses: 0, nonTaxableExpenses: 0, taxResult: 0 };
+  }
+  function withResult(t) {
+    return { ...t, taxResult: round(t.taxableIncome - t.taxableExpenses - t.closingExpenses) };
+  }
+  function compareWithFlatRate(income, actualExpenses) {
+    const uncapped = round(Math.max(0, income) * FLAT_RATE_RENTAL.rate);
+    const flatRateExpenses = Math.min(uncapped, FLAT_RATE_RENTAL.cap);
+    const actualBase = round(income - actualExpenses);
+    const flatRateBase = round(income - flatRateExpenses);
+    const better = actualBase < flatRateBase ? "actual" : flatRateBase < actualBase ? "flat-rate" : "equal";
+    return {
+      income,
+      actualExpenses,
+      flatRateExpenses,
+      capped: uncapped > FLAT_RATE_RENTAL.cap,
+      actualBase,
+      flatRateBase,
+      better,
+      difference: round(Math.abs(actualBase - flatRateBase))
+    };
+  }
+  function taxOverview(entries, year) {
+    const byProperty = /* @__PURE__ */ new Map();
+    const total = emptyTotals();
+    for (const e of entries) {
+      if (e.year !== year) continue;
+      const totals = byProperty.get(e.property) ?? emptyTotals();
+      totals[e.bucket] = round(totals[e.bucket] + e.amount);
+      total[e.bucket] = round(total[e.bucket] + e.amount);
+      byProperty.set(e.property, totals);
+    }
+    const properties = [...byProperty.entries()].map(([property, totals]) => ({ property, totals: withResult(totals) })).sort((a, b) => a.property === "" !== (b.property === "") ? a.property === "" ? 1 : -1 : a.property.localeCompare(b.property, "cs"));
+    const sum = withResult(total);
+    return { year, properties, total: sum, comparison: compareWithFlatRate(sum.taxableIncome, round(sum.taxableExpenses + sum.closingExpenses)) };
   }
 
   // packages/rules/src/validation.ts

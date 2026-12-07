@@ -17,3 +17,4 @@
 | [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014, item identity amended by 0015 |
 | [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted; item identity amended by 0015 |
 | [0015](0015-properties-in-the-item-identity.md) | The properties an item concerns are part of its identity | Accepted |
+| [0016](0016-annual-tax-overview.md) | The annual tax overview is computed in the app, from "Příjmy a výdaje" | Accepted |

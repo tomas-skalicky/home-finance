@@ -24,6 +24,11 @@ describe("column filters", () => {
     expect(describeColumn(0, "t", numbered(MAX_CHOICES + 1)).kind).toBe("text");
   });
 
+  it("searches document numbers, symbols and notes as text, whatever they hold", () => {
+    for (const header of ["Interní číslo dokladu", "Externí číslo dokladu", "Variabilní symbol", "Poznámka", "Poznámky"])
+      expect(describeColumn(0, header, ["1", "2"]).kind).toBe("text");
+  });
+
   it("matches numbers exactly or in a range", () => {
     const range = { kind: "number", exact: false, from: "100", to: "" } as const;
     expect(matchesFilter("3 100,00 Kč", range)).toBe(true);

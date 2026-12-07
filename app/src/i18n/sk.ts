@@ -72,8 +72,7 @@ const sk: typeof cs = {
     ok: "všetky riadky zodpovedajú pravidlám.",
     problems: "žiadny riadok s chybou | {n} riadok s chybou | {n} riadky s chybou | {n} riadkov s chybou",
     onlyInvalid: "Len riadky s chybou",
-    column: "Kontrola",
-    rowOk: "v poriadku",
+    rowIssue: "Riadok {row}: {issue}",
     issue: {
       notAllowed: "{header}: „{value}“ nie je povolená hodnota (povolené: {allowed}).",
       missing: "{header}: chýba hodnota.",

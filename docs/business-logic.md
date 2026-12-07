@@ -96,10 +96,11 @@ A list shows only what belongs to its records. The table ends at the first colum
 
 ### SCN-COLUMN-FILTER: Filter by columns
 
-"Filtry sloupců" has a field for every shown column, "#" included, in the lists of records (any other sheet too) and of the "Seznamy" items. Filters combine with each other and with the search; "Zrušit filtry" removes them.
+"Filtry sloupců" has a field for every shown column (not for "#"), in the lists of records (any other sheet too) and of the "Seznamy" items. Filters combine with each other and with the search; "Zrušit filtry" removes them.
 
 | Column | Field | Applied |
 |---|---|---|
+| "Interní číslo dokladu", "Externí číslo dokladu", "Variabilní symbol", "Poznámka", "Poznámky" | A text matched anywhere in the cell, ignoring case | After Enter |
 | Every filled cell is a date, or a number | "Rozmezí" (from and/or to, ends included) or "Přesně" | While typing |
 | Otherwise, up to 100 distinct values | A dropdown that narrows to the values containing what is typed; picking one keeps the rows with that value | On picking |
 | Otherwise, more than 100 distinct values | A text matched anywhere in the cell, ignoring case | After Enter |
@@ -127,7 +128,7 @@ Columns are found by header text, not by letter, so columns can be moved or adde
 
 ### SCN-VALIDATE-DATA: Validation results
 
-Every row is checked against the same rules the dropdowns enforce. Each list shows a summary ("Kontrola dat"), marks faulty rows with the reasons, and can show only those rows. Code: [`validation.ts`](../packages/rules/src/validation.ts).
+Every row is checked against the same rules the dropdowns enforce. Each list shows a summary ("Kontrola dat"), marks faulty rows, and can show only those rows, listing their reasons above the table. Code: [`validation.ts`](../packages/rules/src/validation.ts).
 
 | Problem | Example |
 |---|---|

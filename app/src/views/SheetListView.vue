@@ -2,27 +2,44 @@
 // One sheet as a list: every column from the header row down, with search, pages (the last page of
 // 10 rows first), a check of every row against the dropdown rules (@home-finance/rules), and adding,
 // editing, repeating ("Zopakovat") and deleting rows. A sheet without rules of its own (`sheet` null, see OtherSheetsView)
-// gets the same list without the rule check. Nothing is cached (ADR-0001).
+// gets the same list without the rule check. Rows of "Pohledávky a závazky" also have "Uhrazeno"
+// (the payment goes into "Příjmy a výdaje") and "Uložit jako šablonu" (ADR-0013). Nothing is cached (ADR-0001).
 import {
   DEPENDENT_SHEETS,
   type DependentSheet,
+  INCOME_EXPENSES,
+  type RecordedItem,
+  type Template,
+  TEMPLATES,
   type RowIssue,
   type RowValidation,
   columnNumberToLetter,
+  czechDate,
+  detectExtraColumns,
+  detectPaymentDateColumn,
   findColumns,
+  guessPaymentMapping,
   namedRangesFor,
   normalizeHeader,
+  parseDate,
+  parsePaid,
+  paymentRowValues,
+  readItems,
   repeatRowValues,
+  templateFromItem,
+  templateOf,
   validateRows,
 } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import Pager from "../components/Pager.vue";
-import RowForm, { type EditTarget, type RepeatSource } from "../components/RowForm.vue";
+import RowForm, { type EditTarget, type Prefill, type RepeatSource } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
-import { SheetsApiError, a1Range, deleteRow, getRangeLists, getRowFormulas, getSheetInfo, getValues, validationSource } from "../google/sheets";
+import TemplateForm from "../components/TemplateForm.vue";
+import { SheetsApiError, a1Range, deleteRow, getRangeLists, getRowFormulas, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
 import { usePagination } from "../pagination";
 import { useSession } from "../session";
+import { type SavedTemplates, loadItems, loadTemplateLists, loadTemplates, saveTemplate } from "../templates/templatesData";
 
 // `sheet`: a sheet with rules; or null with `sheetName` and `headerRowNumber` for any other sheet.
 // `nested`: shown inside another page, so the title is a subheading.
@@ -51,6 +68,19 @@ const editing = ref<EditTarget | null>(null);
 const repeating = ref<RepeatSource | null>(null);
 const confirmDelete = ref<Row | null>(null);
 const status = ref<string | null>(null);
+// "Uhrazeno": the receivable or liability being paid, and the "Příjmy a výdaje" form for its payment.
+const paying = ref<{ row: Row; headers: string[]; prefill: Prefill } | null>(null);
+// "Uložit jako šablonu": the template made from a row, with what the form needs.
+const templating = ref<{ initial: Template; saved: SavedTemplates; lists: Map<string, string[]> } | null>(null);
+
+// The rows of "Pohledávky a závazky" carry a recurring item: those get "Uhrazeno" and "Uložit jako šablonu".
+const itemsSheet = computed(() => props.sheet === "receivablesPayables");
+const paidColumn = computed(() => (itemsSheet.value ? detectExtraColumns(headers.value).paid : null));
+const itemOf = (row: Row): RecordedItem | null => {
+  const result = readItems(headers.value, [row.cells], row.rowNumber);
+  return result.ok ? (result.items[0] ?? null) : null;
+};
+const canPay = (row: Row) => paidColumn.value !== null && !parsePaid(row.cells[paidColumn.value]) && itemOf(row) !== null;
 
 const invalidCount = computed(() => [...validation.value.values()].filter((issues) => issues.length > 0).length);
 
@@ -141,11 +171,23 @@ function load() {
   });
 }
 
+// Whether a row read again still holds what was shown (trailing empty cells aside).
+function sameRow(a: readonly string[], b: readonly string[]) {
+  const trim = (r: readonly string[]) => {
+    const copy = r.map((v) => String(v ?? "").trim());
+    while (copy.length > 0 && copy[copy.length - 1] === "") copy.pop();
+    return JSON.stringify(copy);
+  };
+  return trim(a) === trim(b);
+}
+
 function closeForms() {
   adding.value = false;
   editing.value = null;
   repeating.value = null;
   confirmDelete.value = null;
+  paying.value = null;
+  templating.value = null;
 }
 
 function startAdd() {
@@ -178,6 +220,96 @@ function startRepeat(row: Row) {
   });
 }
 
+// "Uhrazeno": opens the add form of "Příjmy a výdaje" prefilled with the payment (paymentRowValues):
+// today's date, the amount, and the income or expense side from the item's template, or guessed
+// from the lists without one. Saving it also marks this row as paid (onPaid).
+function startPay(row: Row) {
+  const item = itemOf(row);
+  if (!spreadsheet.value || !item) return;
+  closeForms();
+  status.value = null;
+  const id = spreadsheet.value.id;
+  void run(async () => {
+    const { sheetName, headerRowNumber } = INCOME_EXPENSES;
+    const [incomeHeader = []] = await withToken((accessToken) => getValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber}:ZZ${headerRowNumber}`)));
+    const saved = await loadTemplates(withToken, id);
+    const mapping = templateOf(item, saved.templates) ?? guessPaymentMapping(item.itemType, item.itemSubtype, await loadTemplateLists(withToken, id));
+    const incomeHeaders = incomeHeader.map((h, i) => normalizeHeader(h) || columnNumberToLetter(i + 1));
+    paying.value = {
+      row,
+      headers: incomeHeaders,
+      prefill: {
+        title: t("pay.title", { row: row.rowNumber }),
+        hint: t("pay.hint", { sheet: sheetName }),
+        values: paymentRowValues(incomeHeaders, item, mapping, parseDate(new Date())!),
+      },
+    };
+  });
+}
+
+// After the payment row is saved: the paid column of the receivable gets the payment's date, if
+// the row still holds what was shown.
+function onPaid(incomeRowNumber: number, values: string[]) {
+  const target = paying.value;
+  if (!target || !spreadsheet.value || paidColumn.value === null) return;
+  const id = spreadsheet.value.id;
+  const column = paidColumn.value;
+  const dateIndex = detectPaymentDateColumn(target.headers);
+  const paidOn = (dateIndex === null ? "" : values[dateIndex]) || czechDate(parseDate(new Date())!);
+  closeForms();
+  void run(async () => {
+    const [current = []] = await withToken((accessToken) =>
+      getValues(accessToken, id, a1Range(definition.value.sheetName, `A${target.row.rowNumber}:ZZ${target.row.rowNumber}`)),
+    );
+    if (!sameRow(current, target.row.cells)) {
+      problem.value = t("pay.conflict", { row: target.row.rowNumber, incomeRow: incomeRowNumber });
+      await load();
+      return;
+    }
+    const cell = a1Range(definition.value.sheetName, `${columnNumberToLetter(column + 1)}${target.row.rowNumber}`);
+    await withToken((accessToken) => updateCells(accessToken, id, [{ range: cell, value: paidOn }]));
+    await load();
+    status.value = t("pay.done", { row: target.row.rowNumber, incomeRow: incomeRowNumber, date: paidOn });
+  });
+}
+
+// "Uložit jako šablonu": a template from this row and the item's earlier rows (templateFromItem),
+// opened in the template form; saved into "Opakované položky".
+function startTemplate(row: Row) {
+  const item = itemOf(row);
+  if (!spreadsheet.value || !item) return;
+  closeForms();
+  status.value = null;
+  const id = spreadsheet.value.id;
+  void run(async () => {
+    const saved = await loadTemplates(withToken, id);
+    if (saved.missingHeaders.length > 0) {
+      problem.value = t("templates.missingHeaders", { headers: saved.missingHeaders.join(", ") });
+      return;
+    }
+    const existing = templateOf(item, saved.templates);
+    if (existing) {
+      status.value = t("templates.exists", { counterparty: item.counterparty, type: item.itemSubtype, sheet: TEMPLATES.sheetName });
+      return;
+    }
+    const lists = await loadTemplateLists(withToken, id);
+    const all = await loadItems(withToken, id);
+    const items = "items" in all ? all.items : [item];
+    templating.value = { initial: templateFromItem(item, items, guessPaymentMapping(item.itemType, item.itemSubtype, lists)), saved, lists };
+  });
+}
+
+function onTemplateSave(template: Template) {
+  const target = templating.value;
+  if (!target || !spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  void run(async () => {
+    await saveTemplate(withToken, id, target.saved.header, template);
+    closeForms();
+    status.value = t("templates.savedFromRow", { counterparty: template.counterparty, sheet: TEMPLATES.sheetName });
+  });
+}
+
 function startDelete(row: Row) {
   closeForms();
   status.value = null;
@@ -194,12 +326,7 @@ function doDelete() {
     const [current = []] = await withToken((accessToken) =>
       getValues(accessToken, id, a1Range(definition.value.sheetName, `A${row.rowNumber}:ZZ${row.rowNumber}`)),
     );
-    const trim = (r: string[]) => {
-      const copy = r.map((v) => String(v ?? "").trim());
-      while (copy.length > 0 && copy[copy.length - 1] === "") copy.pop();
-      return JSON.stringify(copy);
-    };
-    if (trim(current) !== trim(row.cells)) {
+    if (!sameRow(current, row.cells)) {
       status.value = null;
       problem.value = t("form.conflict", { row: row.rowNumber });
       confirmDelete.value = null;
@@ -282,6 +409,26 @@ watch(
       @saved="onSaved"
       @cancel="repeating = null"
     />
+    <RowForm
+      v-if="paying && loaded"
+      :key="`pay-${paying.row.rowNumber}`"
+      sheet="incomeExpenses"
+      :sheet-name="INCOME_EXPENSES.sheetName"
+      :header-row-number="INCOME_EXPENSES.headerRowNumber"
+      :headers="paying.headers"
+      :prefill="paying.prefill"
+      @saved="onPaid"
+      @cancel="paying = null"
+    />
+    <TemplateForm
+      v-if="templating"
+      :initial="templating.initial"
+      :lists="templating.lists"
+      :existing="templating.saved.templates"
+      :busy="busy"
+      @save="onTemplateSave"
+      @cancel="templating = null"
+    />
     <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
       <p>{{ t("list.confirmDelete", { row: confirmDelete.rowNumber }) }}</p>
       <p class="hint">{{ confirmDelete.cells.filter((c) => c.trim()).join(" · ") }}</p>
@@ -336,6 +483,8 @@ watch(
                 <div>
                   <button type="button" :disabled="busy" @click="startEdit(row)">{{ t("list.edit") }}</button>
                   <button v-if="sheet" type="button" :disabled="busy" @click="startRepeat(row)">{{ t("list.repeat") }}</button>
+                  <button v-if="itemsSheet && canPay(row)" type="button" :disabled="busy" @click="startPay(row)">{{ t("pay.button") }}</button>
+                  <button v-if="itemsSheet" type="button" :disabled="busy" @click="startTemplate(row)">{{ t("templates.saveAsTemplate") }}</button>
                   <button type="button" class="ghost-danger" :disabled="busy" @click="startDelete(row)">{{ t("list.delete") }}</button>
                 </div>
               </td>

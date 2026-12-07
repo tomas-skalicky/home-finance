@@ -30,7 +30,7 @@ test("adds, renames and deletes items of a dropdown list, changing only its name
   // Rename.
   await item(page, "Služby").getByRole("button", { name: "Přejmenovat" }).click();
   await page.getByLabel("Přejmenovat").fill("Služby a energie");
-  await page.locator("form.rename").getByRole("button", { name: "Uložit" }).click();
+  await page.locator("form.rename").getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Položka „Služby“ je nyní „Služby a energie“.")).toBeVisible();
   expect(sheets.namedRangeValues(demoId, "bereich__typy_pohladavok")).toEqual(["Nájemné", "Služby a energie", "Vyúčtování", "Kauce"]);
 
@@ -140,7 +140,7 @@ test("lists, adds, edits and deletes rows of a sheet without a page of its own",
   await field("Nájemné").fill("9000");
   await expect(field("Stav").locator("option")).toHaveText(["Vyberte…", "platná", "ukončená"]);
   await field("Stav").selectOption("platná");
-  await form.getByRole("button", { name: "Uložit" }).click();
+  await form.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Řádek 4 byl uložen.")).toBeVisible();
   expect(sheets.row(demoId, "Nájemní smlouvy", 4)).toEqual(["Byt C (demo)", 46113, 9000, "platná"]);
 
@@ -148,7 +148,7 @@ test("lists, adds, edits and deletes rows of a sheet without a page of its own",
   const row = (n: number) => page.locator("table.sheet tbody tr").filter({ has: page.locator("td:first-child", { hasText: new RegExp(`^${n}$`) }) });
   await row(2).getByRole("button", { name: "Upravit" }).click();
   await field("Stav").selectOption("ukončená");
-  await form.getByRole("button", { name: "Uložit" }).click();
+  await form.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Řádek 2 byl uložen.")).toBeVisible();
   expect(sheets.row(demoId, "Nájemní smlouvy", 2).at(-1)).toBe("ukončená");
 

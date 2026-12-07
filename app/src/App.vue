@@ -12,6 +12,7 @@ import ListsView from "./views/ListsView.vue";
 import OtherSheetsView from "./views/OtherSheetsView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import SheetListView from "./views/SheetListView.vue";
+import TemplatesView from "./views/TemplatesView.vue";
 
 const { t } = useI18n();
 const { ready } = useSession();
@@ -22,11 +23,12 @@ const native = Capacitor.isNativePlatform();
 const redirect = native ? null : takeRedirectResult();
 const pickForApp = !native && (redirect !== null || new URLSearchParams(location.search).has(PICK_FOR_APP_PARAM));
 
-const VIEWS = ["prijmy-vydaje", "pohledavky-zavazky", "upozorneni", "seznamy", "dalsi-listy", "nastaveni"] as const;
+const VIEWS = ["prijmy-vydaje", "pohledavky-zavazky", "opakovane-polozky", "upozorneni", "seznamy", "dalsi-listy", "nastaveni"] as const;
 type View = (typeof VIEWS)[number];
 const NAV_KEYS: Record<View, string> = {
   "prijmy-vydaje": "nav.incomeExpenses",
   "pohledavky-zavazky": "nav.receivablesPayables",
+  "opakovane-polozky": "nav.templates",
   upozorneni: "nav.alerts",
   seznamy: "nav.lists",
   "dalsi-listy": "nav.otherSheets",
@@ -37,6 +39,7 @@ const NAV_KEYS: Record<View, string> = {
 const NAV_ICONS: Record<View, string> = {
   "prijmy-vydaje": "M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4",
   "pohledavky-zavazky": "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4",
+  "opakovane-polozky": "M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3",
   upozorneni: "M6 9a6 6 0 1 1 12 0c0 6 3 8 3 8H3s3-2 3-8M10.3 21a2 2 0 0 0 3.4 0",
   seznamy: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
   "dalsi-listy": "M4 4h7v7H4zM13 4h7v7h-7zM13 13h7v7h-7zM4 13h7v7H4z",
@@ -91,6 +94,7 @@ onUnmounted(() => window.removeEventListener("hashchange", onHashChange));
       <SettingsView v-if="view === 'nastaveni'" />
       <SheetListView v-else-if="view === 'prijmy-vydaje'" :title="title" sheet="incomeExpenses" />
       <SheetListView v-else-if="view === 'pohledavky-zavazky'" :title="title" sheet="receivablesPayables" />
+      <TemplatesView v-else-if="view === 'opakovane-polozky'" :title="title" />
       <ListsView v-else-if="view === 'seznamy'" :title="title" />
       <OtherSheetsView v-else-if="view === 'dalsi-listy'" :title="title" />
       <AlertsView v-else :title="title" />

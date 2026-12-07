@@ -1,0 +1,300 @@
+<script setup lang="ts">
+// "Opakované položky" (ADR-0013): the templates of recurring receivables and liabilities, ordered by
+// how likely each is to be entered next (orderTemplates), with "Zapsat" per template and "Zapsat
+// vše za tento měsíc". Templates are made with "Uložit jako šablonu" on a row of "Pohledávky a
+// závazky", or added here. Nothing is cached (ADR-0001).
+import {
+  PERIODS,
+  type SavedTemplate,
+  type Template,
+  type TemplateSchedule,
+  czechDate,
+  dueThisMonth,
+  isRecorded,
+  orderTemplates,
+  parseAmount,
+  parseDate,
+} from "@home-finance/rules";
+import { computed, reactive, ref, watch } from "vue";
+import { useI18n } from "vue-i18n";
+import SessionError from "../components/SessionError.vue";
+import TemplateForm from "../components/TemplateForm.vue";
+import { useSession } from "../session";
+import {
+  type Items,
+  type Recording,
+  type SavedTemplates,
+  TemplateMovedError,
+  deleteTemplate,
+  loadItems,
+  loadTemplateLists,
+  loadTemplates,
+  recordOccurrences,
+  saveTemplate,
+  updateTemplate,
+} from "../templates/templatesData";
+
+defineProps<{ title: string }>();
+const { t } = useI18n();
+const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+
+const saved = ref<SavedTemplates | null>(null);
+const items = ref<Items | null>(null);
+const lists = ref(new Map<string, string[]>());
+const status = ref<string | null>(null);
+const problem = ref<string | null>(null);
+const adding = ref(false);
+const editing = ref<SavedTemplate | null>(null);
+const confirmDelete = ref<SavedTemplate | null>(null);
+// Amounts typed for templates without one (energy), by template row.
+const amounts = reactive<Record<number, string>>({});
+
+const today = () => parseDate(new Date())!;
+const recorded = computed(() => (items.value && "items" in items.value ? items.value.items : []));
+const ordered = computed(() => orderTemplates(saved.value?.templates ?? [], recorded.value, today()));
+const thisMonth = computed(() => dueThisMonth(saved.value?.templates ?? [], recorded.value, today()));
+
+function load() {
+  if (!ready.value || !spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  return run(async () => {
+    problem.value = null;
+    saved.value = await loadTemplates(withToken, id);
+    items.value = await loadItems(withToken, id);
+    lists.value = await loadTemplateLists(withToken, id);
+  });
+}
+
+function closeForms() {
+  adding.value = false;
+  editing.value = null;
+  confirmDelete.value = null;
+}
+
+function amountOf(template: SavedTemplate): number | null {
+  return template.amount ?? parseAmount(amounts[template.rowNumber] ?? "");
+}
+
+const describe = (template: Template, period: string) =>
+  t("templates.recordedOne", { counterparty: template.counterparty, type: template.itemSubtype, period });
+
+// Writes the given schedules' next occurrences, after reading the sheet again: a period recorded
+// meanwhile (in the sheet, or by the daily job) is skipped. `note` is a problem to show afterwards.
+function record(schedules: TemplateSchedule<SavedTemplate>[], note: string | null = null) {
+  if (!spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  closeForms();
+  status.value = null;
+  problem.value = null;
+  void run(async () => {
+    const fresh = await loadItems(withToken, id);
+    if (!("items" in fresh)) {
+      problem.value = t("list.missingHeaders", { sheet: "Pohledávky a závazky", headers: fresh.missingHeaders.join(", ") });
+      return;
+    }
+    const recordings: Recording[] = schedules
+      .filter((s) => !isRecorded(s.template, fresh.items, s.next.periodKey))
+      .map((s) => ({ template: s.template, occurrence: s.next, amount: amountOf(s.template) }));
+    const rows = await recordOccurrences(withToken, id, fresh.header, recordings);
+    for (const s of schedules) delete amounts[s.template.rowNumber];
+    await load();
+    status.value =
+      rows.length === 0
+        ? t("templates.nothingRecorded")
+        : [
+            t("templates.recorded", rows.length),
+            ...recordings.map((r, i) => `${describe(r.template, r.occurrence.periodKey)} (${t("templates.row", { row: rows[i] })})`),
+          ].join(" ");
+    problem.value = note;
+  });
+}
+
+function recordOne(schedule: TemplateSchedule<SavedTemplate>) {
+  if (amountOf(schedule.template) === null) {
+    problem.value = t("templates.needAmount", { counterparty: schedule.template.counterparty });
+    return;
+  }
+  record([schedule]);
+}
+
+// "Zapsat vše za tento měsíc": every template due this month with an amount; the others are named.
+function recordAll() {
+  const withAmount = thisMonth.value.filter((s) => amountOf(s.template) !== null);
+  const without = thisMonth.value.filter((s) => amountOf(s.template) === null);
+  record(withAmount, without.length > 0 ? t("templates.skippedNoAmount", { names: without.map((s) => s.template.counterparty).join(", ") }) : null);
+}
+
+function onSave(template: Template) {
+  if (!spreadsheet.value || !saved.value) return;
+  const id = spreadsheet.value.id;
+  const original = editing.value;
+  const header = saved.value.header;
+  void run(async () => {
+    try {
+      if (original) await updateTemplate(withToken, id, header, original, template);
+      else await saveTemplate(withToken, id, header, template);
+    } catch (e) {
+      if (!(e instanceof TemplateMovedError)) throw e;
+      problem.value = t("templates.moved");
+      closeForms();
+      await load();
+      return;
+    }
+    closeForms();
+    await load();
+    status.value = t("templates.saved", { counterparty: template.counterparty });
+  });
+}
+
+function doDelete() {
+  const template = confirmDelete.value;
+  if (!template || !spreadsheet.value || !saved.value) return;
+  const id = spreadsheet.value.id;
+  const header = saved.value.header;
+  void run(async () => {
+    try {
+      await deleteTemplate(withToken, id, header, template);
+    } catch (e) {
+      if (!(e instanceof TemplateMovedError)) throw e;
+      problem.value = t("templates.moved");
+    }
+    closeForms();
+    await load();
+    if (!problem.value) status.value = t("templates.deleted", { counterparty: template.counterparty });
+  });
+}
+
+const repetition = (template: Template) =>
+  template.period === "monthly"
+    ? t("templates.repetitionMonthly", { day: template.dueDay })
+    : t("templates.repetitionOther", { period: PERIODS[template.period], day: template.dueDay, month: template.dueMonth ?? 1 });
+const amountText = (template: Template) => (template.amount === null ? t("templates.amountVaries") : template.amount.toLocaleString("cs-CZ"));
+
+watch(
+  [() => token.value !== null, spreadsheetVersion],
+  () => {
+    closeForms();
+    status.value = null;
+    void load();
+  },
+  { immediate: true },
+);
+</script>
+
+<template>
+  <h2>{{ title }}</h2>
+  <SessionError v-if="!ready" :error="error" />
+  <p v-if="!ready" class="hint">
+    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
+  </p>
+  <template v-else>
+    <p class="hint">{{ t("templates.intro") }}</p>
+    <div class="toolbar">
+      <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
+      <button type="button" class="primary" :disabled="busy || !saved || thisMonth.length === 0" @click="recordAll">
+        {{ t("templates.recordAll", { n: thisMonth.length }) }}
+      </button>
+      <button type="button" :disabled="busy || !saved || saved.missingHeaders.length > 0" @click="(closeForms(), (adding = true))">
+        {{ t("templates.add") }}
+      </button>
+    </div>
+
+    <TemplateForm v-if="adding" :lists="lists" :existing="saved?.templates ?? []" :busy="busy" @save="onSave" @cancel="adding = false" />
+    <TemplateForm
+      v-if="editing"
+      :key="editing.rowNumber"
+      :template="editing"
+      :lists="lists"
+      :existing="saved?.templates ?? []"
+      :busy="busy"
+      @save="onSave"
+      @cancel="editing = null"
+    />
+    <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
+      <p>{{ t("templates.confirmDelete", { counterparty: confirmDelete.counterparty, type: confirmDelete.itemSubtype }) }}</p>
+      <p class="actions">
+        <button type="button" class="danger" :disabled="busy" @click="doDelete">{{ t("list.delete") }}</button>
+        <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
+      </p>
+    </div>
+
+    <p v-if="status" class="ok" role="status">{{ status }}</p>
+    <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
+    <SessionError :error="error" />
+    <p v-if="problem" class="error" role="alert">{{ problem }}</p>
+    <p v-if="items && 'missingHeaders' in items" class="error" role="alert">
+      {{ t("list.missingHeaders", { sheet: "Pohledávky a závazky", headers: items.missingHeaders.join(", ") }) }}
+    </p>
+
+    <template v-if="saved">
+      <p v-if="!saved.exists" class="hint">{{ t("templates.noSheet") }}</p>
+      <p v-else-if="saved.missingHeaders.length > 0" class="error" role="alert">
+        {{ t("templates.missingHeaders", { headers: saved.missingHeaders.join(", ") }) }}
+      </p>
+      <p v-else-if="ordered.length === 0" class="hint">{{ t("templates.none") }}</p>
+      <div v-else class="table-wrap">
+        <table class="sheet templates">
+          <thead>
+            <tr>
+              <th scope="col">{{ t("templates.column.item") }}</th>
+              <th scope="col">{{ t("templates.field.amount") }}</th>
+              <th scope="col">{{ t("templates.field.period") }}</th>
+              <th scope="col">{{ t("templates.column.next") }}</th>
+              <th scope="col">{{ t("templates.column.state") }}</th>
+              <th scope="col" class="row-actions">{{ t("list.actions") }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="s in ordered" :key="s.template.rowNumber" :class="{ inactive: !s.template.active }">
+              <td>
+                <strong>{{ s.template.counterparty }}</strong>
+                <br />
+                <small>{{ s.template.itemType }} · {{ s.template.itemSubtype }} → {{ s.template.transactionType || s.template.documentType }}</small>
+              </td>
+              <td class="num">{{ amountText(s.template) }}</td>
+              <td>{{ repetition(s.template) }}</td>
+              <td>
+                <template v-if="s.template.active">
+                  {{ czechDate(s.next.entryDate) }}
+                  <br />
+                  <small>{{ t("templates.due", { date: czechDate(s.next.dueDate), period: s.next.periodKey }) }}</small>
+                </template>
+                <template v-else>{{ t("templates.off") }}</template>
+              </td>
+              <td>
+                <span v-if="s.currentRecorded" class="ok">{{ t("templates.stateRecorded") }}</span>
+                <span v-else class="missing">{{ t("templates.stateMissing") }}</span>
+              </td>
+              <td class="row-actions">
+                <div>
+                  <input
+                    v-if="s.template.active && s.template.amount === null"
+                    v-model="amounts[s.template.rowNumber]"
+                    type="text"
+                    inputmode="decimal"
+                    class="amount-input"
+                    :aria-label="t('templates.amountFor', { counterparty: s.template.counterparty })"
+                    :placeholder="t('templates.field.amount')"
+                  />
+                  <button
+                    v-if="s.template.active"
+                    type="button"
+                    :disabled="busy"
+                    :aria-label="t('templates.recordFor', { counterparty: s.template.counterparty, period: s.next.periodKey })"
+                    @click="recordOne(s)"
+                  >
+                    {{ t("templates.record") }}
+                  </button>
+                  <button type="button" :disabled="busy" @click="(closeForms(), (editing = s.template))">{{ t("list.edit") }}</button>
+                  <button type="button" class="ghost-danger" :disabled="busy" @click="(closeForms(), (confirmDelete = s.template))">
+                    {{ t("list.delete") }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </template>
+</template>

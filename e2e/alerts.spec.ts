@@ -146,7 +146,7 @@ test("adds the e-mail column to an alerts sheet made before it existed", async (
   await card.getByRole("button", { name: "Upravit" }).click();
   const form = page.locator("form.add-row").filter({ has: page.getByRole("heading", { name: "Úprava upozornění: Nájemce A (demo)" }) });
   await form.getByLabel("E-mail nájemce").fill("najemce.a@example.com");
-  await form.getByRole("button", { name: "Uložit" }).click();
+  await form.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Upozornění pro Nájemce A (demo) bylo uloženo.")).toBeVisible();
   // The address lands in the added column at the end, the other values stay where they were.
   expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "Nájemné", 15000, "měsíčně", 15, "", 5, "", "", "najemce.a@example.com"]);

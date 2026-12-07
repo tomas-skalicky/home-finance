@@ -10,6 +10,10 @@ flowchart LR
     subgraph records[Records: Příjmy a výdaje, Pohledávky a závazky, any other sheet]
         LS[List, pages and search] --> VD[Validation results]
         LS --> AD[Add] & ED[Edit] & RP[Repeat a month later] & DL[Delete]
+        LS --> PD[Uhrazeno: payment into Příjmy a výdaje] & ST[Save as a template]
+    end
+    subgraph recurring[Opakované položky: templates]
+        OR[Ordered by next expected entry] --> ZA[Zapsat, Zapsat vše] & AU[Daily: fixed amounts]
     end
     subgraph lists[Seznamy: dropdown lists]
         LL[Pick a list] --> LA[Add] & LR[Rename] & LD[Delete item]
@@ -20,7 +24,8 @@ flowchart LR
         SV --> MG[Edit every field, switch off, delete]
         SV --> CK[Daily check] --> NT[E-mail or push + draft to tenant]
     end
-    access --> records & lists & alerts
+    access --> records & recurring & lists & alerts
+    ST --> recurring
     ONE[Edits in the sheet itself: dependent dropdowns kept consistent]
 ```
 
@@ -83,7 +88,7 @@ When Google rejects the token (HTTP 401), the app signs the owner out and says w
 
 ### SCN-PAGINATION: Pages of a list
 
-Every list in the app (records, any other sheet, the items of a dropdown list, saved alerts) is shown a page at a time, with 10, 20, 50 or 100 rows per page. It opens on the **last page with 10 rows**, because the newest rows are at the bottom of a sheet. Pages are counted from the end, so the last page always holds the newest full page (rows 3–12 of 12) and only the first page may be shorter.
+Every list in the app (records, any other sheet, the items of a dropdown list, saved alerts) is shown a page at a time, except the templates of "Opakované položky", which are few and ordered by relevance (SCN-TEMPLATE-ORDER), with 10, 20, 50 or 100 rows per page. It opens on the **last page with 10 rows**, because the newest rows are at the bottom of a sheet. Pages are counted from the end, so the last page always holds the newest full page (rows 3–12 of 12) and only the first page may be shorter.
 
 ```mermaid
 flowchart LR
@@ -159,7 +164,121 @@ Other sheets ("Další listy") have no "Zopakovat": the app knows nothing about 
 
 ### SCN-OTHER-SHEETS: Any other sheet
 
-"Další listy" offers every sheet that has no page of its own (all but "Příjmy a výdaje", "Pohledávky a závazky", "Seznamy" and "Upozornění"). The chosen sheet gets the same list as the records: pages, search, add, edit and delete with the same safeguards (formula cells read-only, a changed row is not overwritten, deletion after confirmation). The header row is row 1 unless the owner enters another. The app knows no rules for such a sheet: a column with a dropdown in the sheet (its own data validation) is offered as that dropdown, every other column as free text. Code: [`views/OtherSheetsView.vue`](../app/src/views/OtherSheetsView.vue).
+"Další listy" offers every sheet that has no page of its own (all but "Příjmy a výdaje", "Pohledávky a závazky", "Opakované položky", "Seznamy" and "Upozornění"). The chosen sheet gets the same list as the records: pages, search, add, edit and delete with the same safeguards (formula cells read-only, a changed row is not overwritten, deletion after confirmation). The header row is row 1 unless the owner enters another. The app knows no rules for such a sheet: a column with a dropdown in the sheet (its own data validation) is offered as that dropdown, every other column as free text. Code: [`views/OtherSheetsView.vue`](../app/src/views/OtherSheetsView.vue).
+
+## Recurring items
+
+Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". See [ADR-0013](adr/0013-templates-for-recurring-items.md).
+
+```mermaid
+flowchart LR
+    row[Row of Pohledávky a závazky] -->|Uložit jako šablonu| tpl[(Opakované položky)]
+    add[Přidat šablonu] --> tpl
+    tpl -->|Zapsat, Zapsat vše za tento měsíc| item[New receivable or liability]
+    tpl -->|daily ~06:00, Pevná částka| item
+    item -->|Uhrazeno, when the money arrives| pay[Row of Příjmy a výdaje + paid column filled]
+```
+
+### SCN-TEMPLATE-SAVE: Save a row as a template
+
+"Uložit jako šablonu" on a row of "Pohledávky a závazky" opens the template form ("Nová šablona") prefilled from the row:
+
+| Field | Prefilled with |
+|---|---|
+| Pohledávka / Závazek, type, counterparty, kind, amount | The row's values |
+| Opakování, Den splatnosti, Měsíc splatnosti | From the item's earlier rows when they repeat monthly, quarterly or yearly (one missing period tolerated, the most frequent due day of the last six); otherwise monthly, on the row's due day |
+| Pevná částka | Ticked when the last three or more occurrences all had this amount |
+| Druh dokladu | "Příjem" for a receivable, "Výdaj" for a liability |
+| Daňový / Nedaňový, Popis transakce | The first tax category of that document type whose list of transaction types holds the row's type ("Nájemné" → PD / Nájemné); empty otherwise |
+
+The form offers the spreadsheet's lists for the chosen type but takes free text. It checks that:
+
+- the type, counterparty, subtype and document type are filled in,
+- the due day is 1–31 and the due month 1–12,
+- a fixed amount has an amount,
+- the tax category fits the document type.
+
+A second template for the same item (type, counterparty and subtype) is refused. If the item has a template already, the button says so instead of opening the form. The first template creates the sheet "Opakované položky" with its header row. Values go under their headers, wherever the owner moved the columns.
+
+"Přidat šablonu", "Upravit" and "Smazat" on the templates page use the same form and checks. Editing and deleting happen only if the template's row still holds the same item. Code: [`templates.ts`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
+
+### SCN-TEMPLATE-ORDER: Templates in the order they are entered
+
+"Opakované položky" lists the templates **most likely to be entered next first**:
+
+```mermaid
+flowchart TD
+    t[Active template, today] --> p[Period containing today]
+    p --> r{Row of this item with a due date<br/>in the period?}
+    r -->|yes| n[Next period] --> r
+    r -->|no| d["Expected entry = due date − usual lead<br/>(Datum vzniku → Splatnost, most frequent of the last 6)"]
+    d --> s[Sort by expected entry, then due date, then counterparty]
+```
+
+Example: on the 12th, a liability usually entered on the 15th comes first. One usually entered on the 4th, already recorded this month, comes second, expected on the 4th of next month. An item expected earlier this month but still not entered comes before both: it is late.
+
+How the expected date is found:
+
+- A rent always entered on the 1st and due on the 15th is expected on the 1st.
+- Without earlier rows, the due date is expected.
+- A lead longer than one period (a mistyped year) is ignored.
+- A row without a due date counts by its "Datum vzniku".
+
+Switched-off templates come last, by counterparty. Each template shows:
+
+- its amount ("proměnlivá" when empty),
+- its repetition,
+- the next expected date, with its due date and period,
+- whether this period is recorded ("zapsáno za toto období" / "nezapsáno").
+
+The list is short and ordered by relevance, so it is not paged. Code: [`orderTemplates`](../packages/rules/src/templates.ts), [`views/TemplatesView.vue`](../app/src/views/TemplatesView.vue).
+
+### SCN-TEMPLATE-RECORD: Record a receivable or liability from its template
+
+"Zapsat" writes the template's next period without a row into "Pohledávky a závazky":
+
+| Column | Value |
+|---|---|
+| Pohledávka / Závazek, type, counterparty, kind | The template's |
+| Částka (the amount column the alerts find) | The template's amount, or the one typed next to "Zapsat" when the template has none |
+| Splatnost | The period's due date (due day, in shorter months the last day) |
+| Datum vzniku (a header with "vznik", or the first other "Datum…") | The expected entry date |
+| Everything else, including the paid column | Empty |
+
+The new row gets the dependent dropdowns, as an added row does. The sheet is read again first, and a period recorded meanwhile is skipped ("Nic nezapsáno: …").
+
+"Zapsat vše za tento měsíc (n)" does this for every active template due this month whose period has no row. Templates without an amount are skipped unless one was typed next to them, and the page names them. Code: [`itemRowValues`](../packages/rules/src/templates.ts), [`templates/templatesData.ts`](../app/src/templates/templatesData.ts).
+
+### SCN-TEMPLATE-PAID: Mark a receivable or liability as paid
+
+"Uhrazeno" is offered on every row of "Pohledávky a závazky" whose paid column is empty or says no. It opens the add form of "Příjmy a výdaje" ("Úhrada řádku …") prefilled with:
+
+- today's date in "Datum",
+- the item's amount in "Částka",
+- the document type, tax category and transaction type from the item's template, or guessed as in SCN-TEMPLATE-SAVE without one,
+- the counterparty in "Poznámka".
+
+The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", the item's paid column gets the date from the form's "Datum". This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to mark the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+
+### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
+
+```mermaid
+sequenceDiagram
+    participant T as Daily trigger ~06:00
+    participant S as Apps Script
+    participant Sh as Spreadsheet
+    T->>S: recordRecurringItems
+    S->>Sh: read "Opakované položky", "Pohledávky a závazky"
+    loop active templates with "Pevná částka" and an amount
+        loop the current period and up to two ahead, while their entry date has come
+            alt the period has no row
+                S->>Sh: append the row (as SCN-TEMPLATE-RECORD), set its dropdowns
+            end
+        end
+    end
+```
+
+It runs before the overdue check, so a fixed rent is recorded before its deadline is judged. Without the sheet "Opakované položky" it does nothing; with missing columns it logs them and stops. It only logs what it wrote. Code: [`apps-script/recurring-items.js`](../apps-script/recurring-items.js), [`dueForAutoRecording`](../packages/rules/src/templates.ts).
 
 ## Lists
 

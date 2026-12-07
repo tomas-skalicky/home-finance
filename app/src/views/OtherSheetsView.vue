@@ -2,7 +2,7 @@
 // Every sheet of the spreadsheet that has no page of its own: the owner picks one and gets the same
 // list as for the other sheets (search, pages, add, edit, delete), without rules. The header row is
 // row 1 unless the owner picks another (the record sheets have titles above their header).
-import { ALERTS, DEFAULT_HEADER_ROW_NUMBER, INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES } from "@home-finance/rules";
+import { ALERTS, DEFAULT_HEADER_ROW_NUMBER, INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES, TEMPLATES } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
@@ -13,7 +13,7 @@ import SheetListView from "./SheetListView.vue";
 defineProps<{ title: string }>();
 
 // Sheets with a page of their own.
-const DEDICATED = new Set<string>([INCOME_EXPENSES.sheetName, RECEIVABLES_PAYABLES.sheetName, LISTS.sheetName, ALERTS.sheetName]);
+const DEDICATED = new Set<string>([INCOME_EXPENSES.sheetName, RECEIVABLES_PAYABLES.sheetName, LISTS.sheetName, ALERTS.sheetName, TEMPLATES.sheetName]);
 
 const { t } = useI18n();
 const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();

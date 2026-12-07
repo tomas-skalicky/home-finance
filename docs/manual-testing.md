@@ -63,9 +63,16 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 - [ ] [SCN-ADD-ROW] "Přidat řádek": dependent fields are locked until the previous one is chosen; saving empty says "Vyberte hodnotu."; a saved row appears at the end and its cells in the sheet have the matching dropdowns.
 - [ ] [SCN-EDIT-ROW] "Upravit" on a row: the chain is prefilled; change the transaction type and the note, save: "Řádek … byl uložen." Put a formula into a cell of that row first: the field is read-only and the formula stays. Change the row in the sheet while the form is open, then save: "Řádek … se mezitím změnil…", nothing written.
 - [ ] [SCN-REPEAT-ROW] "Zopakovat" on a paid rent receivable: "Datum vzniku" and "Splatnost" are a month later, "Uhrazeno" is empty, the rest is copied; "Uložit" adds the row at the end. On "Příjmy a výdaje", "Číslo dokladu" is empty and a formula cell of the source row stays empty in the form.
+- [ ] [SCN-TEMPLATE-PAID] "Pohledávky a závazky" → "Uhrazeno" on Nájemce A's unpaid April rent: "Úhrada řádku …" with today's date, "Příjem", "PD", "Nájemné", 15 000 and "Nájemce A (demo)" in "Poznámka". "Uložit": a new row at the end of "Příjmy a výdaje", and the rent's "Uhrazeno" holds the date; the row has no "Uhrazeno" button any more. "Zrušit" instead writes nothing.
 - [ ] [SCN-DELETE-ROW] "Smazat" → confirmation → "Zrušit" keeps the row; confirm: "Řádek … byl smazán.", rows below moved up.
 - [ ] [SCN-OTHER-SHEETS] Add a sheet "Nájemní smlouvy" with a header in row 1 and two rows, one column with a dropdown (Data → Data validation). "Další listy" offers only that sheet; add a row (the dropdown column offers its list), edit it, delete it, and check the sheet each time. Enter header row 0: "Zadejte číslo řádku od 1."
 - [ ] [SCN-ONEDIT] Directly in the sheet (spreadsheet with the Apps Script), change "Druh dokladu" of a row: the tax category and transaction type are cleared and get the right lists.
+
+**Recurring items**
+- [ ] [SCN-TEMPLATE-SAVE] "Uložit jako šablonu" on a rent row of Nájemce A: "měsíčně", due day 15, "Pevná částka" ticked, "Příjem" / "PD" / "Nájemné". Save: "Šablona pro Nájemce A (demo) byla uložena do listu „Opakované položky“."; the sheet exists with one row. The same button again says the template exists. On the energy liability: "Výdaj", the amount not fixed. Untick nothing but clear "Částka" with "Pevná částka" ticked: "Pevná částka potřebuje částku."
+- [ ] [SCN-TEMPLATE-ORDER] "Opakované položky": with templates due on different days, the one expected soonest (or late this month) is on top; a template whose period is recorded shows "zapsáno za toto období" and next month's date. Switch one off in "Upravit": it moves to the end.
+- [ ] [SCN-TEMPLATE-RECORD] "Zapsat" on a template not recorded this month: "Zapsána 1 položka: …", the row at the end of "Pohledávky a závazky" with the due date, "Datum vzniku" and dropdowns. For the energy template type an amount next to "Zapsat" first; without one: "Zadejte částku pro …". "Zapsat vše za tento měsíc" writes the rest and names the ones without an amount.
+- [ ] [SCN-TEMPLATE-AUTO] See [Apps Script](#apps-script) below.
 
 **Lists**
 - [ ] [SCN-LISTS-EDIT] "Seznamy" → list "bereich__typy_pohladavok": add "Kauce" (in the sheet the named range now ends one row lower, other columns unchanged); add "služby": "Položka „služby“ už v seznamu je."; rename "Služby"; delete "Vyúčtování" (cells below move up). In "Pohledávky a závazky" → "Přidat řádek" → "Pohledávka": the type dropdown offers "Kauce". Deleting the only item of "bereich__danovy_zavierkovy": "Seznam musí mít aspoň jednu položku."
@@ -101,8 +108,9 @@ The script is bound to the real spreadsheet, so test on a **copy**: in Google Sh
    - a second e-mail "Koncept e-mailu nájemci připraven: …",
    - "Upozorněno za období" filled in; running again sends nothing new.
    - With "E-mail nájemce" empty or "x(at)y": no draft, and the alert says the address is missing in that column. Without the column: "Kontrola plateb po splatnosti neproběhla … nemá sloupce: E-mail nájemce."
-4. [SCN-PUSH] Set up push as described in [push notifications](push-notifications.md) and run `sendTestNotification`: "✅ Test upozornění" from the bot in Telegram. Then clear "Upozorněno za období" and run `checkOverdueReceivables` again: a message "⚠️ Platba po splatnosti" without names or amounts, whose button opens the spreadsheet, and a silent "✉️ Koncept připomenutí připraven" whose button opens the draft.
-5. Delete the test drafts in Gmail, and switch the copy's trigger off if you installed one.
+4. [SCN-TEMPLATE-AUTO] In the copy, save a template with "Pevná částka" whose period has no row and whose due day has passed. Run `recordRecurringItems`: the row appears at the end of "Pohledávky a závazky" with its dropdowns, and the log says "Recorded … ✅". Run again: "Nothing to record today". Run `installDailyRecurringItems` once to install the 6:00 trigger.
+5. [SCN-PUSH] Set up push as described in [push notifications](push-notifications.md) and run `sendTestNotification`: "✅ Test upozornění" from the bot in Telegram. Then clear "Upozorněno za období" and run `checkOverdueReceivables` again: a message "⚠️ Platba po splatnosti" without names or amounts, whose button opens the spreadsheet, and a silent "✉️ Koncept připomenutí připraven" whose button opens the draft.
+6. Delete the test drafts in Gmail, and switch the copy's triggers off if you installed them.
 
 The automated harness (`test/apps-script/`) covers the same logic with fake services; this manual run checks the real Google services, scopes and permissions.
 

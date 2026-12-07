@@ -25,7 +25,7 @@ test("repeats a receivable a month later in two clicks", async ({ page, app, she
   await expect(field(page, "Splatnost")).toHaveValue("10. 5. 2026");
   await expect(field(page, "Uhrazeno")).toHaveValue("");
 
-  await page.getByRole("button", { name: "Uložit" }).click();
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Řádek 19 byl uložen.")).toBeVisible();
   expect(sheets.row(demoId, "Pohledávky a závazky", 19)).toEqual([46143, "Pohledávka", "Nájemné", "Nájemce B (demo)", "Krátkodobá", 12000, 46152]);
   // The source row is untouched, and the new row gets the dependent dropdowns like any added row.
@@ -50,7 +50,7 @@ test("repeats an income row without its document number and formula cells", asyn
   await field(page, "Číslo dokladu").fill("P-2026-004");
   await field(page, "Částka").fill("15 500");
   await field(page, "Poznámka").fill("březen");
-  await page.getByRole("button", { name: "Uložit" }).click();
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Řádek 10 byl uložen.")).toBeVisible();
   expect(sheets.row(demoId, "Příjmy a výdaje", 10)).toEqual([46086, "P-2026-004", "Příjem", "PD", "Nájemné", "Byt A (demo)", 15500, "březen"]);
 });

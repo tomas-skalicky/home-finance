@@ -6,4 +6,5 @@ export * from "./lists";
 export * from "./messages";
 export * from "./repeat";
 export * from "./sheets";
+export * from "./templates";
 export * from "./validation";

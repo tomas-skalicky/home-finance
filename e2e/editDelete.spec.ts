@@ -27,7 +27,7 @@ test("shows that the demo data follows the rules, and reports a faulty row", asy
   // Both the tax category and, under PD, the transaction type are now wrong.
   await expect(row(page, 5).locator("td.issues li")).toHaveText([
     "Daňový / Nedaňový: „PD“ není povolená hodnota (povoleno: VD, VN).",
-    "Popis transakce: „Opravy a údržba“ není povolená hodnota (povoleno: Nájemné, Zálohy na služby, Smluvní pokuta).",
+    "Popis transakce: „Opravy a údržba“ není povolená hodnota (povoleno: Nájemné, Smluvní pokuta, Zálohy na služby).",
   ]);
   await page.getByLabel("Jen řádky s chybou").check();
   await expect(page.locator("table.sheet tbody tr")).toHaveCount(1);

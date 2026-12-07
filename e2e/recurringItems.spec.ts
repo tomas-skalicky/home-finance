@@ -211,6 +211,63 @@ test("edits, switches off and deletes a template", async ({ page, app, sheets, d
   expect(sheets.row(demoId, "Opakované položky", 2)[3]).toBe("Nájemce B (demo)");
 });
 
+// covers: SCN-TEMPLATE-SAVE
+test("chooses the item, due day and tax category from select boxes", async ({ page, app, sheets, demoId }) => {
+  await page.clock.setFixedTime(new Date("2026-05-12T10:00:00+02:00"));
+  sheets.setValues(demoId, "Pohledávky a závazky", "I6", [[PROPERTY]]);
+  sheets.setValues(demoId, "Pohledávky a závazky", "I7", [["Byt A (demo)"]]);
+  // A template whose tenant is no longer in the list.
+  sheets.addSheet(demoId, "Opakované položky", [TEMPLATES_HEADER, rentTemplate("Nájemce Z (dřívější)", 9000, 20)]);
+  await open(page, app, "Opakované položky");
+  const options = (form: string, label: string) => field(page, form, label).locator("option");
+
+  await page.getByRole("button", { name: "Přidat šablonu" }).click();
+  const form = "Nová šablona";
+  await expect(options(form, "Typ pohledávky / závazku")).toHaveText(["Vyberte…", "Nájemné", "Služby", "Vyúčtování"]);
+  await expect(options(form, "Odběratel / Dodavatel")).toHaveText(["Vyberte…", "Nájemce A (demo)", "Nájemce B (demo)", "Nájemce C (demo)", "Nájemce D (demo)"]);
+  await expect(options(form, PROPERTY)).toHaveText(["Vyberte…", "Byt A (demo)"]);
+  await expect(options(form, "Druh pohledávky / závazku")).toHaveText(["Vyberte…", "Dlouhodobá", "Krátkodobá"]);
+  await expect(options(form, "Den splatnosti")).toHaveText(["Vyberte…", ...Array.from({ length: 31 }, (_, i) => String(i + 1))]);
+  await expect(options(form, "Daňový / Nedaňový")).toHaveText(["Vyberte…", "PD", "PN"]);
+
+  // The lists follow the item type and the document type.
+  await field(page, form, "Pohledávka / Závazek").selectOption("Závazek");
+  await expect(options(form, "Typ pohledávky / závazku")).toHaveText(["Vyberte…", "Energie", "Opravy", "Správa domu", "Vrácení kauce"]);
+  await expect(options(form, "Odběratel / Dodavatel")).toHaveText(["Vyberte…", "Energie Demo s.r.o.", "Nájemce D (demo)", "Správa Demo a.s."]);
+  await field(page, form, "Druh dokladu").selectOption("Výdaj");
+  await expect(options(form, "Daňový / Nedaňový")).toHaveText(["Vyberte…", "VD", "VN"]);
+
+  await field(page, form, "Typ pohledávky / závazku").selectOption("Opravy");
+  await field(page, form, "Odběratel / Dodavatel").selectOption("Správa Demo a.s.");
+  await field(page, form, PROPERTY).selectOption("Byt A (demo)");
+  await field(page, form, "Druh pohledávky / závazku").selectOption("Krátkodobý");
+  await field(page, form, "Den splatnosti").selectOption("28");
+  await field(page, form, "Daňový / Nedaňový").selectOption("VD");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Šablona pro Správa Demo a.s. byla uložena.")).toBeVisible();
+  const saved = sheets.row(demoId, "Opakované položky", 3);
+  expect([saved[1], saved[2], saved[3], saved[4], saved[5], saved[9], saved[11], saved[12]]).toEqual([
+    "Závazek",
+    "Opravy",
+    "Správa Demo a.s.",
+    "Byt A (demo)",
+    "Krátkodobý",
+    28,
+    "Výdaj",
+    "VD",
+  ]);
+
+  // A saved value missing from the list stays chosen, marked, and is saved unchanged.
+  await templateRow(page, "Nájemce Z (dřívější)").getByRole("button", { name: "Upravit" }).click();
+  const edit = "Úprava šablony: Nájemce Z (dřívější)";
+  await expect(field(page, edit, "Odběratel / Dodavatel")).toHaveValue("Nájemce Z (dřívější)");
+  await expect(field(page, edit, "Odběratel / Dodavatel").locator("option:checked")).toHaveText("Nájemce Z (dřívější) (není v seznamu)");
+  await expect(field(page, edit, "Den splatnosti")).toHaveValue("20");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Šablona pro Nájemce Z (dřívější) byla uložena.")).toBeVisible();
+  expect(sheets.row(demoId, "Opakované položky", 2)[3]).toBe("Nájemce Z (dřívější)");
+});
+
 // covers: SCN-TEMPLATE-ORDER
 test("explains how to make the first template", async ({ page, app }) => {
   await open(page, app, "Opakované položky");

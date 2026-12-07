@@ -59,7 +59,7 @@ test("refuses to save without the required choices", async ({ page, app, sheets,
   await expect(page.locator(".add-row small.error")).toHaveText(["Vyberte hodnotu."]);
 
   await field(page, "Pohledávka / Závazek").selectOption("Závazek");
-  await expect(field(page, "Odběratel / Dodavatel").locator("option")).toHaveText(["Vyberte…", "Energie Demo s.r.o.", "Správa Demo a.s.", "Nájemce D (demo)"]);
+  await expect(field(page, "Odběratel / Dodavatel").locator("option")).toHaveText(["Vyberte…", "Energie Demo s.r.o.", "Nájemce D (demo)", "Správa Demo a.s."]);
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.locator(".add-row small.error")).toHaveCount(3);
   // The demo's receivables end at row 18, so nothing was written below them.

@@ -67,6 +67,7 @@ var HomeFinanceRules = (() => {
     checkOverdue: () => checkOverdue,
     columnNumberToLetter: () => columnNumberToLetter,
     compareItems: () => compareItems,
+    compareListItems: () => compareListItems,
     compareWithFlatRate: () => compareWithFlatRate,
     czechDate: () => czechDate,
     daysBetween: () => daysBetween,
@@ -141,6 +142,7 @@ var HomeFinanceRules = (() => {
     repeatRowValues: () => repeatRowValues,
     scheduleOf: () => scheduleOf,
     shiftDateText: () => shiftDateText,
+    sortListItems: () => sortListItems,
     taxOverview: () => taxOverview,
     taxYears: () => taxYears,
     telegramMessage: () => telegramMessage,
@@ -774,6 +776,13 @@ var HomeFinanceRules = (() => {
   }
   function canDeleteListItem(items) {
     return items.length > 1;
+  }
+  var collator = new Intl.Collator("cs", { sensitivity: "base", numeric: true });
+  function compareListItems(a, b) {
+    return collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0);
+  }
+  function sortListItems(items) {
+    return items.map((item) => item.trim()).filter((item) => item !== "").sort(compareListItems);
   }
 
   // packages/rules/src/templates.ts

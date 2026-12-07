@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
+- **Amended by:** [ADR-0020](0020-sorted-lists-and-template-select-boxes.md): the template form chooses the properties from a select box, no free text
 - **Amends:** [ADR-0013](0013-templates-for-recurring-items.md) (how an item is identified) and [ADR-0014](0014-overdue-alert-as-a-template-flag.md) (which rows an alert checks, which items are proposed or rejected)
 
 ## Context

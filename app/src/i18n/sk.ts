@@ -363,6 +363,7 @@ const sk: typeof cs = {
     duplicate: "Položka „{item}“ už v zozname je.",
     lastItem: "Zoznam musí mať aspoň jednu položku.",
     conflict: "Zoznam sa medzitým zmenil. Nič nebolo zmenené; načítajte znova.",
+    computed: "Tento zoznam počítajú vzorce v liste „Seznamy“. Upravte ho tam, aplikácia by vzorce prepísala textom.",
     pager: "Stránky zoznamu",
   },
   otherSheets: {

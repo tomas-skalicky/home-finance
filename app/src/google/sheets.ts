@@ -185,6 +185,16 @@ export async function getRowFormulas(accessToken: string, spreadsheetId: string,
   return (data.values?.[0] ?? []).map((v) => String(v ?? ""));
 }
 
+// A range's cells as written: a formula as its text ("=CONCAT(…)"), other cells as stored.
+export async function getFormulas(accessToken: string, spreadsheetId: string, range: string): Promise<string[][]> {
+  const query = new URLSearchParams({ valueRenderOption: "FORMULA" });
+  const data = await getJson<{ values?: unknown[][] }>(
+    accessToken,
+    `${BASE_URL}/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?${query}`,
+  );
+  return (data.values ?? []).map((row) => row.map((v) => String(v ?? "")));
+}
+
 // Writes single cells: as if typed into the sheet (USER_ENTERED), or stored as given (RAW).
 export async function updateCells(
   accessToken: string,

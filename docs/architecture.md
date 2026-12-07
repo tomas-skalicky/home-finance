@@ -106,7 +106,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Opakované položky | "Opakované položky" | Templates of recurring items, ordered by the next expected entry (not paged); "Zapsat" and "Zapsat vše za tento měsíc" write their rows into "Pohledávky a závazky"; a receivable's template may carry its overdue alert |
 | Upozornění | "Opakované položky" (alert columns), "Upozornění" | The alerts on receivable templates, with proposals and the daily check's status; rejected proposals and the migration of old definitions in "Upozornění" |
 | Daňový přehled | "Příjmy a výdaje", "Zásoby a majetek" if present (read only) | Not edited: one year's totals per property and tax category, depreciation from both sheets, and the actual expenses compared with the 30 % flat rate |
-| Seznamy | "Seznamy" | Items of each named range (`bereich__…`); only that range's cells change |
+| Seznamy | "Seznamy" | Items of each named range (`bereich__…`), kept in alphabetical order; only that range's cells change |
 | Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |
 
 ## Data and state

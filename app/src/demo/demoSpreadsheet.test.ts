@@ -14,7 +14,7 @@ import {
   demoSpreadsheetBody,
   listColumns,
 } from "./demoSpreadsheet";
-import { detectExtraColumns, proposeAlerts, proposeRecurring, readDepreciationRows, readReceivables } from "@home-finance/rules";
+import { detectExtraColumns, proposeAlerts, proposeRecurring, readDepreciationRows, readReceivables, sortListItems } from "@home-finance/rules";
 
 // covers: SCN-DEMO
 describe("demo spreadsheet", () => {
@@ -30,6 +30,11 @@ describe("demo spreadsheet", () => {
       ...RECEIVABLES_PAYABLES.dependentColumns.flatMap((c) => Object.values(c.rangeNameByItemType)),
     ];
     for (const name of used) expect(DEMO_LISTS[name]?.length, name).toBeGreaterThan(0);
+  });
+
+  // covers: SCN-LISTS-SORTED
+  it("has every list in alphabetical order", () => {
+    for (const [name, values] of Object.entries(DEMO_LISTS)) expect(values, name).toEqual(sortListItems(values));
   });
 
   it("uses only listed values in its rows", () => {

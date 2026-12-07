@@ -26,7 +26,7 @@ test("adds an expense through the whole dropdown chain", async ({ page, app, she
   await field(page, "Číslo dokladu").fill("V-2026-003");
   await field(page, "Nemovitost").fill("Byt B (demo)");
   await field(page, "Částka").fill("1 200,50");
-  await page.getByRole("button", { name: "Uložit" }).click();
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
 
   await expect(page.getByText("Řádek 10 byl uložen.")).toBeVisible();
   await expect(page.getByText("7 řádků")).toBeVisible();
@@ -55,12 +55,12 @@ test("refuses to save without the required choices", async ({ page, app, sheets,
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
   await page.getByRole("button", { name: "Přidat řádek" }).click();
-  await page.getByRole("button", { name: "Uložit" }).click();
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.locator(".add-row small.error")).toHaveText(["Vyberte hodnotu."]);
 
   await field(page, "Pohledávka / Závazek").selectOption("Závazek");
   await expect(field(page, "Odběratel / Dodavatel").locator("option")).toHaveText(["Vyberte…", "Energie Demo s.r.o.", "Správa Demo a.s.", "Nájemce D (demo)"]);
-  await page.getByRole("button", { name: "Uložit" }).click();
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.locator(".add-row small.error")).toHaveCount(3);
   // The demo's receivables end at row 18, so nothing was written below them.
   expect(sheets.row(demoId, "Pohledávky a závazky", 19)).toEqual([]);

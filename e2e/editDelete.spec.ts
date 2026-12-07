@@ -58,7 +58,7 @@ test("edits a row: the chain is prefilled, only changed cells are written, dropd
 
   await field(page, "Popis transakce").selectOption("Poplatek správci");
   await field(page, "Poznámka").fill("upraveno");
-  await page.getByRole("button", { name: "Uložit" }).click();
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Řádek 5 byl uložen.")).toBeVisible();
   expect(sheets.row(demoId, "Příjmy a výdaje", 5)).toEqual([46034, "V-2026-001", "Výdaj", "VD", "Poplatek správci", "Byt A (demo)", 2400, "upraveno"]);
   expect(sheets.validation(demoId, "Příjmy a výdaje", "E5")).toBe("ONE_OF_RANGE =bereich__druhy_danovych_vydavkov");
@@ -73,7 +73,7 @@ test("keeps formula cells read-only and unchanged", async ({ page, app, sheets, 
   await expect(field(page, "Částka")).toBeDisabled();
   await expect(page.getByText("Vzorec: hodnotu počítá tabulka, aplikace ji nemění.")).toBeVisible();
   await field(page, "Poznámka").fill("leden, upraveno");
-  await page.getByRole("button", { name: "Uložit" }).click();
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Řádek 4 byl uložen.")).toBeVisible();
   const spreadsheet = sheets.spreadsheets.get(demoId)!;
   expect(sheets.read(spreadsheet, "'Příjmy a výdaje'!G4", false, true).values).toEqual([["=10000+5000"]]);
@@ -90,7 +90,7 @@ test("refuses to save when the row changed meanwhile", async ({ page, app, sheet
     .get(demoId)!
     .sheets.find((s) => s.title === "Příjmy a výdaje")!
     .cells.set("6,8", { value: "cizí změna" });
-  await page.getByRole("button", { name: "Uložit" }).click();
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByRole("alert")).toHaveText(/Řádek 6 se mezitím změnil/);
   expect(sheets.row(demoId, "Příjmy a výdaje", 6).at(-1)).toBe("cizí změna");
 });

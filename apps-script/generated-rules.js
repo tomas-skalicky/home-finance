@@ -30,64 +30,91 @@ var HomeFinanceRules = (() => {
     DEFAULT_GRACE_DAYS: () => DEFAULT_GRACE_DAYS,
     DEFAULT_HEADER_ROW_NUMBER: () => DEFAULT_HEADER_ROW_NUMBER,
     DEPENDENT_SHEETS: () => DEPENDENT_SHEETS,
+    DOCUMENT_TYPE_BY_ITEM_TYPE: () => DOCUMENT_TYPE_BY_ITEM_TYPE,
     DUE_DAY_RANGE: () => DUE_DAY_RANGE,
     DUE_MONTH_RANGE: () => DUE_MONTH_RANGE,
     GRACE_DAYS_RANGE: () => GRACE_DAYS_RANGE,
     INCOME_EXPENSES: () => INCOME_EXPENSES,
+    ITEM_TYPES: () => ITEM_TYPES,
     LISTS: () => LISTS,
+    PAYMENT_MAPPING_RANGES: () => PAYMENT_MAPPING_RANGES,
     PERIODS: () => PERIODS,
     RECEIVABLE: () => RECEIVABLE,
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
     REJECTED: () => REJECTED,
+    TEMPLATES: () => TEMPLATES,
+    TEMPLATE_COLUMN_ORDER: () => TEMPLATE_COLUMN_ORDER,
+    TEMPLATE_HEADER_ROW: () => TEMPLATE_HEADER_ROW,
     addDays: () => addDays,
     canDeleteListItem: () => canDeleteListItem,
     checkOverdue: () => checkOverdue,
     columnNumberToLetter: () => columnNumberToLetter,
+    czechDate: () => czechDate,
     daysBetween: () => daysBetween,
     daysInMonth: () => daysInMonth,
     definitionToRow: () => definitionToRow,
     definitionToSheetRow: () => definitionToSheetRow,
+    detectEntryDateColumn: () => detectEntryDateColumn,
     detectExtraColumns: () => detectExtraColumns,
+    detectPaymentDateColumn: () => detectPaymentDateColumn,
     draftNotice: () => draftNotice,
     draftPush: () => draftPush,
     dueDateInPeriod: () => dueDateInPeriod,
+    dueForAutoRecording: () => dueForAutoRecording,
+    dueThisMonth: () => dueThisMonth,
     finalDependentRanges: () => finalDependentRanges,
     findColumns: () => findColumns,
     formatAmountCs: () => formatAmountCs,
     formatDateCs: () => formatDateCs,
     fromSheetsSerial: () => fromSheetsSerial,
+    guessPaymentMapping: () => guessPaymentMapping,
     incomeExpensesChanges: () => incomeExpensesChanges,
     isEmailAddress: () => isEmailAddress,
     isIsoDate: () => isIsoDate,
+    isOccurrence: () => isOccurrence,
     isPeriodKey: () => isPeriodKey,
+    isRecorded: () => isRecorded,
     isRejectedState: () => isRejectedState,
+    itemRowValues: () => itemRowValues,
     listItemIssue: () => listItemIssue,
     monthIndex: () => monthIndex,
     namedRangesFor: () => namedRangesFor,
     normalizeHeader: () => normalizeHeader,
+    occurrenceAt: () => occurrenceAt,
+    orderTemplates: () => orderTemplates,
     overduePush: () => overduePush,
     ownerAlert: () => ownerAlert,
     parseAmount: () => parseAmount,
     parseDate: () => parseDate,
     parseDefinitionInput: () => parseDefinitionInput,
     parsePaid: () => parsePaid,
+    parseTemplateInput: () => parseTemplateInput,
     parts: () => parts,
+    paymentRowValues: () => paymentRowValues,
     periodFromText: () => periodFromText,
     periodKey: () => periodKey,
     problemPush: () => problemPush,
     proposeAlerts: () => proposeAlerts,
     proposeRecurring: () => proposeRecurring,
     readDefinitions: () => readDefinitions,
+    readItems: () => readItems,
     readReceivables: () => readReceivables,
+    readTemplates: () => readTemplates,
     receivablesPayablesChanges: () => receivablesPayablesChanges,
     rejectionToSheetRow: () => rejectionToSheetRow,
     repeatRowValues: () => repeatRowValues,
+    scheduleOf: () => scheduleOf,
     shiftDateText: () => shiftDateText,
     telegramMessage: () => telegramMessage,
+    templateFromItem: () => templateFromItem,
+    templateOf: () => templateOf,
+    templateToInput: () => templateToInput,
+    templateToSheetRow: () => templateToSheetRow,
     tenantDraft: () => tenantDraft,
     testEmail: () => testEmail,
     testPush: () => testPush,
     toIso: () => toIso,
+    usualLeadDays: () => usualLeadDays,
     validateRows: () => validateRows
   });
 
@@ -799,6 +826,331 @@ ${escapeHtml(push.message)}`,
       if (index === paid || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
       return shiftDateText(value, 1) ?? value;
     });
+  }
+
+  // packages/rules/src/templates.ts
+  var TEMPLATES = {
+    sheetName: "Opakované položky",
+    headerRowNumber: 1,
+    headers: {
+      active: "Aktivní",
+      itemType: "Pohledávka / Závazek",
+      itemSubtype: "Typ pohledávky / závazku",
+      counterparty: "Odběratel / Dodavatel",
+      itemKind: "Druh pohledávky / závazku",
+      amount: "Částka",
+      // "ano": the amount is the same every period, so the daily job may write the item by itself.
+      fixedAmount: "Pevná částka",
+      period: "Opakování",
+      dueDay: "Den splatnosti",
+      dueMonth: "Měsíc splatnosti",
+      documentType: "Druh dokladu",
+      taxCategoryCode: "Daňový / Nedaňový",
+      transactionType: "Popis transakce",
+      note: "Poznámka"
+    }
+  };
+  var TEMPLATE_COLUMN_ORDER = Object.keys(TEMPLATES.headers);
+  var TEMPLATE_HEADER_ROW = TEMPLATE_COLUMN_ORDER.map((k) => TEMPLATES.headers[k]);
+  var ITEM_TYPES = { receivable: "Pohledávka", liability: "Závazek" };
+  var DOCUMENT_TYPE_BY_ITEM_TYPE = { Pohledávka: "Příjem", Závazek: "Výdaj" };
+  var MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
+  function readTemplates(headerRow, dataRows) {
+    const lookup2 = findColumns(headerRow, TEMPLATES.headers);
+    if (!lookup2.ok) return lookup2;
+    const c = lookup2.columns;
+    const templates = [];
+    dataRows.forEach((row, i) => {
+      const text = (key) => normalizeHeader(row[c[key].index]);
+      const period = periodFromText(row[c.period.index]);
+      const dueDay = parseAmount(row[c.dueDay.index]);
+      if (!text("itemType") || !text("counterparty") || !period || dueDay === null) return;
+      templates.push({
+        rowNumber: TEMPLATES.headerRowNumber + 1 + i,
+        active: parsePaid(row[c.active.index]),
+        itemType: text("itemType"),
+        itemSubtype: text("itemSubtype"),
+        counterparty: text("counterparty"),
+        itemKind: text("itemKind"),
+        amount: parseAmount(row[c.amount.index]),
+        fixedAmount: parsePaid(row[c.fixedAmount.index]),
+        period,
+        dueDay,
+        dueMonth: period === "monthly" ? null : parseAmount(row[c.dueMonth.index]),
+        documentType: text("documentType"),
+        taxCategoryCode: text("taxCategoryCode"),
+        transactionType: text("transactionType"),
+        note: text("note")
+      });
+    });
+    return { ok: true, templates };
+  }
+  function templateToSheetRow(headerRow, t) {
+    const lookup2 = findColumns(headerRow, TEMPLATES.headers);
+    if (!lookup2.ok) return null;
+    const values = {
+      active: t.active ? "ano" : "ne",
+      itemType: t.itemType,
+      itemSubtype: t.itemSubtype,
+      counterparty: t.counterparty,
+      itemKind: t.itemKind,
+      amount: t.amount ?? "",
+      fixedAmount: t.fixedAmount ? "ano" : "ne",
+      period: PERIODS[t.period],
+      dueDay: t.dueDay,
+      dueMonth: t.dueMonth ?? "",
+      documentType: t.documentType,
+      taxCategoryCode: t.taxCategoryCode,
+      transactionType: t.transactionType,
+      note: t.note
+    };
+    const row = Array.from({ length: Math.max(...TEMPLATE_COLUMN_ORDER.map((k) => lookup2.columns[k].number)) }, () => "");
+    for (const key of TEMPLATE_COLUMN_ORDER) row[lookup2.columns[key].index] = values[key];
+    return row;
+  }
+  var wholeNumber2 = (text, min, max) => {
+    const value = parseAmount(text);
+    return value !== null && Number.isInteger(value) && value >= min && value <= max ? value : null;
+  };
+  var CODE_PREFIX = { Příjem: "P", Výdaj: "V", Závěrkový: "VDZ" };
+  function parseTemplateInput(input, existing = [], ownRowNumber = null) {
+    const errors = {};
+    const text = (key) => normalizeHeader(input[key]);
+    const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
+    const dueDay = wholeNumber2(input.dueDay, 1, 31);
+    const dueMonth = input.period === "monthly" ? null : wholeNumber2(input.dueMonth, 1, 12);
+    for (const key of ["itemType", "itemSubtype", "counterparty", "documentType"]) if (!text(key)) errors[key] = { code: "required" };
+    if (input.amount.trim() !== "" && amount === null) errors.amount = { code: "amount" };
+    else if (input.fixedAmount && amount === null) errors.amount = { code: "fixed-needs-amount" };
+    if (dueDay === null) errors.dueDay = { code: "number", min: 1, max: 31 };
+    if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", min: 1, max: 12 };
+    const prefix = CODE_PREFIX[text("documentType")];
+    if (prefix && text("taxCategoryCode") && !text("taxCategoryCode").startsWith(prefix)) {
+      errors.taxCategoryCode = { code: "tax-category", documentType: text("documentType") };
+    }
+    const duplicate = existing.some(
+      (t) => t.itemType === text("itemType") && t.counterparty === text("counterparty") && t.itemSubtype === text("itemSubtype") && t.rowNumber !== ownRowNumber
+    );
+    if (text("counterparty") && duplicate) errors.counterparty = { code: "duplicate", counterparty: text("counterparty"), type: text("itemSubtype") };
+    if (Object.keys(errors).length > 0) return { ok: false, errors };
+    return {
+      ok: true,
+      template: {
+        active: input.active,
+        itemType: text("itemType"),
+        itemSubtype: text("itemSubtype"),
+        counterparty: text("counterparty"),
+        itemKind: text("itemKind"),
+        amount,
+        fixedAmount: input.fixedAmount,
+        period: input.period,
+        dueDay,
+        dueMonth,
+        documentType: text("documentType"),
+        taxCategoryCode: text("taxCategoryCode"),
+        transactionType: text("transactionType"),
+        note: input.note.trim()
+      }
+    };
+  }
+  function templateToInput(t) {
+    return {
+      active: t.active ?? true,
+      itemType: t.itemType ?? "",
+      itemSubtype: t.itemSubtype ?? "",
+      counterparty: t.counterparty ?? "",
+      itemKind: t.itemKind ?? "",
+      amount: t.amount === null || t.amount === void 0 ? "" : String(t.amount),
+      fixedAmount: t.fixedAmount ?? false,
+      period: t.period ?? "monthly",
+      dueDay: String(t.dueDay ?? DEFAULT_DUE_DAY),
+      dueMonth: t.dueMonth === null || t.dueMonth === void 0 ? "" : String(t.dueMonth),
+      documentType: t.documentType ?? "",
+      taxCategoryCode: t.taxCategoryCode ?? "",
+      transactionType: t.transactionType ?? "",
+      note: t.note ?? ""
+    };
+  }
+  function detectEntryDateColumn(headerRow) {
+    const headers = headerRow.map(normalizeHeader);
+    const { dueDate, paid } = detectExtraColumns(headerRow);
+    const arose = headers.findIndex((h) => /vznik/i.test(h));
+    if (arose !== -1) return arose;
+    const dated = headers.findIndex((h, i) => /^datum/i.test(h) && i !== dueDate && i !== paid);
+    return dated === -1 ? null : dated;
+  }
+  function readItems(headerRow, dataRows, firstDataRowNumber) {
+    const lookup2 = findColumns(headerRow, RECEIVABLES_PAYABLES.headers);
+    if (!lookup2.ok) return lookup2;
+    const c = lookup2.columns;
+    const extra = detectExtraColumns(headerRow);
+    const entry = detectEntryDateColumn(headerRow);
+    const at = (row, index) => index === null ? null : row[index];
+    const items = [];
+    dataRows.forEach((row, i) => {
+      const itemType = normalizeHeader(row[c.itemType.index]);
+      if (!itemType) return;
+      items.push({
+        rowNumber: firstDataRowNumber + i,
+        itemType,
+        itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
+        counterparty: normalizeHeader(row[c.counterparty.index]),
+        itemKind: normalizeHeader(row[c.itemKind.index]),
+        amount: parseAmount(at(row, extra.amount)),
+        dueDate: parseDate(at(row, extra.dueDate)),
+        entryDate: parseDate(at(row, entry)),
+        paid: parsePaid(at(row, extra.paid))
+      });
+    });
+    return { ok: true, items };
+  }
+  function isOccurrence(item, t) {
+    return item.itemType === t.itemType && item.counterparty === t.counterparty && item.itemSubtype === t.itemSubtype;
+  }
+  function templateOf(item, templates) {
+    return templates.find((t) => isOccurrence(item, t)) ?? null;
+  }
+  var occurrenceDate = (item) => item.dueDate ?? item.entryDate;
+  function shiftPeriod(period, date, offset) {
+    const index = monthIndex(date) + offset * MONTHS[period];
+    return toIso(Math.floor(index / 12), index % 12 + 1, 1);
+  }
+  function usualLeadDays(t, items) {
+    const leads = items.filter((i) => isOccurrence(i, t) && i.dueDate && i.entryDate).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(-6).map((i) => daysBetween(i.entryDate, i.dueDate)).filter((lead) => Math.abs(lead) <= 31 * MONTHS[t.period]);
+    return mode2(leads) ?? 0;
+  }
+  function mode2(values) {
+    const counts = /* @__PURE__ */ new Map();
+    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+    let best = null;
+    let bestCount = 0;
+    for (const v of values) if (counts.get(v) >= bestCount) [best, bestCount] = [v, counts.get(v)];
+    return best;
+  }
+  function occurrenceAt(t, lead, today, offset) {
+    const dueDate = dueDateInPeriod(t, shiftPeriod(t.period, today, offset));
+    return { periodKey: periodKey(t.period, dueDate), dueDate, entryDate: addDays(dueDate, -lead) };
+  }
+  function isRecorded(t, items, key) {
+    return items.some((i) => isOccurrence(i, t) && occurrenceDate(i) !== null && periodKey(t.period, occurrenceDate(i)) === key);
+  }
+  var LOOKAHEAD_PERIODS = 24;
+  function scheduleOf(t, items, today) {
+    const lead = usualLeadDays(t, items);
+    const current = occurrenceAt(t, lead, today, 0);
+    const currentRecorded = isRecorded(t, items, current.periodKey);
+    let next = current;
+    for (let offset = 1; offset <= LOOKAHEAD_PERIODS && isRecorded(t, items, next.periodKey); offset++) next = occurrenceAt(t, lead, today, offset);
+    return { template: t, next, currentRecorded };
+  }
+  function orderTemplates(templates, items, today) {
+    const schedules = templates.map((t) => scheduleOf(t, items, today));
+    const byName = (a, b) => a.template.counterparty.localeCompare(b.template.counterparty, "cs") || a.template.itemSubtype.localeCompare(b.template.itemSubtype, "cs");
+    const active = schedules.filter((s) => s.template.active).sort((a, b) => a.next.entryDate.localeCompare(b.next.entryDate) || a.next.dueDate.localeCompare(b.next.dueDate) || byName(a, b));
+    return [...active, ...schedules.filter((s) => !s.template.active).sort(byName)];
+  }
+  function dueThisMonth(templates, items, today) {
+    return orderTemplates(templates, items, today).filter((s) => s.template.active && !s.currentRecorded && monthIndex(s.next.dueDate) === monthIndex(today));
+  }
+  function dueForAutoRecording(templates, items, today) {
+    const result = [];
+    for (const t of templates) {
+      if (!t.active || !t.fixedAmount || t.amount === null) continue;
+      const lead = usualLeadDays(t, items);
+      for (let offset = 0; offset <= 2; offset++) {
+        const occurrence = occurrenceAt(t, lead, today, offset);
+        if (occurrence.entryDate > today) break;
+        if (!isRecorded(t, items, occurrence.periodKey)) result.push({ template: t, occurrence });
+      }
+    }
+    return result;
+  }
+  function itemRowValues(headerRow, t, occurrence, amount) {
+    const lookup2 = findColumns(headerRow, RECEIVABLES_PAYABLES.headers);
+    if (!lookup2.ok) return { missingHeaders: lookup2.missingHeaders };
+    const extra = detectExtraColumns(headerRow);
+    if (extra.dueDate === null) return { missingHeaders: ["Splatnost"] };
+    const entry = detectEntryDateColumn(headerRow);
+    const width = headerRow.length;
+    const values = Array.from({ length: width }, () => "");
+    const c = lookup2.columns;
+    values[c.itemType.index] = t.itemType;
+    values[c.itemSubtype.index] = t.itemSubtype;
+    values[c.counterparty.index] = t.counterparty;
+    values[c.itemKind.index] = t.itemKind;
+    if (extra.amount !== null && amount !== null) values[extra.amount] = amount;
+    values[extra.dueDate] = occurrence.dueDate;
+    const dateIndexes = [extra.dueDate];
+    if (entry !== null) {
+      values[entry] = occurrence.entryDate;
+      dateIndexes.push(entry);
+    }
+    return { values, dateIndexes };
+  }
+  function czechDate(date) {
+    const { year, month, day } = parts(date);
+    return `${day}. ${month}. ${year}`;
+  }
+  function detectPaymentDateColumn(headerRow) {
+    const headers = headerRow.map(normalizeHeader);
+    const exact = headers.findIndex((h) => /^datum$/i.test(h));
+    if (exact !== -1) return exact;
+    const dated = headers.findIndex((h) => /^datum/i.test(h));
+    return dated === -1 ? null : dated;
+  }
+  function paymentRowValues(incomeHeaderRow, item, t, paymentDate) {
+    const values = incomeHeaderRow.map(() => "");
+    const lookup2 = findColumns(incomeHeaderRow, INCOME_EXPENSES.headers);
+    if (lookup2.ok) {
+      values[lookup2.columns.documentType.index] = t?.documentType || DOCUMENT_TYPE_BY_ITEM_TYPE[item.itemType] || "";
+      values[lookup2.columns.taxCategoryCode.index] = t?.taxCategoryCode ?? "";
+      values[lookup2.columns.transactionType.index] = t?.transactionType ?? "";
+    }
+    const date = detectPaymentDateColumn(incomeHeaderRow);
+    if (date !== null) values[date] = czechDate(paymentDate);
+    const { amount } = detectExtraColumns(incomeHeaderRow);
+    if (amount !== null && item.amount !== null) values[amount] = String(item.amount).replace(".", ",");
+    const note = incomeHeaderRow.map(normalizeHeader).findIndex((h) => /^poznámk/i.test(h));
+    if (note !== -1) values[note] = item.counterparty;
+    return values;
+  }
+  function guessPaymentMapping(itemType, itemSubtype, lists) {
+    const documentType = DOCUMENT_TYPE_BY_ITEM_TYPE[itemType] ?? "";
+    const codeRange = INCOME_EXPENSES.taxCategoryRangeByDocumentType[documentType];
+    const codes = codeRange ? lists.get(codeRange) ?? [] : [];
+    const transactionRanges = INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode;
+    const code = codes.find((c) => (lists.get(transactionRanges[c] ?? "") ?? []).includes(itemSubtype));
+    return { documentType, taxCategoryCode: code ?? "", transactionType: code ? itemSubtype : "" };
+  }
+  var PAYMENT_MAPPING_RANGES = [
+    ...Object.values(INCOME_EXPENSES.taxCategoryRangeByDocumentType),
+    ...Object.values(INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode)
+  ];
+  function templateFromItem(item, items, mapping) {
+    const series = items.filter((i) => isOccurrence(i, item) && i.dueDate !== null).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+    const months = [...new Set(series.map((i) => monthIndex(i.dueDate)))];
+    const gaps = months.slice(1).map((m, i) => m - months[i]);
+    const period = gaps.length >= 2 ? Object.keys(MONTHS).find((p) => gaps.every((g) => g === MONTHS[p] || g === 2 * MONTHS[p])) : void 0;
+    const recent = series.slice(-6);
+    const dueDate = item.dueDate ?? series.at(-1)?.dueDate ?? null;
+    const dueDay = mode2(recent.map((i) => parts(i.dueDate).day)) ?? DEFAULT_DUE_DAY;
+    const amounts = recent.map((i) => i.amount);
+    const fixedAmount = item.amount !== null && amounts.length >= 3 && amounts.every((a) => a === item.amount);
+    const chosen = period ?? "monthly";
+    return {
+      active: true,
+      itemType: item.itemType,
+      itemSubtype: item.itemSubtype,
+      counterparty: item.counterparty,
+      itemKind: item.itemKind,
+      amount: item.amount,
+      fixedAmount,
+      period: chosen,
+      dueDay: item.dueDate && !period ? parts(item.dueDate).day : dueDay,
+      dueMonth: chosen === "monthly" || !dueDate ? null : parts(dueDate).month,
+      ...mapping,
+      note: ""
+    };
   }
 
   // packages/rules/src/validation.ts

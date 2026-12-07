@@ -49,11 +49,11 @@ The repository is one npm workspace. The rules shared by the app and Apps Script
 ```mermaid
 flowchart TB
     subgraph repo[Repository]
-        rules["packages/rules<br/>pure TypeScript: sheets, columns,<br/>dropdown chains, validation,<br/>recurrence, overdue, alert input,<br/>list items, message texts"]
+        rules["packages/rules<br/>pure TypeScript: sheets, columns,<br/>dropdown chains, validation,<br/>recurrence, overdue, alert input,<br/>recurring-item templates,<br/>list items, message texts"]
         app["app/<br/>Vue 3 + TypeScript, Vite<br/>views, session, Google calls"]
         android["app/android/<br/>Capacitor project"]
         bundle["apps-script/generated-rules.js<br/>(esbuild bundle, global HomeFinanceRules)"]
-        gas["apps-script/*.js<br/>onEdit handlers, daily overdue check, notifier"]
+        gas["apps-script/*.js<br/>onEdit handlers, daily overdue check,<br/>daily recording of fixed amounts, notifier"]
         e2e["e2e/<br/>Playwright + fake Google"]
         harness["test/apps-script/<br/>Apps Script in a sandbox with fake services"]
     end
@@ -67,15 +67,16 @@ flowchart TB
 
 | Where | What lives there |
 |---|---|
-| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), repeating a row a month later ([`repeat.ts`](../packages/rules/src/repeat.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
+| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), repeating a row a month later ([`repeat.ts`](../packages/rules/src/repeat.ts)), templates of recurring items, their order and the rows they write ([`templates.ts`](../packages/rules/src/templates.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
 | [`app/src/session.ts`](../app/src/session.ts) | Sign-in state, selected spreadsheet, shared busy and error handling |
 | [`app/src/google/`](../app/src/google/) | Sign-in (web and Android), Google Picker (web and Android), Sheets API calls |
-| [`app/src/views/`](../app/src/views/) | One page per sheet: the record lists with validation (also for any other sheet), the dropdown lists of "Seznamy", the alerts; settings |
-| [`app/src/components/`](../app/src/components/) | The row form (add, edit and repeat), the alert form, the page controls, the "pick for the app" page |
+| [`app/src/views/`](../app/src/views/) | One page per sheet: the record lists with validation (also for any other sheet), the templates of "Opakované položky", the dropdown lists of "Seznamy", the alerts; settings |
+| [`app/src/components/`](../app/src/components/) | The row form (add, edit, repeat and a payment's row), the template form, the alert form, the page controls, the "pick for the app" page |
 | [`app/src/pagination.ts`](../app/src/pagination.ts) | Pages of every list: 10, 20, 50 or 100 rows, the last (newest) page first |
+| [`app/src/templates/`](../app/src/templates/) | Reading and writing "Opakované položky" and the rows "Zapsat" adds |
 | [`app/src/demo/`](../app/src/demo/) | The demo spreadsheet with made-up data |
 | [`app/src/i18n/`](../app/src/i18n/) | Czech and Slovak texts |
-| [`apps-script/`](../apps-script/) | onEdit router and handlers, daily overdue check with the notifier, `appsscript.json` with the scopes |
+| [`apps-script/`](../apps-script/) | onEdit router and handlers, daily overdue check with the notifier, daily recording of recurring items, `appsscript.json` with the scopes |
 | [`scripts/`](../scripts/) | Secret scan, Apps Script bundle, dependency policy and automation, test matrix, `verify.sh` |
 | [`.github/workflows/`](../.github/workflows/) | See [workflows](workflows.md) |
 
@@ -88,11 +89,12 @@ flowchart LR
     dev -->|npm run build:android<br/>gradlew assembleDebug| apkfile[APK] -->|adb install| phone[Android phone]
     dev -->|npm run build:apps-script<br/>clasp push| gas[Apps Script<br/>in the spreadsheet]
     gas -->|installDailyOverdueCheck| trigger[Daily trigger ~07:00]
+    gas -->|installDailyRecurringItems| trigger2[Daily trigger ~06:00]
 ```
 
 - **Web:** GitHub Actions builds and deploys every change on `main` ([workflows](workflows.md)).
 - **Android:** built and installed by hand for now ([manual testing](manual-testing.md#android)).
-- **Apps Script:** pushed by hand with clasp; the daily trigger is installed once.
+- **Apps Script:** pushed by hand with clasp; the daily triggers are installed once.
 
 ## Pages and sheets
 
@@ -100,7 +102,8 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 
 | Page | Sheet | How it is edited |
 |---|---|---|
-| Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check; "Zopakovat" repeats a row a month later |
+| Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check; "Zopakovat" repeats a row a month later; on receivables and liabilities "Uhrazeno" writes the payment into "Příjmy a výdaje" and "Uložit jako šablonu" makes a template |
+| Opakované položky | "Opakované položky" | Templates of recurring items, ordered by the next expected entry (not paged); "Zapsat" and "Zapsat vše za tento měsíc" write their rows into "Pohledávky a závazky" |
 | Upozornění | "Upozornění" | Alert definitions, with proposals, rejected proposals and the daily check's status |
 | Seznamy | "Seznamy" | Items of each named range (`bereich__…`); only that range's cells change |
 | Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |
@@ -111,6 +114,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 |---|---|---|
 | All records | The spreadsheet | Read fresh on every screen; never cached |
 | Alert definitions | Sheet "Upozornění" in the same spreadsheet | Created by the app, read by Apps Script |
+| Templates of recurring items | Sheet "Opakované položky" in the same spreadsheet | Created by the app, read by the daily recording ([ADR-0013](adr/0013-templates-for-recurring-items.md)) |
 | Tenants' e-mail addresses | Sheet "Upozornění", column "E-mail nájemce" | One per alert definition ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)) |
 | Rejected alert proposals | Sheet "Upozornění", rows with "Stav" "zamítnuto" | Optional column; Apps Script skips these rows ([ADR-0012](adr/0012-rejected-alert-proposals.md)) |
 | Dropdown lists | Sheet "Seznamy", one named range (`bereich__…`) per list | Edited by the app through the named ranges |

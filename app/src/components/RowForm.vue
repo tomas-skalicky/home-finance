@@ -6,7 +6,8 @@
 // the row is re-read first: if it changed meanwhile (e.g. rows were inserted), nothing is written.
 // Other columns with a dropdown in the sheet (its own data validation) get that list. A sheet without
 // rules (`sheet` null) has only such dropdowns and free text. "Zopakovat" (`repeat`) opens the add
-// form prefilled from another row (repeatRowValues), with the dropdown chain built as when editing.
+// form prefilled from another row (repeatRowValues), with the dropdown chain built as when editing;
+// `prefill` does the same with values from elsewhere ("Uhrazeno": the payment of a receivable).
 import { DEPENDENT_SHEETS, type DependentChange, type DependentSheet, columnNumberToLetter, finalDependentRanges, findColumns } from "@home-finance/rules";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -16,6 +17,8 @@ import { useSession } from "../session";
 export type EditTarget = { rowNumber: number; values: string[]; formulas: boolean[] };
 // The row a new row repeats, and the values prefilled from it.
 export type RepeatSource = { rowNumber: number; values: string[] };
+// Values for a new row from elsewhere, with the form's title and a hint.
+export type Prefill = { title: string; hint: string; values: string[] };
 
 const props = defineProps<{
   sheet: DependentSheet | null;
@@ -24,8 +27,10 @@ const props = defineProps<{
   headers: string[];
   edit?: EditTarget | null;
   repeat?: RepeatSource | null;
+  prefill?: Prefill | null;
 }>();
-const emit = defineEmits<{ saved: [rowNumber: number]; cancel: [] }>();
+// The saved row's number and the values written (trimmed), e.g. for the payment date of "Uhrazeno".
+const emit = defineEmits<{ saved: [rowNumber: number, values: string[]]; cancel: [] }>();
 
 const { t } = useI18n();
 const { spreadsheet, busy, run, withToken } = useSession();
@@ -48,7 +53,7 @@ const sheetChoices = reactive<Record<number, string[]>>({});
 // or "free" (no list known: free text).
 type Options = string[] | "blocked" | "free";
 const options = reactive<Record<string, Options>>(Object.fromEntries(dependentKeys.map((key) => [key, "blocked"])));
-const values = reactive<string[]>(props.headers.map((_, i) => (props.edit ?? props.repeat)?.values[i] ?? ""));
+const values = reactive<string[]>(props.headers.map((_, i) => (props.edit ?? props.repeat ?? props.prefill)?.values[i] ?? ""));
 const isFormula = (index: number) => props.edit?.formulas[index] === true;
 const fieldErrors = reactive<Record<number, string>>({});
 const sheetId = ref<number | null>(null);
@@ -131,7 +136,7 @@ onMounted(() => {
       options[rootKey] = rootChoices;
     }
     // Editing or repeating: build every list along the chain from the row's own values.
-    if ((props.edit || props.repeat) && definition) {
+    if ((props.edit || props.repeat || props.prefill) && definition) {
       let level: string[] = [rootKey];
       const seen = new Set<string>();
       while (level.length > 0) {
@@ -226,15 +231,24 @@ function save() {
         },
       }));
     if (requests.length > 0) await withToken((token) => batchUpdate(token, id, requests));
-    emit("saved", rowNumber);
+    emit(
+      "saved",
+      rowNumber,
+      values.map((v) => v.trim()),
+    );
   });
 }
 </script>
 
 <template>
   <form class="add-row" novalidate @submit.prevent="save">
-    <h3>{{ edit ? t("form.editTitle", { row: edit.rowNumber }) : repeat ? t("form.repeatTitle", { row: repeat.rowNumber }) : t("form.title") }}</h3>
+    <h3>
+      {{
+        edit ? t("form.editTitle", { row: edit.rowNumber }) : repeat ? t("form.repeatTitle", { row: repeat.rowNumber }) : (prefill?.title ?? t("form.title"))
+      }}
+    </h3>
     <p v-if="repeat" class="hint">{{ t("form.repeatHint") }}</p>
+    <p v-if="prefill" class="hint">{{ prefill.hint }}</p>
     <p v-if="!lookup.ok" class="error" role="alert">{{ t("list.missingHeaders", { sheet: sheetName, headers: lookup.missingHeaders.join(", ") }) }}</p>
     <div v-else-if="ready" class="fields">
       <label v-for="(header, index) in headers" :key="index">

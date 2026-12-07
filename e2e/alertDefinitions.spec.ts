@@ -34,7 +34,7 @@ test("adds an alert with every field, checking the values first", async ({ page,
   await field(page, "Tolerance (dny)").fill("7");
   await field(page, "Upozorněno za období").fill("2026-04");
   await field(page, "Poznámka").fill("čtvrtletní služby");
-  await form(page).getByRole("button", { name: "Uložit" }).click();
+  await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(form(page).locator("small.error")).toHaveText([
     "Zadejte e-mailovou adresu, například najemce@example.com, nebo pole nechte prázdné.",
     "Zadejte celé číslo od 1 do 12.",
@@ -45,7 +45,7 @@ test("adds an alert with every field, checking the values first", async ({ page,
   await field(page, "Měsíc splatnosti (1–12)").fill("1");
   await field(page, "Upozorněno za období").fill("2026-Q1");
   await form(page).getByRole("checkbox").uncheck();
-  await form(page).getByRole("button", { name: "Uložit" }).click();
+  await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Upozornění pro Nájemce C (demo) bylo přidáno.")).toBeVisible();
   // Stored as given: the period stays text, the amount a number.
   expect(sheets.row(demoId, "Upozornění", 2)).toEqual([
@@ -76,7 +76,7 @@ test("refuses a second alert for the same tenant and type", async ({ page, app }
   await page.getByRole("button", { name: "Přidat upozornění" }).click();
   await field(page, "Odběratel (nájemce)").fill("Nájemce A (demo)");
   await field(page, "Typ pohledávky").fill("Nájemné");
-  await form(page).getByRole("button", { name: "Uložit" }).click();
+  await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(form(page).locator("small.error")).toHaveText(["Upozornění pro Nájemce A (demo) (Nájemné) už existuje."]);
   await form(page).getByRole("button", { name: "Zrušit" }).click();
   await expect(form(page)).toHaveCount(0);
@@ -108,7 +108,7 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
   await field(page, "Tolerance (dny)").fill("12");
   await field(page, "Upozorněno za období").fill("2026-03");
   await field(page, "Poznámka").fill("nová nájemní smlouva");
-  await form(page).getByRole("button", { name: "Uložit" }).click();
+  await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
 
   await expect(page.getByText("Upozornění pro Nájemce A (demo) bylo uloženo.")).toBeVisible();
   expect(sheets.row(demoId, "Upozornění", 2)).toEqual([

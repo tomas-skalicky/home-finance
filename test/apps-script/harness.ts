@@ -6,7 +6,15 @@ import { createContext, runInContext } from "node:vm";
 
 const APPS_SCRIPT_DIR = join(import.meta.dirname, "..", "..", "apps-script");
 // Same order as Apps Script's global scope needs: the rules bundle first, the router last.
-const FILES = ["generated-rules.js", "on-edit-utils.js", "prijmy-a-vydavky.js", "pohladavky-a-zavazky.js", "on-edit-router.js", "overdue-alerts.js"];
+const FILES = [
+  "generated-rules.js",
+  "on-edit-utils.js",
+  "prijmy-a-vydavky.js",
+  "pohladavky-a-zavazky.js",
+  "on-edit-router.js",
+  "overdue-alerts.js",
+  "recurring-items.js",
+];
 
 // Loads all Apps Script files into a new sandbox with the given globals (fake Apps Script services).
 // The host's Date is shared, so dates from fake sheets are real Dates inside the scripts too.

@@ -142,4 +142,5 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Annual tax overview, read only | [0016](adr/0016-annual-tax-overview.md) |
 | Tax overview: income and expense amounts in their own column groups | [0017](adr/0017-tax-overview-split-amount-columns.md) |
 | Tax overview: depreciation from "Zásoby a majetek", both sheets counted | [0018](adr/0018-tax-overview-depreciation-from-assets.md) |
+| Tax overview: group labels in any row above the header | [0019](adr/0019-tax-overview-group-labels-in-any-row-above-the-header.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

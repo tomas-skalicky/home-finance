@@ -18,5 +18,6 @@
 | [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted; item identity amended by 0015 |
 | [0015](0015-properties-in-the-item-identity.md) | The properties an item concerns are part of its identity | Accepted |
 | [0016](0016-annual-tax-overview.md) | The annual tax overview is computed in the app, from "Příjmy a výdaje" | Accepted; amount columns amended by 0017, depreciation from "Zásoby a majetek" added by 0018 |
-| [0017](0017-tax-overview-split-amount-columns.md) | The tax overview reads income and expense amounts from their own column groups | Accepted; depreciation on another sheet amended by 0018 |
+| [0017](0017-tax-overview-split-amount-columns.md) | The tax overview reads income and expense amounts from their own column groups | Accepted; depreciation on another sheet amended by 0018, place of the group labels by 0019 |
 | [0018](0018-tax-overview-depreciation-from-assets.md) | The tax overview also counts the depreciation of "Zásoby a majetek" | Accepted |
+| [0019](0019-tax-overview-group-labels-in-any-row-above-the-header.md) | The tax overview finds the group labels in any row above the header row | Accepted |

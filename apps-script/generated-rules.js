@@ -1493,21 +1493,26 @@ ${escapeHtml(push.message)}`,
   var TAX_EXPENSE_GROUP = "Výdaj";
   var INCOME_BUCKETS = /* @__PURE__ */ new Set(["taxableIncome", "nonTaxableIncome"]);
   var NON_TAXABLE_BUCKETS = /* @__PURE__ */ new Set(["nonTaxableIncome", "nonTaxableExpenses"]);
-  function detectAmountColumns(headerRow, groupRow = []) {
-    const headers = headerRow.map(normalizeHeader);
-    const amountIndexes = headers.flatMap((h, i) => AMOUNT_HEADER_PATTERN.test(h) || TOTAL_AMOUNT_PATTERN.test(h) ? [i] : []);
-    const groupOf = (label) => {
-      const income = INCOME_GROUP_PATTERN.test(label);
-      const expense = EXPENSE_GROUP_PATTERN.test(label);
-      return income === expense ? null : income ? "income" : "expense";
-    };
+  function groupOf(label) {
+    const income = INCOME_GROUP_PATTERN.test(label);
+    const expense = EXPENSE_GROUP_PATTERN.test(label);
+    return income === expense ? null : income ? "income" : "expense";
+  }
+  function labelGroups(row, width) {
     const groups = [];
     let current = null;
-    headers.forEach((h, i) => {
-      const label = normalizeHeader(groupRow[i]);
+    for (let i = 0; i < width; i++) {
+      const label = normalizeHeader(row[i]);
       if (label !== "") current = groupOf(label);
-      groups.push(groupOf(h) ?? current);
-    });
+      groups.push(current);
+    }
+    return groups;
+  }
+  function detectAmountColumns(headerRow, rowsAbove = []) {
+    const headers = headerRow.map(normalizeHeader);
+    const amountIndexes = headers.flatMap((h, i) => AMOUNT_HEADER_PATTERN.test(h) || TOTAL_AMOUNT_PATTERN.test(h) ? [i] : []);
+    const labelRows = [...rowsAbove].reverse().map((row) => labelGroups(row, headers.length));
+    const groups = headers.map((h, i) => groupOf(h) ?? labelRows.map((row) => row[i] ?? null).find((g) => g !== null) ?? null);
     const grouped = amountIndexes.filter((i) => groups[i] !== null);
     if (grouped.length > 0) {
       const group = (name) => {
@@ -1543,10 +1548,10 @@ ${escapeHtml(push.message)}`,
     return null;
   }
   var isBlank = (cell) => cell === 0 || cell === false || normalizeHeader(cell) === "";
-  function readTaxRows(headerRow, rows, firstRowNumber, groupRow = []) {
+  function readTaxRows(headerRow, rows, firstRowNumber, rowsAbove = []) {
     const lookup2 = findColumns(headerRow, { taxCategoryCode: INCOME_EXPENSES.headers.taxCategoryCode });
     const date = detectPaymentDateColumn(headerRow);
-    const amount = detectAmountColumns(headerRow, groupRow);
+    const amount = detectAmountColumns(headerRow, rowsAbove);
     const missingHeaders = [
       ...lookup2.ok ? [] : lookup2.missingHeaders,
       ...date === null ? [TAX_DATE_HEADER] : [],

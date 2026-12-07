@@ -216,8 +216,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - Unit: [readTaxRows](../packages/rules/src/taxOverview.test.ts#L17) (`packages/rules/src/taxOverview.test.ts`)
 - Unit: [readTaxRows with income and expense amounts in separate groups](../packages/rules/src/taxOverview.test.ts#L87) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [detectPropertyColumn](../packages/rules/src/taxOverview.test.ts#L175) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [taxOverview](../packages/rules/src/taxOverview.test.ts#L185) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [detectPropertyColumn](../packages/rules/src/taxOverview.test.ts#L207) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [taxOverview](../packages/rules/src/taxOverview.test.ts#L217) (`packages/rules/src/taxOverview.test.ts`)
 - End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L21) (`e2e/taxOverview.spec.ts`)
 - End-to-end: [switches the year, prefers the flat rate and names rows it cannot count](../e2e/taxOverview.spec.ts#L47) (`e2e/taxOverview.spec.ts`)
 - End-to-end: [names the columns the overview cannot find](../e2e/taxOverview.spec.ts#L81) (`e2e/taxOverview.spec.ts`)
@@ -225,16 +225,16 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-TAX-DEPRECIATION: Depreciation from "Zásoby a majetek"
 
-- Unit: [readDepreciationRows](../packages/rules/src/taxOverview.test.ts#L259) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [taxOverview with depreciation from Zásoby a majetek](../packages/rules/src/taxOverview.test.ts#L322) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [readDepreciationRows](../packages/rules/src/taxOverview.test.ts#L291) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [taxOverview with depreciation from Zásoby a majetek](../packages/rules/src/taxOverview.test.ts#L354) (`packages/rules/src/taxOverview.test.ts`)
 - End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L21) (`e2e/taxOverview.spec.ts`)
-- End-to-end: [counts depreciation recorded on both sheets twice and shows both sources](../e2e/taxOverview.spec.ts#L145) (`e2e/taxOverview.spec.ts`)
-- End-to-end: [works from Příjmy a výdaje alone without Zásoby a majetek or its columns](../e2e/taxOverview.spec.ts#L174) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [counts depreciation recorded on both sheets twice and shows both sources](../e2e/taxOverview.spec.ts#L148) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [works from Příjmy a výdaje alone without Zásoby a majetek or its columns](../e2e/taxOverview.spec.ts#L177) (`e2e/taxOverview.spec.ts`)
 
 ### SCN-TAX-FLAT-RATE: Actual expenses or the 30 % flat rate
 
-- Unit: [taxOverview with depreciation from Zásoby a majetek](../packages/rules/src/taxOverview.test.ts#L322) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [compareWithFlatRate](../packages/rules/src/taxOverview.test.ts#L364) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [taxOverview with depreciation from Zásoby a majetek](../packages/rules/src/taxOverview.test.ts#L354) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [compareWithFlatRate](../packages/rules/src/taxOverview.test.ts#L396) (`packages/rules/src/taxOverview.test.ts`)
 - End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L21) (`e2e/taxOverview.spec.ts`)
 - End-to-end: [switches the year, prefers the flat rate and names rows it cannot count](../e2e/taxOverview.spec.ts#L47) (`e2e/taxOverview.spec.ts`)
 - End-to-end: [reads income and expenses, depreciation too, from separate amount groups](../e2e/taxOverview.spec.ts#L90) (`e2e/taxOverview.spec.ts`)

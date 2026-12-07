@@ -50,10 +50,12 @@ function load() {
   const id = spreadsheet.value.id;
   void run(async () => {
     const { sheetName, headerRowNumber } = INCOME_EXPENSES;
-    // From the row above the header: its labels "Příjem" and "Výdaj" tell the split amount columns apart.
-    const { values } = await withToken((accessToken) => getRawValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber - 1}:ZZ`)));
-    const [groups = [], header = [], ...rows] = values;
-    data.value = readTaxRows(header, rows, headerRowNumber + 1, groups);
+    // From row 1: the labels "Příjem" and "Výdaj" in a row above the header tell the split amount
+    // columns apart (ADR-0019).
+    const { values } = await withToken((accessToken) => getRawValues(accessToken, id, a1Range(sheetName, "A1:ZZ")));
+    const above = values.slice(0, headerRowNumber - 1);
+    const header = values[headerRowNumber - 1] ?? [];
+    data.value = readTaxRows(header, values.slice(headerRowNumber), headerRowNumber + 1, above);
     // Depreciation from "Zásoby a majetek", if the spreadsheet has it; its header row is found by text.
     const titles = await withToken((accessToken) => getSheetTitles(accessToken, id));
     assets.value = titles.includes(ASSETS.sheetName)

@@ -36,8 +36,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-AUTO](business-logic.md#scn-template-auto-daily-recording-of-fixed-amounts): Daily recording of fixed amounts | ✅ 1 | ✅ 6 | — | ✅ |
-| [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 3 | — | ✅ 3 | ✅ |
-| [SCN-TAX-FLAT-RATE](business-logic.md#scn-tax-flat-rate-actual-expenses-or-the-30--flat-rate): Actual expenses or the 30 % flat rate | ✅ 1 | — | ✅ 2 | ✅ |
+| [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 4 | — | ✅ 4 | ✅ |
+| [SCN-TAX-FLAT-RATE](business-logic.md#scn-tax-flat-rate-actual-expenses-or-the-30--flat-rate): Actual expenses or the 30 % flat rate | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-LISTS-EDIT](business-logic.md#scn-lists-edit-edit-the-dropdown-lists): Edit the dropdown lists | ✅ 1 | — | ✅ 4 | ✅ |
 | [SCN-ONEDIT](business-logic.md#scn-onedit-dependent-dropdowns-when-editing-the-sheet): Dependent dropdowns when editing the sheet | ✅ 4 | ✅ 3 | — | ✅ |
 | [SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template): The alert as a flag on a receivable's template | ✅ 2 | ✅ 1 | ✅ 1 | ✅ |
@@ -214,17 +214,20 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-TAX-OVERVIEW: Annual totals per property
 
 - Unit: [readTaxRows](../packages/rules/src/taxOverview.test.ts#L8) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [detectPropertyColumn](../packages/rules/src/taxOverview.test.ts#L57) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [taxOverview](../packages/rules/src/taxOverview.test.ts#L67) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [readTaxRows with income and expense amounts in separate groups](../packages/rules/src/taxOverview.test.ts#L78) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [detectPropertyColumn](../packages/rules/src/taxOverview.test.ts#L166) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [taxOverview](../packages/rules/src/taxOverview.test.ts#L176) (`packages/rules/src/taxOverview.test.ts`)
 - End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L19) (`e2e/taxOverview.spec.ts`)
 - End-to-end: [switches the year, prefers the flat rate and names rows it cannot count](../e2e/taxOverview.spec.ts#L39) (`e2e/taxOverview.spec.ts`)
 - End-to-end: [names the columns the overview cannot find](../e2e/taxOverview.spec.ts#L73) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [reads income and expenses, depreciation too, from separate amount groups](../e2e/taxOverview.spec.ts#L82) (`e2e/taxOverview.spec.ts`)
 
 ### SCN-TAX-FLAT-RATE: Actual expenses or the 30 % flat rate
 
-- Unit: [compareWithFlatRate](../packages/rules/src/taxOverview.test.ts#L137) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [compareWithFlatRate](../packages/rules/src/taxOverview.test.ts#L246) (`packages/rules/src/taxOverview.test.ts`)
 - End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L19) (`e2e/taxOverview.spec.ts`)
 - End-to-end: [switches the year, prefers the flat rate and names rows it cannot count](../e2e/taxOverview.spec.ts#L39) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [reads income and expenses, depreciation too, from separate amount groups](../e2e/taxOverview.spec.ts#L82) (`e2e/taxOverview.spec.ts`)
 
 ### SCN-LISTS-EDIT: Edit the dropdown lists
 

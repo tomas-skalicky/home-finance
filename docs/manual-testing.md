@@ -69,7 +69,7 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 - [ ] [SCN-ONEDIT] Directly in the sheet (spreadsheet with the Apps Script), change "Druh dokladu" of a row: the tax category and transaction type are cleared and get the right lists.
 
 **Tax overview**
-- [ ] [SCN-TAX-OVERVIEW] "Daňový přehled" on the demo: year 2026; "Byt A (demo)" has 30 000,00 PD, 2 400,00 VD, 42 000,00 VDZ and "Výsledek" -14 400,00; "Celkem" -18 000,00. Clear the date of a row in "Příjmy a výdaje", "Načíst znovu": "Nezapočtené řádky" names it. Rename "Nemovitost": one total, and the page says the column is missing.
+- [ ] [SCN-TAX-OVERVIEW] "Daňový přehled" on the demo: year 2026; "Byt A (demo)" has 30 000,00 PD, 2 400,00 VD, 42 000,00 VDZ and "Výsledek" -14 400,00; "Celkem" -18 000,00. Clear the date of a row in "Příjmy a výdaje", "Načíst znovu": "Nezapočtené řádky" names it. Rename "Nemovitost": one total, and the page says the column is missing. Split amounts: in "Příjmy a výdaje" write "Příjem" into G2 and "Výdaj" into I2, rename G3 to "Zdanitelná částka", write "Zdanitelná částka" into I3, and move the amounts of the VD and VDZ rows from G to I as negative numbers; "Načíst znovu": the same totals as before, nothing under "Nezapočtené řádky".
 - [ ] [SCN-TAX-FLAT-RATE] Same page: "Výhodnější jsou skutečné výdaje: základ daně je o 39 000,00 Kč nižší." Delete the "Odpisy" row: the flat rate wins.
 
 **Recurring items**

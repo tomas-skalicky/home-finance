@@ -26,6 +26,7 @@ var HomeFinanceRules = (() => {
     ALERTS: () => ALERTS,
     ALERT_COLUMN_ORDER: () => ALERT_COLUMN_ORDER,
     ALERT_HEADER_ROW: () => ALERT_HEADER_ROW,
+    AMOUNT_HEADER_PATTERN: () => AMOUNT_HEADER_PATTERN,
     DEFAULT_DUE_DAY: () => DEFAULT_DUE_DAY,
     DEFAULT_GRACE_DAYS: () => DEFAULT_GRACE_DAYS,
     DEFAULT_HEADER_ROW_NUMBER: () => DEFAULT_HEADER_ROW_NUMBER,
@@ -48,6 +49,8 @@ var HomeFinanceRules = (() => {
     TAX_BUCKETS: () => TAX_BUCKETS,
     TAX_BUCKET_BY_CODE: () => TAX_BUCKET_BY_CODE,
     TAX_DATE_HEADER: () => TAX_DATE_HEADER,
+    TAX_EXPENSE_GROUP: () => TAX_EXPENSE_GROUP,
+    TAX_INCOME_GROUP: () => TAX_INCOME_GROUP,
     TEMPLATES: () => TEMPLATES,
     TEMPLATE_ALERT_COLUMN_ORDER: () => TEMPLATE_ALERT_COLUMN_ORDER,
     TEMPLATE_ALERT_HEADERS: () => TEMPLATE_ALERT_HEADERS,
@@ -68,6 +71,7 @@ var HomeFinanceRules = (() => {
     daysInMonth: () => daysInMonth,
     definitionToRow: () => definitionToRow,
     definitionToSheetRow: () => definitionToSheetRow,
+    detectAmountColumns: () => detectAmountColumns,
     detectEntryDateColumn: () => detectEntryDateColumn,
     detectExtraColumns: () => detectExtraColumns,
     detectPaymentDateColumn: () => detectPaymentDateColumn,
@@ -366,9 +370,10 @@ var HomeFinanceRules = (() => {
     const found = Object.keys(PERIODS).find((p) => PERIODS[p] === value || p === value);
     return found ?? null;
   }
+  var AMOUNT_HEADER_PATTERN = /částk|castk|suma|kč/i;
   var EXTRA_PATTERNS = {
     dueDate: /splatn/i,
-    amount: /částk|castk|suma|kč/i,
+    amount: AMOUNT_HEADER_PATTERN,
     paid: /uhrazen|zaplacen|úhrad|uhrad|platba/i
   };
   function detectExtraColumns(headerRow) {
@@ -1463,35 +1468,101 @@ ${escapeHtml(push.message)}`,
     const index = headerRow.map(normalizeHeader).findIndex((h) => PROPERTY_PATTERN.test(h));
     return index === -1 ? null : index;
   }
+  var INCOME_GROUP_PATTERN = /příj|prij|príj/i;
+  var EXPENSE_GROUP_PATTERN = /výda|vyda/i;
+  var TOTAL_AMOUNT_PATTERN = /dohromady|celkem|spolu/i;
+  var NON_TAXABLE_PATTERN = /nezdaniteln|nedaňov|nedanov/i;
   var TAX_DATE_HEADER = "Datum";
   var TAX_AMOUNT_HEADER = "Částka";
-  function readTaxRows(headerRow, rows, firstRowNumber) {
+  var TAX_INCOME_GROUP = "Příjem";
+  var TAX_EXPENSE_GROUP = "Výdaj";
+  var INCOME_BUCKETS = /* @__PURE__ */ new Set(["taxableIncome", "nonTaxableIncome"]);
+  var NON_TAXABLE_BUCKETS = /* @__PURE__ */ new Set(["nonTaxableIncome", "nonTaxableExpenses"]);
+  function detectAmountColumns(headerRow, groupRow = []) {
+    const headers = headerRow.map(normalizeHeader);
+    const amountIndexes = headers.flatMap((h, i) => AMOUNT_HEADER_PATTERN.test(h) || TOTAL_AMOUNT_PATTERN.test(h) ? [i] : []);
+    const groupOf = (label) => {
+      const income = INCOME_GROUP_PATTERN.test(label);
+      const expense = EXPENSE_GROUP_PATTERN.test(label);
+      return income === expense ? null : income ? "income" : "expense";
+    };
+    const groups = [];
+    let current = null;
+    headers.forEach((h, i) => {
+      const label = normalizeHeader(groupRow[i]);
+      if (label !== "") current = groupOf(label);
+      groups.push(groupOf(h) ?? current);
+    });
+    const grouped = amountIndexes.filter((i) => groups[i] !== null);
+    if (grouped.length > 0) {
+      const group = (name) => {
+        const indexes = grouped.filter((i) => groups[i] === name);
+        const total = indexes.filter((i) => TOTAL_AMOUNT_PATTERN.test(headers[i] ?? ""));
+        const rest = indexes.filter((i) => !total.includes(i));
+        return {
+          total,
+          taxable: rest.filter((i) => !NON_TAXABLE_PATTERN.test(headers[i] ?? "")),
+          nonTaxable: rest.filter((i) => NON_TAXABLE_PATTERN.test(headers[i] ?? ""))
+        };
+      };
+      const income = group("income");
+      const expense = group("expense");
+      const empty = (g) => g.total.length + g.taxable.length + g.nonTaxable.length === 0;
+      const missingHeaders = [...empty(income) ? [TAX_INCOME_GROUP] : [], ...empty(expense) ? [TAX_EXPENSE_GROUP] : []];
+      return missingHeaders.length > 0 ? { ok: false, missingHeaders } : { ok: true, amount: { kind: "split", income, expense } };
+    }
+    const amountHeaders = amountIndexes.map((i) => (headers[i] ?? "").toLowerCase());
+    if (new Set(amountHeaders).size < amountHeaders.length) return { ok: false, missingHeaders: [TAX_INCOME_GROUP, TAX_EXPENSE_GROUP] };
+    const { amount } = detectExtraColumns(headerRow);
+    return amount === null ? { ok: false, missingHeaders: [TAX_AMOUNT_HEADER] } : { ok: true, amount: { kind: "single", index: amount } };
+  }
+  function rowAmount(row, amount, bucket) {
+    if (amount.kind === "single") return parseAmount(row[amount.index]);
+    const group = INCOME_BUCKETS.has(bucket) ? amount.income : amount.expense;
+    const nonTaxable = NON_TAXABLE_BUCKETS.has(bucket);
+    const order = [...group.total, ...nonTaxable ? group.nonTaxable : group.taxable, ...nonTaxable ? group.taxable : group.nonTaxable];
+    for (const index of order) {
+      const value = parseAmount(row[index]);
+      if (value !== null && value !== 0) return value;
+    }
+    return null;
+  }
+  var isBlank = (cell) => cell === 0 || cell === false || normalizeHeader(cell) === "";
+  function readTaxRows(headerRow, rows, firstRowNumber, groupRow = []) {
     const lookup2 = findColumns(headerRow, { taxCategoryCode: INCOME_EXPENSES.headers.taxCategoryCode });
     const date = detectPaymentDateColumn(headerRow);
-    const { amount } = detectExtraColumns(headerRow);
+    const amount = detectAmountColumns(headerRow, groupRow);
     const missingHeaders = [
       ...lookup2.ok ? [] : lookup2.missingHeaders,
       ...date === null ? [TAX_DATE_HEADER] : [],
-      ...amount === null ? [TAX_AMOUNT_HEADER] : []
+      ...amount.ok ? [] : amount.missingHeaders
     ];
-    if (!lookup2.ok || date === null || amount === null) return { ok: false, missingHeaders };
+    if (!lookup2.ok || date === null || !amount.ok) return { ok: false, missingHeaders };
     const property = detectPropertyColumn(headerRow);
-    const columns = { taxCategoryCode: lookup2.columns.taxCategoryCode, date, amount, property };
+    const columns = { taxCategoryCode: lookup2.columns.taxCategoryCode, date, amount: amount.amount, property };
     const entries = [];
     const skipped = [];
     rows.forEach((row, i) => {
       const rowNumber = firstRowNumber + i;
-      if (row.every((cell) => normalizeHeader(cell) === "")) return;
-      const iso = parseDate(row[date]);
+      if (row.every(isBlank)) return;
+      const iso = parseDate(row[columns.date]);
       const year = iso === null ? null : parts(iso).year;
       const bucket = TAX_BUCKET_BY_CODE[normalizeHeader(row[columns.taxCategoryCode.index]).toUpperCase()];
-      const value = parseAmount(row[amount]);
+      const value = bucket === void 0 ? null : rowAmount(row, columns.amount, bucket);
       if (year === null) skipped.push({ rowNumber, year, reason: "no-date" });
       else if (bucket === void 0) skipped.push({ rowNumber, year, reason: "no-category" });
       else if (value === null) skipped.push({ rowNumber, year, reason: "no-amount" });
       else entries.push({ rowNumber, year, property: property === null ? "" : normalizeHeader(row[property]), bucket, amount: value });
     });
-    return { ok: true, entries, skipped, hasPropertyColumn: property !== null };
+    const expenses = entries.filter((e) => !INCOME_BUCKETS.has(e.bucket));
+    const negative = expenses.filter((e) => e.amount < 0).length;
+    const expensesNegative = negative > expenses.length - negative;
+    return {
+      ok: true,
+      entries: expensesNegative ? entries.map((e) => INCOME_BUCKETS.has(e.bucket) ? e : { ...e, amount: -e.amount }) : entries,
+      skipped,
+      hasPropertyColumn: property !== null
+    };
   }
   function taxYears(entries) {
     return [...new Set(entries.map((e) => e.year))].sort((a, b) => b - a);

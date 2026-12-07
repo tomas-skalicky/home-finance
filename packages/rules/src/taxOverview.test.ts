@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FLAT_RATE_RENTAL, compareWithFlatRate, detectPropertyColumn, readTaxRows, taxOverview, taxYears } from "./taxOverview";
+import { FLAT_RATE_RENTAL, compareWithFlatRate, detectAmountColumns, detectPropertyColumn, readTaxRows, taxOverview, taxYears } from "./taxOverview";
 
 const HEADER = ["Datum", "Číslo dokladu", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Nemovitost", "Částka", "Poznámka"];
 const row = (date: unknown, code: string, property: string, amount: unknown) => [date, "X-1", "", code, "", property, amount, ""];
@@ -50,6 +50,115 @@ describe("readTaxRows", () => {
       { rowNumber: 7, year: 2026, reason: "no-amount" },
       { rowNumber: 8, year: 2025, reason: "no-category" },
     ]);
+  });
+});
+
+// The amounts split into an income and an expense group: merged labels in the row above the header.
+const SPLIT_GROUPS = ["", "", "", "", "", "", "", "", "Příjem", "", "", "Výdaj", "", ""];
+const SPLIT_HEADER = [
+  "Datum",
+  "Interní číslo dokladu",
+  "Druh dokladu",
+  "Daňový / Nedaňový",
+  "Banka / Interní doklad / Pokladna",
+  "Popis transakce",
+  "Poznámka",
+  "Týkající se těchto nemovitostí",
+  "Zdanitelná částka",
+  "Nezdanitelná částka",
+  "Dohromady",
+  "Zdanitelná částka",
+  "Nezdanitelná částka",
+  "Dohromady",
+];
+type Amounts = [unknown, unknown, unknown, unknown, unknown, unknown];
+const splitRow = (date: unknown, code: string, property: string, amounts: Amounts) => [date, "X-1", "", code, "Banka", "", "", property, ...amounts];
+
+// covers: SCN-TAX-OVERVIEW
+describe("readTaxRows with income and expense amounts in separate groups", () => {
+  it("finds both groups, and in each the total, taxable and non-taxable amount", () => {
+    expect(detectAmountColumns(SPLIT_HEADER, SPLIT_GROUPS)).toEqual({
+      ok: true,
+      amount: { kind: "split", income: { total: [10], taxable: [8], nonTaxable: [9] }, expense: { total: [13], taxable: [11], nonTaxable: [12] } },
+    });
+  });
+
+  it("reads income from the income group and expenses, depreciation too, from the expense group", () => {
+    const result = readTaxRows(
+      SPLIT_HEADER,
+      [
+        splitRow("5. 1. 2026", "PD", "Byt A", [15000, "", 15000, 0, 0, 0]),
+        splitRow("20. 2. 2026", "PN", "Byt A", ["", 30000, "", "", "", ""]),
+        splitRow("12. 1. 2026", "VD", "Byt A", [0, 0, 0, -2400, "", -2400]),
+        splitRow("31. 12. 2026", "VDZ", "Byt A", ["", "", "", "-42 000,00 Kč", "", ""]),
+        splitRow("1. 3. 2026", "VN", "Byt B", ["", "", "", "", -1000, ""]),
+        // A refund of an expense, written the other way.
+        splitRow("2. 3. 2026", "VD", "Byt A", ["", "", "", 400, "", 400]),
+        // An expense typed in the income group: its own group is empty.
+        splitRow("3. 3. 2026", "VD", "Byt B", [700, "", 700, 0, 0, 0]),
+        // Only what the formulas show on an empty row.
+        ["", "", "", "", "", "", "", "", 0, 0, 0, 0, 0, 0],
+      ],
+      4,
+      SPLIT_GROUPS,
+    );
+    expect(result).toEqual({
+      ok: true,
+      entries: [
+        { rowNumber: 4, year: 2026, property: "Byt A", bucket: "taxableIncome", amount: 15000 },
+        { rowNumber: 5, year: 2026, property: "Byt A", bucket: "nonTaxableIncome", amount: 30000 },
+        { rowNumber: 6, year: 2026, property: "Byt A", bucket: "taxableExpenses", amount: 2400 },
+        { rowNumber: 7, year: 2026, property: "Byt A", bucket: "closingExpenses", amount: 42000 },
+        { rowNumber: 8, year: 2026, property: "Byt B", bucket: "nonTaxableExpenses", amount: 1000 },
+        { rowNumber: 9, year: 2026, property: "Byt A", bucket: "taxableExpenses", amount: -400 },
+      ],
+      skipped: [{ rowNumber: 10, year: 2026, reason: "no-amount" }],
+      hasPropertyColumn: true,
+    });
+    const overview = taxOverview(result.ok ? result.entries : [], 2026);
+    expect(overview.total).toMatchObject({ taxableIncome: 15000, taxableExpenses: 2000, closingExpenses: 42000, taxResult: -29000 });
+    expect(overview.comparison).toMatchObject({ actualExpenses: 44000, flatRateExpenses: 4500, better: "actual" });
+  });
+
+  it("keeps expenses written as positive amounts", () => {
+    const result = readTaxRows(
+      SPLIT_HEADER,
+      [splitRow("31. 12. 2026", "VDZ", "", ["", "", "", 42000, "", 42000]), splitRow("2. 3. 2026", "VD", "", ["", "", "", -400, "", -400])],
+      4,
+      SPLIT_GROUPS,
+    );
+    expect(result.ok && result.entries.map((e) => e.amount)).toEqual([42000, -400]);
+  });
+
+  it("takes the group from the header itself", () => {
+    const header = ["Datum", "Daňový / Nedaňový", "Částka příjmu", "Částka výdaje"];
+    expect(
+      readTaxRows(
+        header,
+        [
+          ["2026-01-05", "PD", 100, ""],
+          ["2026-01-06", "VD", "", 30],
+        ],
+        4,
+      ),
+    ).toMatchObject({
+      ok: true,
+      entries: [{ amount: 100 }, { amount: 30 }],
+    });
+  });
+
+  it("names the group labels when the repeated amount columns cannot be told apart", () => {
+    expect(readTaxRows(SPLIT_HEADER, [], 4)).toEqual({ ok: false, missingHeaders: ["Příjem", "Výdaj"] });
+    expect(readTaxRows(SPLIT_HEADER, [], 4, ["", "", "", "", "", "", "", "", "Příjem"])).toEqual({ ok: false, missingHeaders: ["Výdaj"] });
+  });
+
+  it("does not take a title over the table for a group", () => {
+    expect(detectAmountColumns(HEADER, ["Příjmy a výdaje 2026"])).toEqual({ ok: true, amount: { kind: "single", index: 6 } });
+  });
+
+  it("turns expenses around in one amount column too when most of them are negative", () => {
+    const result = readTaxRows(HEADER, [row("2026-01-05", "PD", "", 1000), row("2026-01-06", "VD", "", -300), row("2026-12-31", "VDZ", "", -500)], 4);
+    expect(result.ok && result.entries.map((e) => e.amount)).toEqual([1000, 300, 500]);
   });
 });
 

@@ -67,9 +67,12 @@ export function periodFromText(text: unknown): Period | null {
 // header text because the sheet's layout may differ; the user can pick them if not found.
 export type ExtraColumns = { dueDate: number | null; amount: number | null; paid: number | null };
 
+// An amount header: "Částka", "Zdanitelná částka", "Peněžní suma", "Částka (Kč)".
+export const AMOUNT_HEADER_PATTERN = /částk|castk|suma|kč/i;
+
 const EXTRA_PATTERNS: Record<keyof ExtraColumns, RegExp> = {
   dueDate: /splatn/i,
-  amount: /částk|castk|suma|kč/i,
+  amount: AMOUNT_HEADER_PATTERN,
   paid: /uhrazen|zaplacen|úhrad|uhrad|platba/i,
 };
 

@@ -77,3 +77,57 @@ test("names the columns the overview cannot find", async ({ page, app, sheets, d
   await openOverview(page);
   await expect(page.getByRole("alert")).toHaveText("List „Příjmy a výdaje“ nemá tyto sloupce: Částka.");
 });
+
+// covers: SCN-TAX-OVERVIEW, SCN-TAX-FLAT-RATE
+test("reads income and expenses, depreciation too, from separate amount groups", async ({ page, app, sheets, demoId }) => {
+  // The amounts split under the merged labels "Příjem" and "Výdaj" in row 2, expenses negative.
+  const amounts = ["Zdanitelná částka", "Nezdanitelná částka", "Dohromady"];
+  const row = (date: string, number: string, code: string, property: string, income: unknown[], expense: unknown[]) => [
+    date,
+    number,
+    "",
+    code,
+    "Banka",
+    "",
+    "",
+    property,
+    ...income,
+    ...expense,
+  ];
+  const none = ["", "", ""];
+  sheets.write(
+    sheets.spreadsheets.get(demoId)!,
+    `'${INCOME}'!A2`,
+    [
+      ["", "", "", "", "", "", "", "", "Příjem", "", "", "Výdaj", "", ""],
+      [
+        "Datum",
+        "Interní číslo dokladu",
+        "Druh dokladu",
+        "Daňový / Nedaňový",
+        "Banka / Interní doklad / Pokladna",
+        "Popis transakce",
+        "Poznámka",
+        "Týkající se těchto nemovitostí",
+        ...amounts,
+        ...amounts,
+      ],
+      row("5. 1. 2026", "P-1", "PD", "Byt A (demo)", [15000, "", 15000], none),
+      row("5. 2. 2026", "P-2", "PD", "Byt A (demo)", [15000, "", 15000], none),
+      row("20. 2. 2026", "P-3", "PN", "Byt B (demo)", ["", 30000, 30000], none),
+      row("12. 1. 2026", "V-1", "VD", "Byt A (demo)", none, [-2400, "", -2400]),
+      row("1. 3. 2026", "V-2", "VD", "Byt B (demo)", none, [-3600, "", -3600]),
+      row("1. 4. 2026", "V-3", "VN", "Byt B (demo)", none, ["", -1000, -1000]),
+      row("31. 12. 2026", "Z-1", "VDZ", "Byt A (demo)", none, [-42000, "", -42000]),
+    ],
+    true,
+  );
+  await app.ready();
+  await openOverview(page);
+
+  const table = overviewTable(page, 2026);
+  await expect(cells(page, table, "Byt A (demo)")).toHaveText(["Byt A (demo)", "30 000,00", "0,00", "2 400,00", "42 000,00", "0,00", "-14 400,00"]);
+  await expect(cells(page, table, "Byt B (demo)")).toHaveText(["Byt B (demo)", "0,00", "30 000,00", "3 600,00", "0,00", "1 000,00", "-3 600,00"]);
+  await expect(cells(page, comparisonTable(page), "Výdaje")).toHaveText(["Výdaje", "48 000,00", "9 000,00"]);
+  await expect(page.getByRole("heading", { name: "Nezapočtené řádky" })).toHaveCount(0);
+});

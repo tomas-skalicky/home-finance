@@ -21,7 +21,7 @@ test("a list of the Seznamy page is filtered by choosing an item", async ({ page
   await page.goto("./#/seznamy");
   const rows = page.getByRole("table").locator("tbody tr");
   await expect(rows.first()).toBeVisible();
-  await page.getByRole("button", { name: "Filtry sloupců" }).click();
+  await page.getByLabel("Přidat filtr").selectOption("Položka");
   const item = page.getByRole("combobox", { name: "Položka" });
   await item.click();
   const options = page.getByRole("listbox").getByRole("option");
@@ -30,6 +30,43 @@ test("a list of the Seznamy page is filtered by choosing an item", async ({ page
   await options.filter({ hasText: wanted }).first().click();
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText(wanted);
-  await page.getByRole("button", { name: "Zrušit filtry" }).click();
-  await expect(item).toHaveValue("");
+  await page.getByRole("button", { name: "Zrušit filtr Položka" }).click();
+  await expect(rows.nth(1)).toBeVisible();
+});
+
+// covers: SCN-COLUMN-FILTER
+test("filters are chips, removed one by one and remembered after a reload", async ({ page, app }) => {
+  await app.ready();
+  await app.goto("prijmy-vydaje");
+  const chips = page.getByRole("list", { name: "Použité filtry" }).getByRole("listitem");
+  const add = page.getByLabel("Přidat filtr");
+  await add.selectOption("Druh dokladu");
+  await page.getByRole("combobox", { name: "Druh dokladu" }).click();
+  await page.getByRole("listbox").getByRole("option", { name: "Výdaj" }).click();
+  await add.selectOption("Daňový / Nedaňový");
+  await page.getByRole("combobox", { name: "Daňový / Nedaňový" }).click();
+  await page.getByRole("listbox").getByRole("option", { name: "VD", exact: true }).click();
+  await expect(chips).toHaveCount(2);
+
+  await page.reload();
+  // The sign-in is not kept across a reload; the filters are.
+  await app.signIn();
+  await app.goto("prijmy-vydaje");
+  await expect(chips).toHaveText([/Druh dokladu: Výdaj/, /Daňový \/ Nedaňový: VD/]);
+  await page.getByRole("button", { name: "Zrušit filtr Druh dokladu" }).click();
+  await expect(chips).toHaveText([/Daňový \/ Nedaňový: VD/]);
+});
+
+// covers: SCN-DUE-EXCEPTION
+test("a due date that is not a date can be approved for its document", async ({ page, app, sheets, demoId }) => {
+  const column = sheets.row(demoId, "Pohledávky a závazky", 6).length + 1;
+  sheets.setCell(demoId, "Pohledávky a závazky", 6, column, "Interní číslo dokladu");
+  sheets.setCell(demoId, "Pohledávky a závazky", 7, column, "DEMO-001");
+  sheets.setCell(demoId, "Pohledávky a závazky", 7, 7, "-");
+  await app.ready();
+  await app.goto("pohledavky-zavazky");
+  await page.getByLabel("Jen řádky s chybou").check();
+  await page.getByRole("button", { name: "Schválit výjimku" }).click();
+  await expect(page.getByText("Kontrola dat: všechny řádky odpovídají pravidlům.")).toBeVisible();
+  expect(sheets.row(demoId, "Výjimky splatnosti", 2)).toEqual(["DEMO-001", "-"]);
 });

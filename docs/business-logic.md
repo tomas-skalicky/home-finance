@@ -96,7 +96,7 @@ A list shows only what belongs to its records. The table ends at the first colum
 
 ### SCN-COLUMN-FILTER: Filter by columns
 
-"Filtry sloupců" has a field for every shown column (not for "#"), in the lists of records (any other sheet too) and of the "Seznamy" items. Filters combine with each other and with the search; "Zrušit filtry" removes them.
+"Přidat filtr" offers every shown column (not "#") of a list of records (any other sheet too) or of the "Seznamy" items; choosing one shows only that column's field. Each applied filter is a chip after "Kontrola dat": its "×" removes that filter alone, a click on it shows its field again, and "Zrušit filtry" removes all. Filters combine with each other and with the search. They are remembered on the device per spreadsheet and list, also after a restart ([ADR-0022](adr/0022-due-date-exceptions-and-remembered-filters.md)); the search and "Jen řádky s chybou" are not. A filter of a column the list no longer shows does not apply.
 
 | Column | Field | Applied |
 |---|---|---|
@@ -137,6 +137,10 @@ Every row is checked against the same rules the dropdowns enforce. Each list sho
 | A dependent value without the value it depends on | Tax category filled in, document type empty |
 | Receivables: a due date that is not a date | "zítra" |
 | Receivables: an amount that is not a number | "hodně" |
+
+### SCN-DUE-EXCEPTION: Approved due dates that are not dates
+
+Some documents have no due date as such ("do termínu připojení zařízení", "-"). With "Jen řádky s chybou", such a reason of a row with an "Interní číslo dokladu" has "Schválit výjimku", which adds the pair to the sheet "Výjimky splatnosti" (columns "Interní číslo dokladu", "Datum splatnosti"; created with the first approval). A row whose two cells equal a pair is no longer faulty. A changed text needs a new approval; an exception is revoked by deleting its row in the sheet. Pairs may also be typed into the sheet.
 
 ### SCN-ADD-ROW: Add a row
 

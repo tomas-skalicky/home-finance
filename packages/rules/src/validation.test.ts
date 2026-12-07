@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { namedRangesFor, validateRows } from "./validation";
+import { namedRangesFor, readDueDateExceptions, validateRows } from "./validation";
 
 const INCOME_HEADER = ["Datum", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Částka"];
 const LISTS = new Map<string, string[]>([
@@ -77,7 +77,7 @@ describe("validateRows", () => {
     const header = ["Pohledávka / Závazek", "Typ pohledávky / závazku", "Odběratel / Dodavatel", "Druh pohledávky / závazku", "Částka", "Splatnost"];
     const result = validateRows("receivablesPayables", header, [["Pohledávka", "Nájemné", "Nájemce A", "Krátkodobá", "hodně", "zítra"]], LISTS, null, 7);
     expect(result.ok && result.rows[0]!.issues).toEqual([
-      { kind: "not-a-date", header: "Splatnost", value: "zítra" },
+      { kind: "not-a-date", header: "Splatnost", value: "zítra", documentNumber: "" },
       { kind: "not-a-number", header: "Částka", value: "hodně" },
     ]);
   });
@@ -89,5 +89,31 @@ describe("validateRows", () => {
   it("lists the named ranges each sheet needs", () => {
     expect(namedRangesFor("incomeExpenses")).toHaveLength(8);
     expect(namedRangesFor("receivablesPayables")).toHaveLength(6);
+  });
+});
+
+// covers: SCN-DUE-EXCEPTION
+describe("due date exceptions", () => {
+  const header = [
+    "Pohledávka / Závazek",
+    "Typ pohledávky / závazku",
+    "Odběratel / Dodavatel",
+    "Druh pohledávky / závazku",
+    "Splatnost",
+    "Interní číslo dokladu",
+  ];
+  const exceptions = readDueDateExceptions([
+    ["Interní číslo dokladu", "Datum splatnosti"],
+    ["DEMO-001", "-"],
+  ]);
+
+  it("accepts only the approved pair of document number and due date text", () => {
+    const rows = [
+      ["", "", "", "", "-", "DEMO-001"],
+      ["", "", "", "", "suma", "DEMO-001"],
+      ["", "", "", "", "-", "DEMO-002"],
+    ];
+    const result = validateRows("receivablesPayables", header, rows, new Map(), null, 7, exceptions);
+    expect(result.ok && result.rows.map((r) => r.issues.length)).toEqual([0, 1, 1]);
   });
 });

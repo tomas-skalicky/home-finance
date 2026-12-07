@@ -6,6 +6,7 @@
 // (the payment goes into "Příjmy a výdaje") and "Uložit jako šablonu" (ADR-0013). Nothing is cached (ADR-0001).
 import {
   DEPENDENT_SHEETS,
+  DUE_DATE_EXCEPTIONS,
   type DependentSheet,
   INCOME_EXPENSES,
   type RecordedItem,
@@ -34,14 +35,16 @@ import {
 } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { type Filters, describeColumn, matchesFilters, tableWidth } from "../columnFilters";
+import { activeFilters, describeColumn, matchesFilters, tableWidth } from "../columnFilters";
 import ColumnFilters from "../components/ColumnFilters.vue";
 import Pager from "../components/Pager.vue";
 import RowForm, { type EditTarget, type Prefill, type RepeatSource } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
 import TemplateForm from "../components/TemplateForm.vue";
 import { SheetsApiError, a1Range, deleteRow, getRangeLists, getRowFormulas, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
+import { approveDueException, loadDueExceptions } from "../dueExceptions";
 import { usePagination } from "../pagination";
+import { useStoredFilters } from "../storedFilters";
 import { useSession } from "../session";
 import { type SavedTemplates, loadItems, loadTemplateLists, loadTemplates, saveTemplate } from "../templates/templatesData";
 
@@ -65,7 +68,7 @@ const rows = ref<Row[]>([]);
 const loaded = ref(false);
 const problem = ref<string | null>(null);
 const filter = ref("");
-const columnFilters = ref<Filters>({});
+const columnFilters = useStoredFilters(computed(() => `${spreadsheet.value?.id}.${definition.value.sheetName}`));
 // The columns of the records' table; what stands right of it is not part of any record.
 const width = ref(0);
 const onlyInvalid = ref(false);
@@ -95,20 +98,23 @@ const invalidCount = computed(() => [...validation.value.values()].filter((issue
 
 // Columns of the table with a value in some row; empty ones are not shown (SCN-LIST-COLUMNS).
 const shownColumns = computed(() => Array.from({ length: width.value }, (_, c) => c).filter((c) => rows.value.some((row) => row.cells[c]!.trim() !== "")));
+const columnLabel = (c: number) => {
+  const header = headers.value[c]!;
+  // Two columns of one name (income and expense amounts) are told apart by their letter.
+  return shownColumns.value.filter((other) => headers.value[other] === header).length > 1 ? `${header} (${columnNumberToLetter(c + 1)})` : header;
+};
+const columnIndex = computed(() => new Map(shownColumns.value.map((c) => [columnLabel(c), c])));
 const filterColumns = computed(() =>
-  shownColumns.value.map((key) => {
-    const header = headers.value[key]!;
-    // Two columns of one name (income and expense amounts) are told apart by their letter.
-    const repeated = shownColumns.value.filter((c) => headers.value[c] === header).length > 1;
-    return describeColumn(
-      key,
-      repeated ? `${header} (${columnNumberToLetter(key + 1)})` : header,
-      rows.value.map((row) => row.cells[key]!),
-      header,
-    );
-  }),
+  shownColumns.value.map((c) =>
+    describeColumn(
+      columnLabel(c),
+      rows.value.map((row) => row.cells[c]!),
+      headers.value[c],
+    ),
+  ),
 );
-const filtering = computed(() => filter.value.trim() !== "" || onlyInvalid.value || Object.keys(columnFilters.value).length > 0);
+const applied = computed(() => activeFilters(columnFilters.value, filterColumns.value));
+const filtering = computed(() => filter.value.trim() !== "" || onlyInvalid.value || applied.value.length > 0);
 
 const filtered = computed(() => {
   const needle = filter.value.trim().toLocaleLowerCase();
@@ -116,7 +122,7 @@ const filtered = computed(() => {
     (row) =>
       (!onlyInvalid.value || (validation.value.get(row.rowNumber)?.length ?? 0) > 0) &&
       (!needle || shownColumns.value.some((c) => row.cells[c]!.toLocaleLowerCase().includes(needle))) &&
-      matchesFilters(columnFilters.value, (key) => row.cells[key] ?? ""),
+      matchesFilters(applied.value, (key) => row.cells[columnIndex.value.get(key)!] ?? ""),
   );
 });
 const pagination = usePagination(filtered);
@@ -198,7 +204,8 @@ function load() {
     const lists = await withToken((accessToken) => getRangeLists(accessToken, id, [...rangeNames, ...(source?.kind === "range" ? [source.range] : [])]));
     const listMap = new Map(rangeNames.map((name, i) => [name, lists[i] ?? []]));
     const rootValues = source?.kind === "list" ? source.values : source?.kind === "range" ? (lists[rangeNames.length] ?? null) : null;
-    const result = validateRows(sheet, headerRow, dataRows, listMap, rootValues, headerRowNumber + 1);
+    const exceptions = sheet === "receivablesPayables" ? await loadDueExceptions(withToken, id) : [];
+    const result = validateRows(sheet, headerRow, dataRows, listMap, rootValues, headerRowNumber + 1, exceptions);
     validation.value = new Map(result.ok ? result.rows.map((r: RowValidation) => [r.rowNumber, r.issues]) : []);
   });
 }
@@ -347,6 +354,28 @@ function onTemplateSave(template: Template) {
   });
 }
 
+// Approves a due date that is not a date, for this document number (SCN-DUE-EXCEPTION).
+function approve(issue: RowIssue) {
+  if (issue.kind !== "not-a-date" || !spreadsheet.value) return;
+  const id = spreadsheet.value.id;
+  const exception = { documentNumber: issue.documentNumber, dueDate: issue.value };
+  closeForms();
+  status.value = null;
+  void run(async () => {
+    if (!(await approveDueException(withToken, id, exception))) {
+      problem.value = t("list.missingHeaders", {
+        sheet: DUE_DATE_EXCEPTIONS.sheetName,
+        headers: Object.values(DUE_DATE_EXCEPTIONS.headers).join(", "),
+      });
+      return;
+    }
+    await load();
+    // Nothing left to show: back to all rows.
+    if (invalidCount.value === 0) onlyInvalid.value = false;
+    status.value = t("validation.approved", { document: exception.documentNumber, value: exception.dueDate });
+  });
+}
+
 function startDelete(row: Row) {
   closeForms();
   status.value = null;
@@ -391,7 +420,6 @@ watch(
     closeForms();
     status.value = null;
     filter.value = "";
-    columnFilters.value = {};
     onlyInvalid.value = false;
     pagination.goLast();
     void load();
@@ -493,22 +521,28 @@ watch(
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
 
     <template v-if="loaded">
-      <section v-if="sheet" class="validation" :aria-label="t('validation.title')">
-        <!-- The explicit space keeps "title: result" readable for screen readers too. -->
-        <strong>{{ t("validation.title") }}:</strong>{{ " " }}
-        <span v-if="invalidCount === 0" class="ok">{{ t("validation.ok") }}</span>
-        <template v-else>
-          <span class="missing">{{ t("validation.problems", invalidCount) }}</span>
-          <label class="choice"><input v-model="onlyInvalid" type="checkbox" /> {{ t("validation.onlyInvalid") }}</label>
-        </template>
-      </section>
+      <ColumnFilters :key="definition.sheetName" v-model="columnFilters" :columns="rows.length > 0 ? filterColumns : []">
+        <section v-if="sheet" class="validation" :aria-label="t('validation.title')">
+          <!-- The explicit space keeps "title: result" readable for screen readers too. -->
+          <strong>{{ t("validation.title") }}:</strong>{{ " " }}
+          <span v-if="invalidCount === 0" class="ok">{{ t("validation.ok") }}</span>
+          <template v-else>
+            <span class="missing">{{ t("validation.problems", invalidCount) }}</span>
+            <label class="choice"><input v-model="onlyInvalid" type="checkbox" /> {{ t("validation.onlyInvalid") }}</label>
+          </template>
+        </section>
+      </ColumnFilters>
       <!-- The reasons, under the checkbox that shows the faulty rows. -->
       <ul v-if="onlyInvalid" class="issues">
         <template v-for="row in pagination.visible.value" :key="row.rowNumber">
-          <li v-for="(issue, i) in validation.get(row.rowNumber)" :key="i">{{ t("validation.rowIssue", { row: row.rowNumber, issue: issueText(issue) }) }}</li>
+          <li v-for="(issue, i) in validation.get(row.rowNumber)" :key="i">
+            {{ t("validation.rowIssue", { row: row.rowNumber, issue: issueText(issue) }) }}
+            <button v-if="issue.kind === 'not-a-date' && issue.documentNumber" type="button" class="link" :disabled="busy" @click="approve(issue)">
+              {{ t("validation.approve") }}
+            </button>
+          </li>
         </template>
       </ul>
-      <ColumnFilters v-if="rows.length > 0" v-model="columnFilters" :columns="filterColumns" />
       <p class="hint list-count">
         <template v-if="filtering">{{ t("list.shown", { shown: filtered.length, total: rows.length }) }}</template>
         <template v-else>{{ t("list.count", rows.length) }}</template>

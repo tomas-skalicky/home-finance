@@ -9,12 +9,13 @@
 import { LISTS, canDeleteListItem, columnNumberToLetter, listItemIssue, sortListItems } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { type Filters, describeColumn, matchesFilters } from "../columnFilters";
+import { activeFilters, describeColumn, matchesFilters } from "../columnFilters";
 import ColumnFilters from "../components/ColumnFilters.vue";
 import Pager from "../components/Pager.vue";
 import SessionError from "../components/SessionError.vue";
 import { type NamedRange, SheetsApiError, a1Range, batchUpdate, getFormulas, getNamedRanges, getValues, setValues } from "../google/sheets";
 import { usePagination } from "../pagination";
+import { useStoredFilters } from "../storedFilters";
 import { useSession } from "../session";
 
 defineProps<{ title: string }>();
@@ -34,18 +35,17 @@ const cells = ref<string[]>([]);
 // Some cell of the chosen list holds a formula: the list is edited in the sheet, not here.
 const computedList = ref(false);
 const items = computed<Item[]>(() => cells.value.flatMap((value, i) => (value.trim() === "" ? [] : [{ rowNumber: (chosen.value?.firstRow ?? 0) + i, value }])));
-const columnFilters = ref<Filters>({});
-// Only "Položka" (key 0) has a filter.
+const columnFilters = useStoredFilters(computed(() => `${spreadsheet.value?.id}.${LISTS.sheetName}.${chosenName.value}`));
+// Only "Položka" has a filter.
 const filterColumns = computed(() => [
   describeColumn(
-    0,
     t("lists.item"),
     items.value.map((item) => item.value),
   ),
 ]);
-const filtered = computed(() => items.value.filter((item) => matchesFilters(columnFilters.value, () => item.value)));
+const applied = computed(() => activeFilters(columnFilters.value, filterColumns.value));
+const filtered = computed(() => items.value.filter((item) => matchesFilters(applied.value, () => item.value)));
 const pagination = usePagination(filtered);
-watch(chosenName, () => (columnFilters.value = {}));
 watch(columnFilters, () => pagination.goLast());
 
 const problem = ref<string | null>(null);
@@ -307,7 +307,7 @@ watch(
 
       <ColumnFilters v-if="items.length > 0" :key="chosenName" v-model="columnFilters" :columns="filterColumns" />
       <p class="hint list-count">
-        {{ Object.keys(columnFilters).length > 0 ? t("list.shown", { shown: filtered.length, total: items.length }) : t("lists.count", items.length) }}
+        {{ applied.length > 0 ? t("list.shown", { shown: filtered.length, total: items.length }) : t("lists.count", items.length) }}
       </p>
       <p v-if="items.length > 0 && filtered.length === 0" class="hint">{{ t("list.noMatch") }}</p>
       <div v-if="filtered.length > 0" class="table-wrap">

@@ -70,6 +70,8 @@ export default {
     ok: "všechny řádky odpovídají pravidlům.",
     problems: "žádný řádek s chybou | {n} řádek s chybou | {n} řádky s chybou | {n} řádků s chybou",
     onlyInvalid: "Jen řádky s chybou",
+    approve: "Schválit výjimku",
+    approved: "Výjimka schválena: {document}, „{value}“.",
     rowIssue: "Řádek {row}: {issue}",
     issue: {
       notAllowed: "{header}: „{value}“ není povolená hodnota (povoleno: {allowed}).",
@@ -317,7 +319,11 @@ export default {
   },
   filters: {
     title: "Filtry sloupců",
-    titleActive: "Filtry sloupců ({count})",
+    add: "Přidat filtr",
+    pick: "vyberte sloupec",
+    applied: "Použité filtry",
+    remove: "Zrušit filtr {column}",
+    chipText: "{column} obsahuje „{text}“",
     clear: "Zrušit filtry",
     enter: "Použije se po stisknutí Enter.",
     mode: "Způsob filtrování",

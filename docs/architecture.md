@@ -115,8 +115,8 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 |---|---|---|
 | All records | The spreadsheet | Read fresh on every screen; never cached |
 | Templates of recurring items | Sheet "Opakované položky" in the same spreadsheet | Created by the app, read by the daily recording ([ADR-0013](adr/0013-templates-for-recurring-items.md)) |
-| Overdue alerts | Sheet "Opakované položky", columns "Upozornit", "E-mail nájemce", "Tolerance (dny)", "Upozorněno za období" | A flag on a receivable's template; written by the app, read by the daily check ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
-| Tenants' e-mail addresses | Sheet "Opakované položky", column "E-mail nájemce" | One per receivable template ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md), [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
+| Overdue alerts | Sheet "Opakované položky", columns "Upozornit", "E-mail dlužníka", "Tolerance (dny)", "Upozorněno za období" | A flag on a receivable's template; written by the app, read by the daily check ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
+| Tenants' e-mail addresses | Sheet "Opakované položky", column "E-mail dlužníka" | One per receivable template ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md), [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
 | Rejected alert proposals | Sheet "Upozornění", rows with "Stav" "zamítnuto" | Created by the app when the first proposal is rejected ([ADR-0012](adr/0012-rejected-alert-proposals.md)) |
 | Old alert definitions | Sheet "Upozornění", rows without "Stav" "zamítnuto" | Only in spreadsheets from before ADR-0014; reported by the daily check until "Převést do šablon" moves them |
 | Dropdown lists | Sheet "Seznamy", one named range (`bereich__…`) per list | Edited by the app through the named ranges |

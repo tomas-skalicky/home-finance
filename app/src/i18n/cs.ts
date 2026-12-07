@@ -164,7 +164,7 @@ export default {
     notFound: "nenalezeno",
     savedTitle: "Uložená upozornění",
     savedHint:
-      "Každé upozornění je v řádku šablony pohledávky v listu „Opakované položky“ (sloupce „Upozornit“, „E-mail nájemce“, „Tolerance (dny)“ a „Upozorněno za období“).",
+      "Každé upozornění je v řádku šablony pohledávky v listu „Opakované položky“ (sloupce „Upozornit“, „E-mail dlužníka“, „Tolerance (dny)“ a „Upozorněno za období“).",
     legacyTitle: "Upozornění k převodu do šablon",
     legacyHint:
       "Tato upozornění jsou ještě v listu „Upozornění“. Denní kontrola je nehlídá, dokud je nepřevedete. „Převést do šablon“ je zapíše do šablon pohledávek v „Opakované položky“ (chybějící šablony vytvoří, bez pevné částky) a jejich řádky z listu „Upozornění“ smaže. Zamítnuté návrhy zůstanou.",
@@ -197,7 +197,7 @@ export default {
       active: "Zapnuto (denní kontrola ho hlídá)",
       templateHint: "Upozornění se uloží do šablony pohledávky v „Opakované položky“. Když šablona chybí, vytvoří se (bez pevné částky).",
       counterparty: "Odběratel (nájemce)",
-      tenantEmail: "E-mail nájemce",
+      tenantEmail: "E-mail dlužníka",
       tenantEmailHint: "Na tuto adresu připraví denní kontrola koncept připomenutí. Prázdné: koncept se nevytvoří.",
       itemSubtype: "Typ pohledávky",
       lastAlertedPeriod: "Upozorněno za období",
@@ -223,8 +223,8 @@ export default {
     },
     period: { monthly: "měsíčně", quarterly: "čtvrtletně", yearly: "ročně" },
     email: {
-      ok: "E-mail nájemce: {email}",
-      missing: "E-mail nájemce chybí. Koncept e-mailu nájemci se nevytvoří.",
+      ok: "E-mail dlužníka: {email}",
+      missing: "E-mail dlužníka chybí. Koncept e-mailu dlužníkovi se nevytvoří.",
     },
     save: "Uložit vybrané ({n})",
     saved: "Uloženo: {n}",
@@ -315,6 +315,19 @@ export default {
         noAmount: "Zásoby a majetek, řádek {row}: chybí peněžní suma, nebo to není číslo.",
       },
     },
+  },
+  filters: {
+    title: "Filtry sloupců",
+    titleActive: "Filtry sloupců ({count})",
+    clear: "Zrušit filtry",
+    enter: "Použije se po stisknutí Enter.",
+    mode: "Způsob filtrování",
+    range: "Rozmezí",
+    exact: "Přesně",
+    value: "Hodnota",
+    from: "Od",
+    to: "Do",
+    noOption: "Žádná hodnota neodpovídá.",
   },
   list: {
     filter: "Hledat",

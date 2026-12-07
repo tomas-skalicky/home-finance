@@ -88,7 +88,23 @@ When Google rejects the token (HTTP 401), the app signs the owner out and says w
 
 ### SCN-LIST: Browse and search a sheet
 
-"Příjmy a výdaje" and "Pohledávky a závazky" are shown from their header row down, every column the sheet has, read fresh each time. Search matches any cell, ignoring case. Code: [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+"Příjmy a výdaje" and "Pohledávky a závazky" are shown from their header row down, read fresh each time, with the columns of SCN-LIST-COLUMNS. Search matches any shown cell, ignoring case. Code: [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+
+### SCN-LIST-COLUMNS: Only the columns of the records
+
+A list shows only what belongs to its records. The table ends at the first column with neither a header nor a value (a spacer): checks of the whole sheet (e.g. of the ordering) and legends to the right of it are not shown, searched or offered in the row form. A column of the table that is empty in every row is not shown either; the row form still has it. Code: [`columnFilters.ts`](../app/src/columnFilters.ts).
+
+### SCN-COLUMN-FILTER: Filter by columns
+
+"Filtry sloupců" has a field for every shown column, "#" included, in the lists of records (any other sheet too) and of the "Seznamy" items. Filters combine with each other and with the search; "Zrušit filtry" removes them.
+
+| Column | Field | Applied |
+|---|---|---|
+| Every filled cell is a date, or a number | "Rozmezí" (from and/or to, ends included) or "Přesně" | While typing |
+| Otherwise, up to 100 distinct values | A dropdown that narrows to the values containing what is typed; picking one keeps the rows with that value | On picking |
+| Otherwise, more than 100 distinct values | A text matched anywhere in the cell, ignoring case | After Enter |
+
+Code: [`components/ColumnFilters.vue`](../app/src/components/ColumnFilters.vue), [`columnFilters.ts`](../app/src/columnFilters.ts).
 
 ### SCN-PAGINATION: Pages of a list
 
@@ -453,13 +469,13 @@ stateDiagram-v2
 | Column | Meaning |
 |---|---|
 | Upozornit | "ano": on; "ne": switched off; empty: not decided yet |
-| E-mail nájemce | The tenant's address for the reminder draft; empty: no draft |
+| E-mail dlužníka | The tenant's address for the reminder draft; empty: no draft. A column still headed "E-mail nájemce", its former name, is read the same |
 | Tolerance (dny) | Grace days, 0–60; empty means 5 |
 | Upozorněno za období | The period alerted last, as text ("2026-04", "2026-Q2", "2026") |
 
 The alert's other values are the template's: tenant, receivable type, properties, amount (empty: the alert names no amount), repetition, due day and month, note. The columns are optional: a sheet without them still has templates, and no alerts. A new sheet gets them in its header row; an older one gets the missing ones at the end of its header row as soon as a template with alert values is saved. A template without a decision leaves the alert cells empty.
 
-**Only a receivable is alerted.** The daily check takes a template only when it is a "Pohledávka", "Aktivní" "ano" and "Upozornit" "ano". A liability is never alerted, even with "ano" typed into its cell: it is read and written without alert values. The template form shows the part "Upozornění na platbu po splatnosti" only for a receivable: "Upozornit, když platba nepřijde", and when ticked, "E-mail nájemce", "Tolerance (dny)" and "Upozorněno za období", checked as in SCN-ALERT-ADD. Unticking a saved alert switches it off ("ne"); unticking an undecided one leaves it undecided. The templates page marks a template "upozornění zapnuto" or "upozornění vypnuto". Code: [`alertDefinitions`, `readTemplates`, `templateToSheetRow`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
+**Only a receivable is alerted.** The daily check takes a template only when it is a "Pohledávka", "Aktivní" "ano" and "Upozornit" "ano". A liability is never alerted, even with "ano" typed into its cell: it is read and written without alert values. The template form shows the part "Upozornění na platbu po splatnosti" only for a receivable: "Upozornit, když platba nepřijde", and when ticked, "E-mail dlužníka", "Tolerance (dny)" and "Upozorněno za období", checked as in SCN-ALERT-ADD. Unticking a saved alert switches it off ("ne"); unticking an undecided one leaves it undecided. The templates page marks a template "upozornění zapnuto" or "upozornění vypnuto". Code: [`alertDefinitions`, `readTemplates`, `templateToSheetRow`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
@@ -526,7 +542,7 @@ flowchart TD
     fill --> del[Delete the definition's row,<br/>if it still holds the same item]
 ```
 
-An alerted period of another repetition than the template's is dropped. The alert columns are added to an older "Opakované položky" first. Rows are deleted from the bottom up; rejected proposals stay. The page then says "Převedeno do šablon: n." and, per definition, whether a template was created (check its kind and payment side) or flagged, and which values differed. If a row changed meanwhile, the migration stops and says so; the rest can be migrated after a reload. A sheet "Upozornění" that lacks a column ("E-mail nájemce", ADR-0010) is reported first, and "Doplnit chybějící sloupce" adds it, so its rows can be read. Code: [`migrateDefinition`](../packages/rules/src/templates.ts), `migrateDefinitions` in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts).
+An alerted period of another repetition than the template's is dropped. The alert columns are added to an older "Opakované položky" first. Rows are deleted from the bottom up; rejected proposals stay. The page then says "Převedeno do šablon: n." and, per definition, whether a template was created (check its kind and payment side) or flagged, and which values differed. If a row changed meanwhile, the migration stops and says so; the rest can be migrated after a reload. A sheet "Upozornění" that lacks a column ("E-mail dlužníka", ADR-0010) is reported first, and "Doplnit chybějící sloupce" adds it, so its rows can be read. Code: [`migrateDefinition`](../packages/rules/src/templates.ts), `migrateDefinitions` in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts).
 
 ### SCN-OVERDUE-CHECK: Decide whether a receivable is overdue
 
@@ -561,7 +577,7 @@ sequenceDiagram
     S->>Sh: read "Opakované položky", "Pohledávky a závazky"
     loop each alerted receivable template that is overdue
         S->>N: alert (tenant, period, due date, days, row)
-        alt the template's "E-mail nájemce" is an e-mail address
+        alt the template's "E-mail dlužníka" is an e-mail address
             S->>G: create draft reminder (never sent)
             S->>N: notice with a link to the draft
         end
@@ -569,7 +585,7 @@ sequenceDiagram
     end
 ```
 
-The tenant's address comes from the template's column "E-mail nájemce"; an empty or malformed one makes no draft, and the owner's alert names the sheet and column to fix ("v listu „Opakované položky“ ve sloupci „E-mail nájemce“…"). Definitions left in "Upozornění" are not checked; the owner is told every day until they are migrated, and migrated templates are checked meanwhile. Without "Opakované položky", without any alert column, or without an alerted template, nothing is checked. If some alert columns exist but not all, or another sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
+The tenant's address comes from the template's column "E-mail dlužníka"; an empty or malformed one makes no draft, and the owner's alert names the sheet and column to fix ("v listu „Opakované položky“ ve sloupci „E-mail dlužníka“…"). Definitions left in "Upozornění" are not checked; the owner is told every day until they are migrated, and migrated templates are checked meanwhile. Without "Opakované položky", without any alert column, or without an alerted template, nothing is checked. If some alert columns exist but not all, or another sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 

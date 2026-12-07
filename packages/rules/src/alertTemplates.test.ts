@@ -84,7 +84,7 @@ describe("the alert columns of Opakované položky", () => {
     const saved = template({ alert: "off", graceDays: 7, lastAlertedPeriod: "2026-04", rowNumber: 2 });
     const row = templateToSheetRow(header, saved)!;
     expect(row[header.indexOf("Upozornit")]).toBe("ne");
-    expect(row[header.indexOf("E-mail nájemce")]).toBe("najemce.a@example.com");
+    expect(row[header.indexOf("E-mail dlužníka")]).toBe("najemce.a@example.com");
     expect(row[header.indexOf("Tolerance (dny)")]).toBe(7);
     expect(readTemplates(header, [row])).toEqual({ ok: true, templates: [saved], missingAlertHeaders: [] });
   });
@@ -93,7 +93,7 @@ describe("the alert columns of Opakované položky", () => {
     const row = templateToSheetRow(LEGACY_HEADER, template())!;
     expect(row).toHaveLength(LEGACY_HEADER.length);
     const read = readTemplates(LEGACY_HEADER, [row]);
-    expect(read).toMatchObject({ ok: true, missingAlertHeaders: ["Upozornit", "E-mail nájemce", "Tolerance (dny)", "Upozorněno za období"] });
+    expect(read).toMatchObject({ ok: true, missingAlertHeaders: ["Upozornit", "E-mail dlužníka", "Tolerance (dny)", "Upozorněno za období"] });
     expect(read.ok && read.templates[0]).toMatchObject({ alert: "undecided", tenantEmail: "", graceDays: 5, lastAlertedPeriod: "" });
   });
 
@@ -127,7 +127,7 @@ describe("the alert columns of Opakované položky", () => {
     const liability = template({ itemType: "Závazek", itemSubtype: "Energie", counterparty: "Energie s.r.o.", alert: "on", lastAlertedPeriod: "2026-04" });
     const row = templateToSheetRow(TEMPLATE_HEADER_ROW, liability)!;
     expect(row[TEMPLATE_HEADER_ROW.indexOf("Upozornit")]).toBe("");
-    expect(row[TEMPLATE_HEADER_ROW.indexOf("E-mail nájemce")]).toBe("");
+    expect(row[TEMPLATE_HEADER_ROW.indexOf("E-mail dlužníka")]).toBe("");
     row[TEMPLATE_HEADER_ROW.indexOf("Upozornit")] = "ano";
     expect(readTemplates(TEMPLATE_HEADER_ROW, [row])).toMatchObject({ ok: true, templates: [{ alert: "undecided", tenantEmail: "" }] });
   });
@@ -300,5 +300,15 @@ describe("proposeTemplateAlerts", () => {
     ];
     const proposals = proposeTemplateAlerts({ rows: series("Nájemce A"), templates, defaultSubtype: "Nájemné" });
     expect(proposals).toMatchObject([{ counterparty: "Nájemce A", itemSubtype: "Nájemné", tenantEmail: "a@example.com", templateRowNumber: null }]);
+  });
+});
+
+// covers: SCN-ALERT-TEMPLATE
+describe('the former header "E-mail nájemce"', () => {
+  it('is still read and written as "E-mail dlužníka"', () => {
+    const header = TEMPLATE_HEADER_ROW.map((h) => (h === "E-mail dlužníka" ? "E-mail nájemce" : h));
+    const row = templateToSheetRow(header, template())!;
+    expect(row[header.indexOf("E-mail nájemce")]).toBe("najemce.a@example.com");
+    expect(readTemplates(header, [row])).toMatchObject({ ok: true, missingAlertHeaders: [], templates: [{ tenantEmail: "najemce.a@example.com" }] });
   });
 });

@@ -19,7 +19,7 @@ const TEMPLATES_HEADER = [
   "Popis transakce",
   "Poznámka",
   "Upozornit",
-  "E-mail nájemce",
+  "E-mail dlužníka",
   "Tolerance (dny)",
   "Upozorněno za období",
 ];

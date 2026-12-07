@@ -59,7 +59,7 @@ describe("overdue e-mails", () => {
   it("says when the receivable is not recorded and no e-mail address is known", () => {
     const body = ownerAlert(definition, { ...result, row: null }, { tenantEmail: null, spreadsheetUrl: "u" }).body;
     expect(body).toContain("chybí, takže úhradu nelze ověřit");
-    expect(body).toContain("v listu „Opakované položky“ ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
+    expect(body).toContain("v listu „Opakované položky“ ve sloupci „E-mail dlužníka“ chybí jeho platná e-mailová adresa");
   });
 
   // covers: SCN-ALERT-MIGRATE

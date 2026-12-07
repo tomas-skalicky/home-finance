@@ -2,7 +2,7 @@
 // receivable (ADR-0014): for every active receivable template in "Opakované položky" with
 // "Upozornit" "ano" whose receivable is past due date + grace days and not paid (or not recorded):
 //   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and ADR-0008),
-//   2. creates a Gmail draft to the tenant (address: the template's column "E-mail nájemce",
+//   2. creates a Gmail draft to the tenant (address: the template's column "E-mail dlužníka",
 //      ADR-0010), never sent automatically,
 //   3. notifies the owner separately about that draft,
 //   4. writes the period into the template's "Upozorněno za období", so each period is alerted once.

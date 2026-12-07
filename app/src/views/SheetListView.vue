@@ -34,6 +34,8 @@ import {
 } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import { type Filters, describeColumn, matchesFilters, tableWidth } from "../columnFilters";
+import ColumnFilters from "../components/ColumnFilters.vue";
 import Pager from "../components/Pager.vue";
 import RowForm, { type EditTarget, type Prefill, type RepeatSource } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
@@ -63,6 +65,9 @@ const rows = ref<Row[]>([]);
 const loaded = ref(false);
 const problem = ref<string | null>(null);
 const filter = ref("");
+const columnFilters = ref<Filters>({});
+// The columns of the records' table; what stands right of it is not part of any record.
+const width = ref(0);
 const onlyInvalid = ref(false);
 const validation = ref(new Map<number, RowIssue[]>());
 const sheetId = ref<number | null>(null);
@@ -88,12 +93,31 @@ const canPay = (row: Row) => paidColumn.value !== null && !parsePaid(row.cells[p
 
 const invalidCount = computed(() => [...validation.value.values()].filter((issues) => issues.length > 0).length);
 
+// Columns of the table with a value in some row; empty ones are not shown (SCN-LIST-COLUMNS).
+const shownColumns = computed(() => Array.from({ length: width.value }, (_, c) => c).filter((c) => rows.value.some((row) => row.cells[c]!.trim() !== "")));
+// The "#" column is filtered like any other, under the key -1.
+const cellOf = (row: Row, key: number) => (key === -1 ? String(row.rowNumber) : (row.cells[key] ?? ""));
+const filterColumns = computed(() =>
+  [-1, ...shownColumns.value].map((key) => {
+    const header = key === -1 ? "#" : headers.value[key]!;
+    // Two columns of one name (income and expense amounts) are told apart by their letter.
+    const repeated = shownColumns.value.filter((c) => headers.value[c] === header).length > 1;
+    return describeColumn(
+      key,
+      repeated ? `${header} (${columnNumberToLetter(key + 1)})` : header,
+      rows.value.map((row) => cellOf(row, key)),
+    );
+  }),
+);
+const filtering = computed(() => filter.value.trim() !== "" || onlyInvalid.value || Object.keys(columnFilters.value).length > 0);
+
 const filtered = computed(() => {
   const needle = filter.value.trim().toLocaleLowerCase();
   return rows.value.filter(
     (row) =>
       (!onlyInvalid.value || (validation.value.get(row.rowNumber)?.length ?? 0) > 0) &&
-      (!needle || row.cells.some((cell) => cell.toLocaleLowerCase().includes(needle))),
+      (!needle || shownColumns.value.some((c) => row.cells[c]!.toLocaleLowerCase().includes(needle))) &&
+      matchesFilters(columnFilters.value, (key) => cellOf(row, key)),
   );
 });
 const pagination = usePagination(filtered);
@@ -111,7 +135,7 @@ const numericColumns = computed(() => {
   return numeric;
 });
 // A new search starts again at the newest matches.
-watch([filter, onlyInvalid], () => pagination.goLast());
+watch([filter, onlyInvalid, columnFilters], () => pagination.goLast());
 
 function issueText(issue: RowIssue): string {
   switch (issue.kind) {
@@ -154,12 +178,15 @@ function load() {
       problem.value = t("list.missingHeaders", { sheet: sheetName, headers: lookup.missingHeaders.join(", ") });
       return;
     }
-    const width = Math.max(headerRow.length, ...dataRows.map((r) => r.length));
-    headerTexts.value = Array.from({ length: width }, (_, i) => normalizeHeader(headerRow[i]));
+    const sheetWidth = Math.max(headerRow.length, ...dataRows.map((r) => r.length));
+    const texts = Array.from({ length: sheetWidth }, (_, i) => normalizeHeader(headerRow[i]));
+    width.value = tableWidth(texts, dataRows);
+    // Without a header the row form leaves a column out, so nothing beyond the table is edited.
+    headerTexts.value = texts.map((text, i) => (i < width.value ? text : ""));
     headers.value = headerTexts.value.map((text, i) => text || columnNumberToLetter(i + 1));
     rows.value = dataRows
-      .map((r, i) => ({ rowNumber: headerRowNumber + 1 + i, cells: Array.from({ length: width }, (_, c) => String(r[c] ?? "")) }))
-      .filter((r) => r.cells.some((cell) => cell.trim() !== ""));
+      .map((r, i) => ({ rowNumber: headerRowNumber + 1 + i, cells: Array.from({ length: sheetWidth }, (_, c) => String(r[c] ?? "")) }))
+      .filter((r) => r.cells.slice(0, width.value).some((cell) => cell.trim() !== ""));
     loaded.value = true;
 
     const info = await withToken((accessToken) => getSheetInfo(accessToken, id, sheetName, headerRowNumber + 1));
@@ -365,6 +392,7 @@ watch(
     closeForms();
     status.value = null;
     filter.value = "";
+    columnFilters.value = {};
     onlyInvalid.value = false;
     pagination.goLast();
     void load();
@@ -446,7 +474,14 @@ watch(
     />
     <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
       <p>{{ t("list.confirmDelete", { row: confirmDelete.rowNumber }) }}</p>
-      <p class="hint">{{ confirmDelete.cells.filter((c) => c.trim()).join(" · ") }}</p>
+      <p class="hint">
+        {{
+          confirmDelete.cells
+            .slice(0, width)
+            .filter((c) => c.trim())
+            .join(" · ")
+        }}
+      </p>
       <p class="actions">
         <button type="button" class="danger" :disabled="busy" @click="doDelete">{{ t("list.delete") }}</button>
         <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
@@ -468,8 +503,9 @@ watch(
           <label class="choice"><input v-model="onlyInvalid" type="checkbox" /> {{ t("validation.onlyInvalid") }}</label>
         </template>
       </section>
+      <ColumnFilters v-if="rows.length > 0" v-model="columnFilters" :columns="filterColumns" />
       <p class="hint list-count">
-        <template v-if="filter.trim() || onlyInvalid">{{ t("list.shown", { shown: filtered.length, total: rows.length }) }}</template>
+        <template v-if="filtering">{{ t("list.shown", { shown: filtered.length, total: rows.length }) }}</template>
         <template v-else>{{ t("list.count", rows.length) }}</template>
       </p>
       <p v-if="rows.length === 0" class="hint">{{ t("list.empty") }}</p>
@@ -479,7 +515,7 @@ watch(
           <thead>
             <tr>
               <th scope="col">#</th>
-              <th v-for="(header, i) in headers" :key="i" scope="col" :class="{ num: numericColumns.has(i) }">{{ header }}</th>
+              <th v-for="i in shownColumns" :key="i" scope="col" :class="{ num: numericColumns.has(i) }">{{ headers[i] }}</th>
               <th v-if="sheet" scope="col">{{ t("validation.column") }}</th>
               <th scope="col" class="row-actions">{{ t("list.actions") }}</th>
             </tr>
@@ -487,7 +523,7 @@ watch(
           <tbody>
             <tr v-for="row in pagination.visible.value" :key="row.rowNumber" :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0 }">
               <td class="row-num">{{ row.rowNumber }}</td>
-              <td v-for="(cell, c) in row.cells" :key="c" :class="{ num: numericColumns.has(c) }">{{ cell }}</td>
+              <td v-for="c in shownColumns" :key="c" :class="{ num: numericColumns.has(c) }">{{ row.cells[c] }}</td>
               <td v-if="sheet" class="issues">
                 <span v-if="(validation.get(row.rowNumber)?.length ?? 0) === 0" class="ok" :aria-label="t('validation.rowOk')">✓</span>
                 <ul v-else>

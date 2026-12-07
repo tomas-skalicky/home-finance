@@ -218,7 +218,7 @@ describe("definitions sheet", () => {
   });
 
   it("puts each value under its header, also in a sheet with moved or added columns", () => {
-    const moved = ["Poznámka", ...ALERT_HEADER_ROW.filter((h) => h !== "Poznámka" && h !== "E-mail nájemce"), "Vlastní sloupec", "E-mail nájemce"];
+    const moved = ["Poznámka", ...ALERT_HEADER_ROW.filter((h) => h !== "Poznámka" && h !== "E-mail dlužníka"), "Vlastní sloupec", "E-mail dlužníka"];
     const row = definitionToSheetRow(moved, { ...definition, note: "pozn." })!;
     expect(row[0]).toBe("pozn.");
     expect(row[moved.indexOf("Vlastní sloupec")]).toBe("");
@@ -228,9 +228,9 @@ describe("definitions sheet", () => {
   });
 
   it("keeps the tenant's e-mail address in its own column, which an older sheet lacks", () => {
-    expect(ALERT_HEADER_ROW.slice(0, 4)).toEqual(["Aktivní", "Odběratel", "E-mail nájemce", "Typ pohledávky"]);
-    const older = ALERT_HEADER_ROW.filter((h) => h !== "E-mail nájemce");
-    expect(readDefinitions(older, [])).toEqual({ ok: false, missingHeaders: ["E-mail nájemce"] });
+    expect(ALERT_HEADER_ROW.slice(0, 4)).toEqual(["Aktivní", "Odběratel", "E-mail dlužníka", "Typ pohledávky"]);
+    const older = ALERT_HEADER_ROW.filter((h) => h !== "E-mail dlužníka");
+    expect(readDefinitions(older, [])).toEqual({ ok: false, missingHeaders: ["E-mail dlužníka"] });
   });
 });
 

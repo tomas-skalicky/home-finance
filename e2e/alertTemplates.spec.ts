@@ -32,7 +32,7 @@ const rentTemplate = (tenant: string, amount: number, dueDay: number) => [
 const ALERTS_HEADER = [
   "Aktivní",
   "Odběratel",
-  "E-mail nájemce",
+  "E-mail dlužníka",
   "Typ pohledávky",
   "Částka",
   "Opakování",
@@ -87,7 +87,7 @@ test("moves the definitions of the old Upozornění onto templates, keeping the 
   // The alert columns are added at the end of the older header row; no property column is needed.
   expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(NO_PROPERTY_HEADER);
   const b = sheets.row(demoId, "Opakované položky", 2);
-  expect([oldCell(b, "Částka"), oldCell(b, "Pevná částka"), oldCell(b, "Upozornit"), oldCell(b, "E-mail nájemce"), oldCell(b, "Tolerance (dny)")]).toEqual([
+  expect([oldCell(b, "Částka"), oldCell(b, "Pevná částka"), oldCell(b, "Upozornit"), oldCell(b, "E-mail dlužníka"), oldCell(b, "Tolerance (dny)")]).toEqual([
     12500,
     "ano",
     "ano",
@@ -125,16 +125,16 @@ test("turns the alert on in the template form, only for a receivable", async ({ 
   await page.locator("table.templates tbody tr").getByRole("button", { name: "Upravit" }).click();
   await expect(page.getByRole("heading", { name: "Upozornění na platbu po splatnosti" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Upozornit, když platba nepřijde" }).check();
-  await templateField(page, "E-mail nájemce").fill("najemce.a(at)example.com");
+  await templateField(page, "E-mail dlužníka").fill("najemce.a(at)example.com");
   await templateField(page, "Tolerance (dny)").fill("3");
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Zadejte e-mailovou adresu, například najemce@example.com, nebo pole nechte prázdné.")).toBeVisible();
-  await templateField(page, "E-mail nájemce").fill("najemce.a@example.com");
+  await templateField(page, "E-mail dlužníka").fill("najemce.a@example.com");
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Šablona pro Nájemce A (demo) byla uložena.")).toBeVisible();
   await expect(page.locator("table.templates tbody tr")).toContainText("upozornění zapnuto");
   const row = sheets.row(demoId, "Opakované položky", 2);
-  expect([cell(row, "Upozornit"), cell(row, "E-mail nájemce"), cell(row, "Tolerance (dny)")]).toEqual(["ano", "najemce.a@example.com", 3]);
+  expect([cell(row, "Upozornit"), cell(row, "E-mail dlužníka"), cell(row, "Tolerance (dny)")]).toEqual(["ano", "najemce.a@example.com", 3]);
 
   // A liability's template has no alert part.
   await page.getByRole("button", { name: "Přidat šablonu" }).click();

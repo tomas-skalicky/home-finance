@@ -26,7 +26,7 @@ test("adds an alert with every field, checking the values first", async ({ page,
   await expect(form(page).getByRole("heading")).toHaveText("Nové upozornění");
 
   await field(page, "Odběratel (nájemce)").fill("Nájemce C (demo)");
-  await field(page, "E-mail nájemce").fill("najemce.c(at)example.com");
+  await field(page, "E-mail dlužníka").fill("najemce.c(at)example.com");
   await field(page, "Typ pohledávky").fill("Služby");
   await field(page, "Částka").fill("1 500,50");
   await field(page, "Opakování").selectOption("quarterly");
@@ -42,7 +42,7 @@ test("adds an alert with every field, checking the values first", async ({ page,
     "Zadejte období jako 2026-Q2, nebo pole nechte prázdné.",
   ]);
 
-  await field(page, "E-mail nájemce").fill("najemce.c@example.com");
+  await field(page, "E-mail dlužníka").fill("najemce.c@example.com");
   await field(page, "Měsíc splatnosti (1–12)").fill("1");
   await field(page, "Upozorněno za období").fill("2026-Q1");
   await form(page).getByRole("checkbox").uncheck();
@@ -74,7 +74,7 @@ test("adds an alert with every field, checking the values first", async ({ page,
   ]);
   const card = page.locator(".cards li").filter({ hasText: "Nájemce C (demo)" });
   await expect(card).toContainText("vypnuto");
-  await expect(card).toContainText("E-mail nájemce: najemce.c@example.com");
+  await expect(card).toContainText("E-mail dlužníka: najemce.c@example.com");
 });
 
 // covers: SCN-ALERT-ADD
@@ -115,7 +115,7 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
   await expect(form(page).getByRole("heading")).toHaveText("Úprava upozornění: Nájemce A (demo)");
   await expect(field(page, "Den splatnosti")).toHaveValue("15");
   await field(page, "Částka").fill("16000");
-  await field(page, "E-mail nájemce").fill("novy.najemce@example.com");
+  await field(page, "E-mail dlužníka").fill("novy.najemce@example.com");
   await field(page, "Tolerance (dny)").fill("12");
   await field(page, "Upozorněno za období").fill("2026-03");
   await field(page, "Poznámka").fill("nová nájemní smlouva");
@@ -125,7 +125,7 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
   // The template's row: the amount and note are the template's, the rest the alert's.
   const row = sheets.row(demoId, "Opakované položky", 2);
   const at = (header: string) => row[(TEMPLATE_HEADER_ROW as readonly string[]).indexOf(header)];
-  expect(["Částka", "Poznámka", "Upozornit", "E-mail nájemce", "Tolerance (dny)", "Upozorněno za období"].map(at)).toEqual([
+  expect(["Částka", "Poznámka", "Upozornit", "E-mail dlužníka", "Tolerance (dny)", "Upozorněno za období"].map(at)).toEqual([
     16000,
     "nová nájemní smlouva",
     "ano",

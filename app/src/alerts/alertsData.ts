@@ -93,7 +93,7 @@ export async function loadTenants(withToken: Call, spreadsheetId: string): Promi
   }
 }
 
-// Adds missing headers at the end of the header row of "Upozornění", e.g. "E-mail nájemce" in a
+// Adds missing headers at the end of the header row of "Upozornění", e.g. "E-mail dlužníka" in a
 // sheet made before ADR-0010. Existing columns stay where they are; columns are found by header.
 // Returns the new header row.
 export async function addMissingHeaders(withToken: Call, spreadsheetId: string, header: string[], missing: string[]): Promise<string[]> {

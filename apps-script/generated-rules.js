@@ -92,6 +92,7 @@ var HomeFinanceRules = (() => {
     formatDateCs: () => formatDateCs,
     fromSheetsSerial: () => fromSheetsSerial,
     guessPaymentMapping: () => guessPaymentMapping,
+    headerKey: () => headerKey,
     incomeExpensesChanges: () => incomeExpensesChanges,
     isAlertable: () => isAlertable,
     isCheckHeader: () => isCheckHeader,
@@ -178,8 +179,13 @@ var HomeFinanceRules = (() => {
   function normalizeHeader(value) {
     return String(value ?? "").replace(/\s+/g, " ").trim();
   }
+  var RENAMED_HEADERS = { "E-mail nájemce": "E-mail dlužníka" };
+  function headerKey(value) {
+    const text = normalizeHeader(value);
+    return RENAMED_HEADERS[text] ?? text;
+  }
   function findColumns(headerRow, headersByKey) {
-    const normalized = headerRow.map(normalizeHeader);
+    const normalized = headerRow.map(headerKey);
     const columns = {};
     const missingHeaders = [];
     for (const key of Object.keys(headersByKey)) {
@@ -193,7 +199,7 @@ var HomeFinanceRules = (() => {
     return missingHeaders.length > 0 ? { ok: false, missingHeaders } : { ok: true, columns };
   }
   function findOptionalColumn(headerRow, header) {
-    const index = headerRow.map(normalizeHeader).indexOf(normalizeHeader(header));
+    const index = headerRow.map(headerKey).indexOf(normalizeHeader(header));
     return index === -1 ? null : index;
   }
   var CHECK_WORDS = ["stav", "stavu", "status", "check", "kontrola", "kontroly", "kontrolu", "chyba", "chyby", "ověření", "overenie"];
@@ -345,7 +351,7 @@ var HomeFinanceRules = (() => {
       active: "Aktivní",
       counterparty: "Odběratel",
       // The tenant's address for the reminder draft (ADR-0010). May be empty: then no draft is made.
-      tenantEmail: "E-mail nájemce",
+      tenantEmail: "E-mail dlužníka",
       itemSubtype: "Typ pohledávky",
       amount: "Částka",
       period: "Opakování",
@@ -817,7 +823,7 @@ var HomeFinanceRules = (() => {
       // "ano": alert on; "ne": switched off; empty: not decided yet (the item may be proposed).
       alert: "Upozornit",
       // The tenant's address for the reminder draft (ADR-0010). Empty: no draft.
-      tenantEmail: "E-mail nájemce",
+      tenantEmail: "E-mail dlužníka",
       graceDays: "Tolerance (dny)",
       // The period alerted last, e.g. "2026-04", "2026-Q2", "2026"; written as text.
       lastAlertedPeriod: "Upozorněno za období"
@@ -845,7 +851,7 @@ var HomeFinanceRules = (() => {
     return isAlertable(t) ? t : { ...t, alert: "undecided", tenantEmail: "", graceDays: DEFAULT_GRACE_DAYS, lastAlertedPeriod: "" };
   }
   function findAlertColumns(headerRow) {
-    const headers = headerRow.map(normalizeHeader);
+    const headers = headerRow.map(headerKey);
     const columns = {};
     const missingHeaders = [];
     for (const key of TEMPLATE_ALERT_COLUMN_ORDER) {

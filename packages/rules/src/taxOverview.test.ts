@@ -86,7 +86,7 @@ const splitRow = (date: unknown, code: string, property: string, amounts: Amount
 // covers: SCN-TAX-OVERVIEW
 describe("readTaxRows with income and expense amounts in separate groups", () => {
   it("finds both groups, and in each the total, taxable and non-taxable amount", () => {
-    expect(detectAmountColumns(SPLIT_HEADER, SPLIT_GROUPS)).toEqual({
+    expect(detectAmountColumns(SPLIT_HEADER, [SPLIT_GROUPS])).toEqual({
       ok: true,
       amount: { kind: "split", income: { total: [10], taxable: [8], nonTaxable: [9] }, expense: { total: [13], taxable: [11], nonTaxable: [12] } },
     });
@@ -109,7 +109,7 @@ describe("readTaxRows with income and expense amounts in separate groups", () =>
         ["", "", "", "", "", "", "", "", 0, 0, 0, 0, 0, 0],
       ],
       4,
-      SPLIT_GROUPS,
+      [SPLIT_GROUPS],
     );
     expect(result).toEqual({
       ok: true,
@@ -134,7 +134,7 @@ describe("readTaxRows with income and expense amounts in separate groups", () =>
       SPLIT_HEADER,
       [splitRow("31. 12. 2026", "VDZ", "", ["", "", "", 42000, "", 42000]), splitRow("2. 3. 2026", "VD", "", ["", "", "", -400, "", -400])],
       4,
-      SPLIT_GROUPS,
+      [SPLIT_GROUPS],
     );
     expect(result.ok && result.entries.map((e) => e.amount)).toEqual([42000, -400]);
   });
@@ -158,11 +158,43 @@ describe("readTaxRows with income and expense amounts in separate groups", () =>
 
   it("names the group labels when the repeated amount columns cannot be told apart", () => {
     expect(readTaxRows(SPLIT_HEADER, [], 4)).toEqual({ ok: false, missingHeaders: ["Příjem", "Výdaj"] });
-    expect(readTaxRows(SPLIT_HEADER, [], 4, ["", "", "", "", "", "", "", "", "Příjem"])).toEqual({ ok: false, missingHeaders: ["Výdaj"] });
+    expect(readTaxRows(SPLIT_HEADER, [], 4, [["", "", "", "", "", "", "", "", "Příjem"]])).toEqual({ ok: false, missingHeaders: ["Výdaj"] });
   });
 
   it("does not take a title over the table for a group", () => {
-    expect(detectAmountColumns(HEADER, ["Příjmy a výdaje 2026"])).toEqual({ ok: true, amount: { kind: "single", index: 6 } });
+    expect(detectAmountColumns(HEADER, [["Příjmy a výdaje 2026"]])).toEqual({ ok: true, amount: { kind: "single", index: 6 } });
+  });
+
+  it("finds the labels in row 1 over a row of group totals, as the owner's sheet has them", () => {
+    // Row 1: a tax base and its sum, the merged labels and a check; row 2: the sums of the groups and
+    // a status text; row 3: the header.
+    const labels = ["Základ daně", 12345, "", "", "", "", "", "", "Příjem", "", "", "Výdaj", "", "", "", "Kontrola"];
+    const totals = ["", "", "", "", "", "", "", "", 45000, 30000, 75000, -44000, -1000, -45000, "", "V pořádku"];
+    const expected = {
+      ok: true,
+      amount: { kind: "split", income: { total: [10], taxable: [8], nonTaxable: [9] }, expense: { total: [13], taxable: [11], nonTaxable: [12] } },
+    };
+    expect(detectAmountColumns([...SPLIT_HEADER, "", "V pořádku"], [labels, totals])).toEqual(expected);
+    // Totals as text, and an empty row between the labels and the header.
+    expect(detectAmountColumns(SPLIT_HEADER, [labels, totals.map(String), []])).toEqual(expected);
+    const result = readTaxRows(SPLIT_HEADER, [splitRow("5. 1. 2026", "PD", "Byt A", [15000, "", 15000, "", "", ""])], 4, [labels, totals]);
+    expect(result).toMatchObject({ ok: true, entries: [{ rowNumber: 4, bucket: "taxableIncome", amount: 15000 }] });
+  });
+
+  it("takes the group from the nearest row upwards that labels the column", () => {
+    // A title naming both in row 1, the labels in row 2; then a row labelling only the expenses.
+    const title = ["Příjmy a výdaje 2026"];
+    const near = ["", "", "", "", "", "", "", "", "", "", "", "Výdaj"];
+    expect(detectAmountColumns(SPLIT_HEADER, [title, SPLIT_GROUPS])).toMatchObject({ ok: true, amount: { kind: "split" } });
+    expect(detectAmountColumns(SPLIT_HEADER, [["", "", "", "", "", "", "", "", "Příjem"], near])).toMatchObject({
+      ok: true,
+      amount: { income: { total: [10], taxable: [8], nonTaxable: [9] }, expense: { total: [13], taxable: [11], nonTaxable: [12] } },
+    });
+    // Only a title and totals: the repeated amount columns cannot be told apart.
+    expect(detectAmountColumns(SPLIT_HEADER, [title, ["", "", "", "", "", "", "", "", 1, 2, 3, 4, 5, 6]])).toEqual({
+      ok: false,
+      missingHeaders: ["Příjem", "Výdaj"],
+    });
   });
 
   it("turns expenses around in one amount column too when most of them are negative", () => {

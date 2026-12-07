@@ -34,9 +34,9 @@ export type TaxTotals = Record<TaxBucket, number> & {
 };
 
 // Where the amount of a row is. Either one amount column for every row ("Částka"), or the amounts
-// split into an income and an expense group (ADR-0017): a row of group labels "Příjem" and "Výdaj"
-// above the header row, each over its own "Zdanitelná částka", "Nezdanitelná částka" and
-// "Dohromady".
+// split into an income and an expense group (ADR-0017): group labels "Příjem" and "Výdaj" in a row
+// above the header row (ADR-0019: not necessarily the one directly above), each over its own
+// "Zdanitelná částka", "Nezdanitelná částka" and "Dohromady".
 export type AmountColumns = { kind: "single"; index: number } | { kind: "split"; income: AmountGroup; expense: AmountGroup };
 // The amount columns of one group, in the order they are tried: "Dohromady" first, then the taxable
 // and the non-taxable amount.
@@ -70,29 +70,41 @@ export const TAX_EXPENSE_GROUP = "Výdaj";
 const INCOME_BUCKETS: ReadonlySet<TaxBucket> = new Set(["taxableIncome", "nonTaxableIncome"]);
 const NON_TAXABLE_BUCKETS: ReadonlySet<TaxBucket> = new Set(["nonTaxableIncome", "nonTaxableExpenses"]);
 
-// Finds the amount columns. groupRow is the row above the header row; a merged label there is only
-// in its first cell, so it holds for the cells to its right up to the next label. A header with
-// "příjem" or "výdaj" in it is its own label. Returns the missing headers when the amounts cannot be
-// told apart: amount headers that repeat without a group label.
+type Group = "income" | "expense" | null;
+
+function groupOf(label: string): Group {
+  const income = INCOME_GROUP_PATTERN.test(label);
+  const expense = EXPENSE_GROUP_PATTERN.test(label);
+  return income === expense ? null : income ? "income" : "expense";
+}
+
+// The groups a row of labels gives its columns. A merged label is only in its first cell, so it
+// holds for the cells to its right up to the next non-empty cell. Any other cell (a number, a title,
+// "Kontrola") and a label naming both, as a title "Příjmy a výdaje", give no group.
+function labelGroups(row: readonly unknown[], width: number): Group[] {
+  const groups: Group[] = [];
+  let current: Group = null;
+  for (let i = 0; i < width; i++) {
+    const label = normalizeHeader(row[i]);
+    if (label !== "") current = groupOf(label);
+    groups.push(current);
+  }
+  return groups;
+}
+
+// Finds the amount columns. rowsAbove are the rows above the header row, top first (ADR-0019): the
+// group labels may be in any of them, e.g. in row 1 with totals of the groups in row 2 between them
+// and the header. A column takes its group from the nearest row upwards that labels it; a header
+// with "příjem" or "výdaj" in it is its own label. Returns the missing headers when the amounts
+// cannot be told apart: amount headers that repeat without a group label.
 export function detectAmountColumns(
   headerRow: readonly unknown[],
-  groupRow: readonly unknown[] = [],
+  rowsAbove: readonly (readonly unknown[])[] = [],
 ): { ok: true; amount: AmountColumns } | { ok: false; missingHeaders: string[] } {
   const headers = headerRow.map(normalizeHeader);
   const amountIndexes = headers.flatMap((h, i) => (AMOUNT_HEADER_PATTERN.test(h) || TOTAL_AMOUNT_PATTERN.test(h) ? [i] : []));
-  // A label naming both, as a title "Příjmy a výdaje", is no group.
-  const groupOf = (label: string) => {
-    const income = INCOME_GROUP_PATTERN.test(label);
-    const expense = EXPENSE_GROUP_PATTERN.test(label);
-    return income === expense ? null : income ? "income" : "expense";
-  };
-  const groups: ("income" | "expense" | null)[] = [];
-  let current: "income" | "expense" | null = null;
-  headers.forEach((h, i) => {
-    const label = normalizeHeader(groupRow[i]);
-    if (label !== "") current = groupOf(label);
-    groups.push(groupOf(h) ?? current);
-  });
+  const labelRows = [...rowsAbove].reverse().map((row) => labelGroups(row, headers.length));
+  const groups: Group[] = headers.map((h, i) => groupOf(h) ?? labelRows.map((row) => row[i] ?? null).find((g) => g !== null) ?? null);
   const grouped = amountIndexes.filter((i) => groups[i] !== null);
   if (grouped.length > 0) {
     const group = (name: "income" | "expense"): AmountGroup => {
@@ -152,8 +164,8 @@ export type SkippedRow = { rowNumber: number; year: number | null; reason: SkipR
 
 export type TaxRows = { ok: true; entries: TaxEntry[]; skipped: SkippedRow[]; hasPropertyColumn: boolean } | { ok: false; missingHeaders: string[] };
 
-// Reads the rows of "Příjmy a výdaje" (raw values: dates as serial numbers or text). groupRow is the
-// row above the header row, for the split amount layout. Empty rows are ignored; a row that cannot be
+// Reads the rows of "Příjmy a výdaje" (raw values: dates as serial numbers or text). rowsAbove are the
+// rows above the header row, top first, for the group labels of the split amount layout. Empty rows are ignored; a row that cannot be
 // counted is reported instead of guessed.
 //
 // Expenses may be written as positive or as negative amounts. When most of them are negative, the
@@ -163,11 +175,11 @@ export function readTaxRows(
   headerRow: readonly unknown[],
   rows: readonly (readonly unknown[])[],
   firstRowNumber: number,
-  groupRow: readonly unknown[] = [],
+  rowsAbove: readonly (readonly unknown[])[] = [],
 ): TaxRows {
   const lookup = findColumns(headerRow, { taxCategoryCode: INCOME_EXPENSES.headers.taxCategoryCode });
   const date = detectPaymentDateColumn(headerRow);
-  const amount = detectAmountColumns(headerRow, groupRow);
+  const amount = detectAmountColumns(headerRow, rowsAbove);
   const missingHeaders = [
     ...(lookup.ok ? [] : lookup.missingHeaders),
     ...(date === null ? [TAX_DATE_HEADER] : []),

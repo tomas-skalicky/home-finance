@@ -88,7 +88,9 @@ test("names the columns the overview cannot find", async ({ page, app, sheets, d
 
 // covers: SCN-TAX-OVERVIEW, SCN-TAX-FLAT-RATE
 test("reads income and expenses, depreciation too, from separate amount groups", async ({ page, app, sheets, demoId }) => {
-  // The amounts split under the merged labels "Příjem" and "Výdaj" in row 2, expenses negative.
+  // The amounts split under the merged labels "Příjem" and "Výdaj", expenses negative, as on the
+  // owner's sheet: the labels in row 1 next to a tax base and a check, the sums of the groups in row
+  // 2, the header in row 3 (ADR-0019).
   const amounts = ["Zdanitelná částka", "Nezdanitelná částka", "Dohromady"];
   const row = (date: string, number: string, code: string, property: string, income: unknown[], expense: unknown[]) => [
     date,
@@ -105,9 +107,10 @@ test("reads income and expenses, depreciation too, from separate amount groups",
   const none = ["", "", ""];
   sheets.write(
     sheets.spreadsheets.get(demoId)!,
-    `'${INCOME}'!A2`,
+    `'${INCOME}'!A1`,
     [
-      ["", "", "", "", "", "", "", "", "Příjem", "", "", "Výdaj", "", ""],
+      ["Základ daně", -14400, "", "", "", "", "", "", "Příjem", "", "", "Výdaj", "", "", "", "Kontrola"],
+      ["", "", "", "", "", "", "", "", 30000, 30000, 60000, -48000, -1000, -49000, "", "V pořádku"],
       [
         "Datum",
         "Interní číslo dokladu",

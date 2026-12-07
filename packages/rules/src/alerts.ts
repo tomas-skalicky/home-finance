@@ -406,7 +406,7 @@ export function readDefinitions(
 
 // Sheets turns a typed "2026-04" into a date and "2026" into a number. Such values are read back as
 // the period they stand for, so an alerted period is not alerted again.
-function readPeriodKey(period: Period, value: unknown): string {
+export function readPeriodKey(period: Period, value: unknown): string {
   // A year typed as text comes back as a number.
   if (typeof value === "number" && Number.isInteger(value) && value >= 1900 && value <= 9999) return String(value);
   const text = normalizeHeader(value);

@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-03
 - **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md), where the tenants' addresses live and which receivables get proposals
-- **Amended by:** [ADR-0013](0013-templates-for-recurring-items.md): the template of a recurring item is to become the one source, with the alert a flag on it
+- **Amended by:** [ADR-0013](0013-templates-for-recurring-items.md): the template of a recurring item is to become the one source, with the alert a flag on it. [ADR-0014](0014-overdue-alert-as-a-template-flag.md): done; "E-mail nájemce" is a column of the receivable's template
 
 ## Context
 

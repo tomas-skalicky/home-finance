@@ -49,7 +49,7 @@ The repository is one npm workspace. The rules shared by the app and Apps Script
 ```mermaid
 flowchart TB
     subgraph repo[Repository]
-        rules["packages/rules<br/>pure TypeScript: sheets, columns,<br/>dropdown chains, validation,<br/>recurrence, overdue, alert input,<br/>recurring-item templates,<br/>list items, message texts"]
+        rules["packages/rules<br/>pure TypeScript: sheets, columns,<br/>dropdown chains, validation,<br/>recurrence, overdue, alert input,<br/>recurring-item templates and their alerts,<br/>list items, message texts"]
         app["app/<br/>Vue 3 + TypeScript, Vite<br/>views, session, Google calls"]
         android["app/android/<br/>Capacitor project"]
         bundle["apps-script/generated-rules.js<br/>(esbuild bundle, global HomeFinanceRules)"]
@@ -67,7 +67,7 @@ flowchart TB
 
 | Where | What lives there |
 |---|---|
-| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), repeating a row a month later ([`repeat.ts`](../packages/rules/src/repeat.ts)), templates of recurring items, their order and the rows they write ([`templates.ts`](../packages/rules/src/templates.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
+| [`packages/rules/src/`](../packages/rules/src/) | Sheet definitions ([`sheets.ts`](../packages/rules/src/sheets.ts)), finding columns by header ([`columns.ts`](../packages/rules/src/columns.ts)), dependent dropdowns ([`dependentFields.ts`](../packages/rules/src/dependentFields.ts)), row validation ([`validation.ts`](../packages/rules/src/validation.ts)), dates and amounts ([`dates.ts`](../packages/rules/src/dates.ts)), recurrence, overdue and alert input checks ([`alerts.ts`](../packages/rules/src/alerts.ts)), list items ([`lists.ts`](../packages/rules/src/lists.ts)), repeating a row a month later ([`repeat.ts`](../packages/rules/src/repeat.ts)), templates of recurring items, their order, the rows they write and their overdue alerts ([`templates.ts`](../packages/rules/src/templates.ts)), e-mail and push texts ([`messages.ts`](../packages/rules/src/messages.ts)) |
 | [`app/src/session.ts`](../app/src/session.ts) | Sign-in state, selected spreadsheet, shared busy and error handling |
 | [`app/src/google/`](../app/src/google/) | Sign-in (web and Android), Google Picker (web and Android), Sheets API calls |
 | [`app/src/views/`](../app/src/views/) | One page per sheet: the record lists with validation (also for any other sheet), the templates of "Opakované položky", the dropdown lists of "Seznamy", the alerts; settings |
@@ -103,8 +103,8 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Page | Sheet | How it is edited |
 |---|---|---|
 | Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check; "Zopakovat" repeats a row a month later; on receivables and liabilities "Uhrazeno" writes the payment into "Příjmy a výdaje" and "Uložit jako šablonu" makes a template |
-| Opakované položky | "Opakované položky" | Templates of recurring items, ordered by the next expected entry (not paged); "Zapsat" and "Zapsat vše za tento měsíc" write their rows into "Pohledávky a závazky" |
-| Upozornění | "Upozornění" | Alert definitions, with proposals, rejected proposals and the daily check's status |
+| Opakované položky | "Opakované položky" | Templates of recurring items, ordered by the next expected entry (not paged); "Zapsat" and "Zapsat vše za tento měsíc" write their rows into "Pohledávky a závazky"; a receivable's template may carry its overdue alert |
+| Upozornění | "Opakované položky" (alert columns), "Upozornění" | The alerts on receivable templates, with proposals and the daily check's status; rejected proposals and the migration of old definitions in "Upozornění" |
 | Seznamy | "Seznamy" | Items of each named range (`bereich__…`); only that range's cells change |
 | Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |
 
@@ -113,10 +113,11 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Data | Where it lives | Notes |
 |---|---|---|
 | All records | The spreadsheet | Read fresh on every screen; never cached |
-| Alert definitions | Sheet "Upozornění" in the same spreadsheet | Created by the app, read by Apps Script |
 | Templates of recurring items | Sheet "Opakované položky" in the same spreadsheet | Created by the app, read by the daily recording ([ADR-0013](adr/0013-templates-for-recurring-items.md)) |
-| Tenants' e-mail addresses | Sheet "Upozornění", column "E-mail nájemce" | One per alert definition ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)) |
-| Rejected alert proposals | Sheet "Upozornění", rows with "Stav" "zamítnuto" | Optional column; Apps Script skips these rows ([ADR-0012](adr/0012-rejected-alert-proposals.md)) |
+| Overdue alerts | Sheet "Opakované položky", columns "Upozornit", "E-mail nájemce", "Tolerance (dny)", "Upozorněno za období" | A flag on a receivable's template; written by the app, read by the daily check ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
+| Tenants' e-mail addresses | Sheet "Opakované položky", column "E-mail nájemce" | One per receivable template ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md), [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
+| Rejected alert proposals | Sheet "Upozornění", rows with "Stav" "zamítnuto" | Created by the app when the first proposal is rejected ([ADR-0012](adr/0012-rejected-alert-proposals.md)) |
+| Old alert definitions | Sheet "Upozornění", rows without "Stav" "zamítnuto" | Only in spreadsheets from before ADR-0014; reported by the daily check until "Převést do šablon" moves them |
 | Dropdown lists | Sheet "Seznamy", one named range (`bereich__…`) per list | Edited by the app through the named ranges |
 | Access token | App memory only | About 1 hour; no refresh token ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | Selected spreadsheet (ID, name), language | The device's local storage | The only things the app stores |
@@ -134,4 +135,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Android picks spreadsheets in the phone's browser | [0005](adr/0005-android-picks-spreadsheets-in-the-browser.md) |
 | Alerts for overdue receivables | [0006](adr/0006-overdue-receivable-alerts.md) |
 | Tenants' e-mail addresses in the alert definitions; proposals only for receivables | [0010](adr/0010-tenant-emails-in-alert-definitions.md) |
+| Rejected alert proposals kept in "Upozornění" | [0012](adr/0012-rejected-alert-proposals.md) |
+| Templates of recurring receivables and liabilities | [0013](adr/0013-templates-for-recurring-items.md) |
+| The overdue alert is a flag on a receivable's template | [0014](adr/0014-overdue-alert-as-a-template-flag.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

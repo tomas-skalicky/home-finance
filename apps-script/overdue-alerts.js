@@ -1,10 +1,12 @@
-// Daily check of overdue receivables (ADR-0006). For every active definition in the sheet
-// "Upozornění" whose receivable is past due date + grace days and not paid (or not recorded):
+// Daily check of overdue receivables (ADR-0006). The alert is a flag on the template of a recurring
+// receivable (ADR-0014): for every active receivable template in "Opakované položky" with
+// "Upozornit" "ano" whose receivable is past due date + grace days and not paid (or not recorded):
 //   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and ADR-0008),
-//   2. creates a Gmail draft to the tenant (address: the definition's column "E-mail nájemce",
+//   2. creates a Gmail draft to the tenant (address: the template's column "E-mail nájemce",
 //      ADR-0010), never sent automatically,
 //   3. notifies the owner separately about that draft,
-//   4. writes the period into "Upozorněno za období", so each period is alerted once.
+//   4. writes the period into the template's "Upozorněno za období", so each period is alerted once.
+// Definitions still in the old sheet "Upozornění" are reported to the owner, not checked.
 // All decisions and texts come from HomeFinanceRules (packages/rules).
 //
 // Setup, once: run installDailyOverdueCheck() from the Apps Script editor and allow the access.
@@ -62,17 +64,44 @@ const OverdueAlerts = (() => {
     const spreadsheet = SpreadsheetApp.getActive();
     const notifier = Notifier.create(Session.getEffectiveUser().getEmail());
 
+    // Definitions still in the old "Upozornění" wait for "Převést do šablon" in the app (ADR-0014):
+    // the owner is told, and they are not checked. Rejected proposals there are left out by
+    // readDefinitions.
     const alertsSheet = spreadsheet.getSheetByName(R.ALERTS.sheetName);
-    if (!alertsSheet) {
-      Logger.log(`No sheet "${R.ALERTS.sheetName}" => nothing to check`);
+    if (alertsSheet) {
+      const alertValues = alertsSheet.getDataRange().getValues();
+      const legacy = R.readDefinitions(alertValues[0] || [], alertValues.slice(1));
+      if (!legacy.ok) notifier.problem(`List „${R.ALERTS.sheetName}“ nemá sloupce: ${legacy.missingHeaders.join(", ")}.`);
+      else if (legacy.definitions.length > 0)
+        notifier.problem(R.legacyDefinitionsProblem(legacy.definitions.map((d) => `${d.counterparty} (${d.itemSubtype})`)));
+    }
+
+    const templatesSheet = spreadsheet.getSheetByName(R.TEMPLATES.sheetName);
+    if (!templatesSheet) {
+      Logger.log(`No sheet "${R.TEMPLATES.sheetName}" => nothing to check`);
       return;
     }
-    const alertValues = alertsSheet.getDataRange().getValues();
-    // Only the approved definitions: rows the owner rejected as proposals ("Stav" = "zamítnuto",
-    // ADR-0012) are left out by readDefinitions.
-    const definitions = R.readDefinitions(alertValues[0] || [], alertValues.slice(1));
-    if (!definitions.ok) {
-      notifier.problem(`List „${R.ALERTS.sheetName}“ nemá sloupce: ${definitions.missingHeaders.join(", ")}.`);
+    const templateValues = templatesSheet.getDataRange().getValues();
+    const templateHeader = templateValues[R.TEMPLATES.headerRowNumber - 1] || [];
+    const alertColumns = R.findAlertColumns(templateHeader);
+    if (alertColumns.missingHeaders.length === R.TEMPLATE_ALERT_HEADERS.length) {
+      Logger.log(`Sheet "${R.TEMPLATES.sheetName}" has no alert columns => nothing to check`);
+      return;
+    }
+    // Some alert columns but not all: the owner meant to alert, so a missing one is reported.
+    if (alertColumns.missingHeaders.length > 0) {
+      notifier.problem(`List „${R.TEMPLATES.sheetName}“ nemá sloupce: ${alertColumns.missingHeaders.join(", ")}.`);
+      return;
+    }
+    const templates = R.readTemplates(templateHeader, templateValues.slice(R.TEMPLATES.headerRowNumber));
+    if (!templates.ok) {
+      notifier.problem(`List „${R.TEMPLATES.sheetName}“ nemá sloupce: ${templates.missingHeaders.join(", ")}.`);
+      return;
+    }
+    // Only active receivable templates with "Upozornit" "ano"; a liability is never alerted.
+    const definitions = R.alertDefinitions(templates.templates);
+    if (definitions.length === 0) {
+      Logger.log("No template with an alert => nothing to check");
       return;
     }
 
@@ -96,10 +125,9 @@ const OverdueAlerts = (() => {
     }
 
     const today = R.parseDate(now);
-    const lastAlertedColumn = R.findColumns(alertValues[0], R.ALERTS.headers).columns.lastAlertedPeriod.number;
+    const lastAlertedColumn = alertColumns.columns.lastAlertedPeriod + 1;
 
-    for (const definition of definitions.definitions) {
-      if (!definition.active) continue;
+    for (const definition of definitions) {
       const result = R.checkOverdue(definition, receivables.rows, today);
       Logger.log(`${definition.counterparty} / ${definition.itemSubtype}: ${result.status} (${result.periodKey})`);
       if (result.status !== "overdue") continue;
@@ -119,8 +147,9 @@ const OverdueAlerts = (() => {
         notifier.send(R.draftNotice(definition, result, { tenantEmail, draftUrl }), R.draftPush(definition, result, { details: notifier.details, draftUrl }));
       }
 
-      // As text: Sheets would turn "2026-04" into a date, and the period would never match again.
-      alertsSheet.getRange(definition.rowNumber, lastAlertedColumn).setNumberFormat("@").setValue(result.periodKey);
+      // Into the template's row. As text: Sheets would turn "2026-04" into a date, and the period
+      // would never match again.
+      templatesSheet.getRange(definition.rowNumber, lastAlertedColumn).setNumberFormat("@").setValue(result.periodKey);
     }
   }
 

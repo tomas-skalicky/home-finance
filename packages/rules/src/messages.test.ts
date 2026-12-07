@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { AlertDefinition, OverdueResult } from "./alerts";
-import { draftNotice, draftPush, formatAmountCs, formatDateCs, overduePush, ownerAlert, problemPush, telegramMessage, tenantDraft } from "./messages";
+import {
+  draftNotice,
+  draftPush,
+  formatAmountCs,
+  formatDateCs,
+  legacyDefinitionsProblem,
+  overduePush,
+  ownerAlert,
+  problemPush,
+  telegramMessage,
+  tenantDraft,
+} from "./messages";
 
 const definition: AlertDefinition = {
   active: true,
@@ -47,7 +58,15 @@ describe("overdue e-mails", () => {
   it("says when the receivable is not recorded and no e-mail address is known", () => {
     const body = ownerAlert(definition, { ...result, row: null }, { tenantEmail: null, spreadsheetUrl: "u" }).body;
     expect(body).toContain("chybí, takže úhradu nelze ověřit");
-    expect(body).toContain("v listu „Upozornění“ ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
+    expect(body).toContain("v listu „Opakované položky“ ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
+  });
+
+  // covers: SCN-ALERT-MIGRATE
+  it("names the definitions still waiting for the migration", () => {
+    expect(legacyDefinitionsProblem(["Nájemce A (Nájemné)", "Nájemce B (Služby)"])).toBe(
+      "V listu „Upozornění“ jsou upozornění, která ještě nejsou převedená do šablon: Nájemce A (Nájemné), Nájemce B (Služby). " +
+        "Denní kontrola je nehlídá. V aplikaci otevřete „Upozornění“ a stiskněte „Převést do šablon“.",
+    );
   });
 
   it("drafts a polite reminder for the tenant", () => {

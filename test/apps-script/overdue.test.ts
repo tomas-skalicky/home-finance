@@ -30,13 +30,58 @@ const ALERTS_HEADER = [
   "Poznámka",
 ];
 
+// "Opakované položky" with the alert columns (ADR-0014).
+const TEMPLATES_HEADER = [
+  "Aktivní",
+  "Pohledávka / Závazek",
+  "Typ pohledávky / závazku",
+  "Odběratel / Dodavatel",
+  "Druh pohledávky / závazku",
+  "Částka",
+  "Pevná částka",
+  "Opakování",
+  "Den splatnosti",
+  "Měsíc splatnosti",
+  "Druh dokladu",
+  "Daňový / Nedaňový",
+  "Popis transakce",
+  "Poznámka",
+  "Upozornit",
+  "E-mail nájemce",
+  "Tolerance (dny)",
+  "Upozorněno za období",
+];
+const ALERTED = TEMPLATES_HEADER.indexOf("Upozorněno za období");
+const EMAIL = TEMPLATES_HEADER.indexOf("E-mail nájemce");
+
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 const rent = (tenant: string, due: Date, paid: string) => [due, "Pohledávka", "Nájemné", tenant, "Krátkodobá", 15000, due, paid];
+const rentTemplate = (tenant: string, alert: string, email: string, dueDay: number, active = "ano") => [
+  active,
+  "Pohledávka",
+  "Nájemné",
+  tenant,
+  "Krátkodobá",
+  15000,
+  "ne",
+  "měsíčně",
+  dueDay,
+  "",
+  "Příjem",
+  "PD",
+  "Nájemné",
+  "",
+  alert,
+  email,
+  5,
+  "",
+];
 
 type Push = { url: string; body: Record<string, unknown> };
 
 function setup(
   options: {
+    templates?: Grid | null;
     alerts?: Grid | null;
     receivables?: Grid | null;
     properties?: Record<string, string>;
@@ -59,17 +104,25 @@ function setup(
           rent("Nájemce A", d(2026, 4, 15), "ne"),
           rent("Nájemce B", d(2026, 4, 10), "ano"),
           rent("Nájemce C", d(2026, 3, 15), "ano"),
+          // The owner's own debt, unpaid and long overdue: never alerted.
+          [d(2026, 4, 1), "Závazek", "Energie", "Energie s.r.o.", "Krátkodobý", 1800, d(2026, 4, 5), "ne"],
         ]
       : options.receivables!;
-  if (options.alerts !== null) {
-    sheets["Upozornění"] = options.alerts ?? [
-      ALERTS_HEADER,
-      ["ano", "Nájemce A", "a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""],
-      ["ano", "Nájemce B", "b@example.com", "Nájemné", 15000, "měsíčně", 10, "", 5, "", ""],
-      ["ano", "Nájemce C", "", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""],
-      ["ne", "Nájemce D", "d@example.com", "Nájemné", 15000, "měsíčně", 1, "", 5, "", ""],
+  if (options.templates !== null) {
+    sheets["Opakované položky"] = options.templates ?? [
+      TEMPLATES_HEADER,
+      rentTemplate("Nájemce A", "ano", "a@example.com", 15),
+      rentTemplate("Nájemce B", "ano", "b@example.com", 10),
+      rentTemplate("Nájemce C", "ano", "", 15),
+      rentTemplate("Nájemce D", "ne", "d@example.com", 1),
+      rentTemplate("Nájemce E", "", "e@example.com", 1),
+      rentTemplate("Nájemce F", "ano", "f@example.com", 1, "ne"),
+      // A liability with "Upozornit" "ano" typed by hand.
+      ["ano", "Závazek", "Energie", "Energie s.r.o.", "Krátkodobý", 1800, "ne", "měsíčně", 5, "", "Výdaj", "VD", "Energie", "", "ano", "x@example.com", 0, ""],
     ];
   }
+  // The old place of the definitions (before ADR-0014): only given when a test needs it.
+  if (options.alerts) sheets["Upozornění"] = options.alerts;
   // The old place of the tenants' e-mails ("Seznamy", column K, before ADR-0010): no longer read.
   sheets["Seznamy"] = [
     ["Odběratelé", "E-mail"],
@@ -201,10 +254,10 @@ describe("daily overdue check", () => {
     expect(env.mails[1]!.body).toContain("https://mail.google.com/mail/#drafts?compose=msg-1");
     // Tenant C has no e-mail address and no receivable for April.
     expect(env.mails[2]!.body).toContain("chybí, takže úhradu nelze ověřit");
-    expect(env.mails[2]!.body).toContain("ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
+    expect(env.mails[2]!.body).toContain("v listu „Opakované položky“ ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
 
     expect(env.drafts).toHaveLength(1);
-    // From the definition's "E-mail nájemce", not from the old column K of "Seznamy".
+    // From the template's "E-mail nájemce", not from the old column K of "Seznamy".
     expect(env.drafts[0]!.mime).toContain("To: a@example.com");
     expect(env.drafts[0]!.mime).toContain(`Subject: =?UTF-8?B?${Buffer.from("Připomenutí platby: Nájemné za 2026-04").toString("base64")}?=`);
     const body = Buffer.from(env.drafts[0]!.mime.split("\r\n\r\n")[1]!, "base64").toString("utf8");
@@ -213,13 +266,21 @@ describe("daily overdue check", () => {
 
   it("records the alerted period and alerts each period only once", () => {
     env.run(d(2026, 4, 25));
-    // Written as text, so Sheets keeps "2026-04" instead of turning it into a date.
-    expect(env.sheets["Upozornění"]![1]![9]).toBe("2026-04");
-    expect(env.sheets["Upozornění"]![3]![9]).toBe("2026-04");
-    expect(env.sheets["Upozornění"]![2]![9]).toBe("");
+    // Into the template's row, as text, so Sheets keeps "2026-04" instead of turning it into a date.
+    expect(env.sheets["Opakované položky"]![1]![ALERTED]).toBe("2026-04");
+    expect(env.sheets["Opakované položky"]![3]![ALERTED]).toBe("2026-04");
+    expect(env.sheets["Opakované položky"]![2]![ALERTED]).toBe("");
     env.run(d(2026, 4, 26));
     expect(env.mails).toHaveLength(3);
     expect(env.drafts).toHaveLength(1);
+  });
+
+  // covers: SCN-ALERT-TEMPLATE
+  it("never alerts a liability, an undecided or switched-off alert, or a switched-off template", () => {
+    env.run(d(2026, 4, 25));
+    const text = JSON.stringify(env.mails);
+    for (const name of ["Energie s.r.o.", "Nájemce D", "Nájemce E", "Nájemce F"]) expect(text).not.toContain(name);
+    expect(env.sheets["Opakované položky"]![7]![ALERTED]).toBe("");
   });
 
   it("does nothing before the deadline or for inactive definitions", () => {
@@ -232,7 +293,7 @@ describe("daily overdue check", () => {
 
   it("makes no draft when the tenant's e-mail address is not one", () => {
     const typo = setup();
-    typo.sheets["Upozornění"]![1]![2] = "a(at)example.com";
+    typo.sheets["Opakované položky"]![1]![EMAIL] = "a(at)example.com";
     typo.run(d(2026, 4, 25));
     expect(typo.drafts).toEqual([]);
     expect(typo.mails.map((m) => m.subject)).toEqual(["Platba po splatnosti: Nájemce A, Nájemné 2026-04", "Platba po splatnosti: Nájemce C, Nájemné 2026-04"]);
@@ -240,37 +301,59 @@ describe("daily overdue check", () => {
     expect(typo.logs).toContain('Nájemce A: "a(at)example.com" is not an e-mail address => no draft');
   });
 
-  it("tells the owner when the alerts sheet lacks the e-mail column (sheets made before ADR-0010)", () => {
-    const older = setup();
-    older.sheets["Upozornění"] = older.sheets["Upozornění"]!.map((r) => r.filter((_, i) => i !== 2));
-    older.run(d(2026, 4, 25));
-    expect(older.drafts).toEqual([]);
-    expect(older.mails).toEqual([
+  it("tells the owner when the templates sheet has some alert columns but not all", () => {
+    const partial = setup();
+    partial.sheets["Opakované položky"] = partial.sheets["Opakované položky"]!.map((r) => r.filter((_, i) => i !== EMAIL));
+    partial.run(d(2026, 4, 25));
+    expect(partial.drafts).toEqual([]);
+    expect(partial.mails).toEqual([
       expect.objectContaining({
         subject: "Kontrola plateb po splatnosti neproběhla",
-        body: expect.stringContaining("List „Upozornění“ nemá sloupce: E-mail nájemce."),
+        body: expect.stringContaining("List „Opakované položky“ nemá sloupce: E-mail nájemce."),
       }),
     ]);
   });
 
-  // covers: SCN-ALERT-REJECT
-  it("never checks a rejected proposal, even one typed by hand as active", () => {
-    const withRejected = setup({
-      alerts: [
-        [...ALERTS_HEADER, "Stav"],
-        ["ano", "Nájemce A", "a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 5, "", "", "zamítnuto"],
-        ["ano", "Nájemce C", "", "Nájemné", 15000, "měsíčně", 15, "", 5, "", "", ""],
-      ],
-    });
-    withRejected.run(d(2026, 4, 25));
-    expect(withRejected.drafts).toEqual([]);
-    expect(withRejected.mails.map((m) => m.subject)).toEqual(["Platba po splatnosti: Nájemce C, Nájemné 2026-04"]);
+  it("does nothing without the templates sheet, or without any alert column", () => {
+    const withoutTemplates = setup({ templates: null });
+    withoutTemplates.run(d(2026, 4, 25));
+    expect(withoutTemplates.mails).toEqual([]);
+
+    const noAlertColumns = setup();
+    noAlertColumns.sheets["Opakované položky"] = noAlertColumns.sheets["Opakované položky"]!.map((r) => r.slice(0, 14));
+    noAlertColumns.run(d(2026, 4, 25));
+    expect(noAlertColumns.mails).toEqual([]);
   });
 
-  it("does nothing without the alerts sheet", () => {
-    const withoutAlerts = setup({ alerts: null });
-    withoutAlerts.run(d(2026, 4, 25));
-    expect(withoutAlerts.mails).toEqual([]);
+  // covers: SCN-ALERT-MIGRATE, SCN-ALERT-REJECT
+  it("reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows", () => {
+    const old = setup({
+      templates: [TEMPLATES_HEADER, rentTemplate("Nájemce C", "ano", "", 15)],
+      alerts: [
+        [...ALERTS_HEADER, "Stav"],
+        ["ano", "Nájemce A", "a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""],
+        ["ano", "Nájemce B", "b@example.com", "Nájemné", 15000, "měsíčně", 10, "", 5, "", "", "zamítnuto"],
+      ],
+    });
+    old.run(d(2026, 4, 25));
+    expect(old.drafts).toEqual([]);
+    expect(old.mails.map((m) => m.subject)).toEqual(["Kontrola plateb po splatnosti neproběhla", "Platba po splatnosti: Nájemce C, Nájemné 2026-04"]);
+    expect(old.mails[0]!.body).toContain("nejsou převedená do šablon: Nájemce A (Nájemné).");
+    expect(old.mails[0]!.body).toContain("„Převést do šablon“");
+    // Nothing is written into the old sheet.
+    expect(old.sheets["Upozornění"]![1]![9]).toBe("");
+  });
+
+  it("checks the templates when only rejected proposals are left in Upozornění", () => {
+    const migrated = setup({
+      alerts: [
+        [...ALERTS_HEADER, "Stav"],
+        ["ne", "Nájemce G", "", "Nájemné", 15000, "měsíčně", 15, "", 5, "", "", "zamítnuto"],
+      ],
+    });
+    migrated.run(d(2026, 4, 25));
+    expect(migrated.mails.map((m) => m.subject)).not.toContain("Kontrola plateb po splatnosti neproběhla");
+    expect(migrated.mails).toHaveLength(3);
   });
 
   it("tells the owner when the due-date column is missing", () => {

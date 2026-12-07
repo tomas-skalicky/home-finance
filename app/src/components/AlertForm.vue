@@ -1,5 +1,7 @@
 <script setup lang="ts">
-// Adds an alert definition, or edits a saved one; every field of the "Upozornění" row is editable.
+// Adds an alert, or edits a saved one. The alert is stored on the template of the receivable in
+// "Opakované položky" (ADR-0014): the tenant, type, amount, repetition, due day and month and the
+// note are the template's, the rest the alert's.
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
 // The checks are the rules' (parseDefinitionInput), shared with the proposals.
 import { type AlertDefinition, type DefinitionInput, PERIODS, parseDefinitionInput } from "@home-finance/rules";
@@ -53,6 +55,7 @@ function submit() {
 <template>
   <form class="add-row" novalidate @submit.prevent="submit">
     <h3>{{ definition ? t("alerts.form.editTitle", { tenant: definition.counterparty }) : t("alerts.form.addTitle") }}</h3>
+    <p class="hint">{{ t("alerts.form.templateHint") }}</p>
     <div class="fields">
       <label class="choice">
         <input v-model="form.active" type="checkbox" />

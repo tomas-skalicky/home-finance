@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-07
 - **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md), what the sheet "Upozornění" holds and which items are proposed
+- **Amended by:** [ADR-0014](0014-overdue-alert-as-a-template-flag.md): approved alerts live on the receivable templates; "Upozornění" keeps only the rejected proposals (and old definitions until they are migrated)
 
 ## Context
 

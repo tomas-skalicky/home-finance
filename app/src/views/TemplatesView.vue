@@ -2,7 +2,8 @@
 // "Opakované položky" (ADR-0013): the templates of recurring receivables and liabilities, ordered by
 // how likely each is to be entered next (orderTemplates), with "Zapsat" per template and "Zapsat
 // vše za tento měsíc". Templates are made with "Uložit jako šablonu" on a row of "Pohledávky a
-// závazky", or added here. Nothing is cached (ADR-0001).
+// závazky", or added here. A receivable's template may carry its overdue alert (ADR-0014), shown
+// here and edited in the form or on the "Upozornění" page. Nothing is cached (ADR-0001).
 import {
   PERIODS,
   type SavedTemplate,
@@ -10,6 +11,7 @@ import {
   type TemplateSchedule,
   czechDate,
   dueThisMonth,
+  isAlertable,
   isRecorded,
   orderTemplates,
   parseAmount,
@@ -250,6 +252,12 @@ watch(
                 <strong>{{ s.template.counterparty }}</strong>
                 <br />
                 <small>{{ s.template.itemType }} · {{ s.template.itemSubtype }} → {{ s.template.transactionType || s.template.documentType }}</small>
+                <template v-if="isAlertable(s.template) && s.template.alert !== 'undecided'">
+                  <br />
+                  <small :class="s.template.alert === 'on' ? 'ok' : 'missing'">{{
+                    s.template.alert === "on" ? t("templates.alertOn") : t("templates.alertOff")
+                  }}</small>
+                </template>
               </td>
               <td class="num">{{ amountText(s.template) }}</td>
               <td>{{ repetition(s.template) }}</td>

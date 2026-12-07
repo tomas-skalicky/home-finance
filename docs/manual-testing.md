@@ -78,13 +78,15 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 - [ ] [SCN-LISTS-EDIT] "Seznamy" → list "bereich__typy_pohladavok": add "Kauce" (in the sheet the named range now ends one row lower, other columns unchanged); add "služby": "Položka „služby“ už v seznamu je."; rename "Služby"; delete "Vyúčtování" (cells below move up). In "Pohledávky a závazky" → "Přidat řádek" → "Pohledávka": the type dropdown offers "Kauce". Deleting the only item of "bereich__danovy_zavierkovy": "Seznam musí mít aspoň jednu položku."
 
 **Overdue receivables**
-- [ ] [SCN-ALERT-PROPOSE] "Upozornění": a proposal for each of the three demo tenants with receivables: A and B from their monthly rents, C "návrh k doplnění" from its single receivable. None for "Nájemce D (demo)", whom the owner only owes a deposit. The "E-mail nájemce" fields are empty until a definition of that tenant is saved with an address.
-- [ ] [SCN-ALERT-ADD] "Přidat upozornění": fill every field, choose "čtvrtletně", enter due month 13, period "2026-04" and e-mail "najemce(at)example.com": all three are refused; correct them, save: the row in "Upozornění" holds exactly the entered values, the period as text. A second definition for the same tenant and type is refused.
-- [ ] [SCN-ALERT-EDIT] "Upravit" on a saved definition: change the amount, grace days, "Upozorněno za období" and note; save: the row in the sheet and the status below the definition change accordingly.
-- [ ] [SCN-ALERT-SAVE] Enter an address for A, tick A and B, save: "Uloženo: 2"; a sheet "Upozornění" exists with two rows, A's address in "E-mail nájemce"; each shows today's status and A's address, B "E-mail nájemce chybí…". Enter due day 40: "Zadejte celé číslo od 1 do 31." In a copy whose "Upozornění" lacks the column "E-mail nájemce": the app names it, "Doplnit chybějící sloupce" adds it at the end.
-- [ ] [SCN-ALERT-MANAGE] "Vypnout" → "neaktivní", the sheet says "ne"; "Smazat" → confirmation → the definition is gone.
-- [ ] [SCN-ALERT-REJECT] "Zamítnout" on C's proposal: "Návrh pro Nájemce C (demo) (Nájemné) byl zamítnut…"; C leaves "Návrhy" and appears under "Zamítnuté návrhy"; in the sheet "Upozornění" its row has "Aktivní" "ne" and "Stav" "zamítnuto". "Načíst znovu", or open the app on another device: C is still rejected and not proposed. "Přidat upozornění" for C with type "Nájemné": "Návrh pro Nájemce C (demo) (Nájemné) je zamítnutý…". "Obnovit": the row is gone and C is proposed again. Save A, reject B: only C is left in "Návrhy", once. In a copy whose "Upozornění" has no column "Stav": every row is still a saved definition; the first "Zamítnout" adds "Stav" at the end of the header row.
-- [ ] [SCN-OVERDUE-CHECK] The status shown under each saved definition matches the table: an unpaid receivable after due date + grace days is "… dní po splatnosti".
+- [ ] [SCN-ALERT-PROPOSE] "Upozornění": a proposal for each of the three demo tenants with receivables: A and B from their monthly rents, C "návrh k doplnění" from its single receivable. None for "Nájemce D (demo)", whom the owner only owes a deposit. The "E-mail nájemce" fields are empty until a template of that tenant has an address. Save Nájemce A's rent as a template first ("Uložit jako šablonu"): A's proposal says "ze šablony" and is pre-selected.
+- [ ] [SCN-ALERT-SAVE] Enter an address for A, tick A and B, save: "Uloženo: 2". The sheet "Opakované položky" has a template per tenant with "Upozornit" "ano", A's address in "E-mail nájemce", "Pevná částka" "ne", "Příjem" / "PD" / "Nájemné"; no sheet "Upozornění" is created. Each saved alert shows today's status and A's address, B "E-mail nájemce chybí…". Enter due day 40: "Zadejte celé číslo od 1 do 31."
+- [ ] [SCN-ALERT-ADD] "Přidat upozornění": fill every field, choose "čtvrtletně", enter due month 13, period "2026-04" and e-mail "najemce(at)example.com": all three are refused; correct them, save: a new template in "Opakované položky" holds exactly the entered values, the period as text. A second alert for the same tenant and type is refused.
+- [ ] [SCN-ALERT-EDIT] "Upravit" on a saved alert: change the amount, grace days, "Upozorněno za období" and note; save: the template's row and the status below the alert change accordingly.
+- [ ] [SCN-ALERT-MANAGE] "Vypnout" → "vypnuto", the template says "Upozornit" "ne"; "Smazat" → confirmation says the template stays → the alert is gone, the template's "Upozornit" is empty, and the item is proposed again "ze šablony".
+- [ ] [SCN-ALERT-TEMPLATE] "Opakované položky" → "Upravit" on a rent template: the part "Upozornění na platbu po splatnosti" with "Upozornit, když platba nepřijde"; tick it, enter an address and grace days, save: "upozornění zapnuto" in the list, the alert on the "Upozornění" page. Change "Pohledávka / Závazek" to "Závazek" in a new template: the alert part disappears. Type "ano" into "Upozornit" of a liability template directly in the sheet: neither page nor the daily check treats it as an alert.
+- [ ] [SCN-ALERT-REJECT] "Zamítnout" on C's proposal: "Návrh pro Nájemce C (demo) (Nájemné) byl zamítnut…"; C leaves "Návrhy" and appears under "Zamítnuté návrhy"; the sheet "Upozornění" is created, C's row has "Aktivní" "ne" and "Stav" "zamítnuto". "Načíst znovu", or open the app on another device: C is still rejected and not proposed. "Přidat upozornění" for C with type "Nájemné": "Návrh pro Nájemce C (demo) (Nájemné) je zamítnutý…". "Obnovit": the row is gone and C is proposed again. Save A, reject B: only C is left in "Návrhy", once.
+- [ ] [SCN-ALERT-MIGRATE] See [Migrating the alert definitions](#migrating-the-alert-definitions-adr-0014) below.
+- [ ] [SCN-OVERDUE-CHECK] The status shown under each saved alert matches the table: an unpaid receivable after due date + grace days is "… dní po splatnosti"; a switched-off template says the check does not watch it.
 - [ ] [SCN-OVERDUE-NOTIFY] See [Apps Script](#apps-script) below.
 - [ ] [SCN-PUSH] See [Apps Script](#apps-script) below.
 
@@ -103,18 +105,34 @@ The script is bound to the real spreadsheet, so test on a **copy**: in Google Sh
    ```
 
 2. [SCN-ONEDIT] Edit the type columns in the copy and watch the dependent dropdowns change.
-3. [SCN-OVERDUE-NOTIFY] In the copy, save alert definitions with the app, make one receivable unpaid and past due + grace days. In the Apps Script editor, run `checkOverdueReceivables`. Expected:
+3. [SCN-OVERDUE-NOTIFY] In the copy, save alerts with the app (they land on the templates), make one receivable unpaid and past due + grace days. In the Apps Script editor, run `checkOverdueReceivables`. Expected:
    - an e-mail "Platba po splatnosti: …",
-   - a draft in Gmail to the address in the definition's "E-mail nájemce" (not sent); an address in "Seznamy" K is ignored,
+   - a draft in Gmail to the address in the template's "E-mail nájemce" (not sent); an address in "Seznamy" K is ignored,
    - a second e-mail "Koncept e-mailu nájemci připraven: …",
-   - "Upozorněno za období" filled in; running again sends nothing new.
-   - With "E-mail nájemce" empty or "x(at)y": no draft, and the alert says the address is missing in that column. Without the column: "Kontrola plateb po splatnosti neproběhla … nemá sloupce: E-mail nájemce."
-   - [SCN-ALERT-REJECT] Type "zamítnuto" into "Stav" of the overdue definition (and leave "Aktivní" "ano"), clear "Upozorněno za období" and run again: nothing is sent for it.
+   - the template's "Upozorněno za období" filled in; running again sends nothing new.
+   - With "E-mail nájemce" empty or "x(at)y": no draft, and the alert says the address is missing in that column of "Opakované položky". Rename the header "E-mail nájemce": "Kontrola plateb po splatnosti neproběhla … List „Opakované položky“ nemá sloupce: E-mail nájemce."
+   - [SCN-ALERT-TEMPLATE] Type "ano" into "Upozornit" of a liability template whose expense is unpaid and overdue: nothing is sent for it.
+   - [SCN-ALERT-REJECT] A rejected row in "Upozornění", even with "Aktivní" "ano": nothing is sent for it.
+   - [SCN-ALERT-MIGRATE] Add a row without "Stav" to "Upozornění" by hand: "Kontrola plateb po splatnosti neproběhla" names it and asks for "Převést do šablon"; the templates are still checked.
 4. [SCN-TEMPLATE-AUTO] In the copy, save a template with "Pevná částka" whose period has no row and whose due day has passed. Run `recordRecurringItems`: the row appears at the end of "Pohledávky a závazky" with its dropdowns, and the log says "Recorded … ✅". Run again: "Nothing to record today". Run `installDailyRecurringItems` once to install the 6:00 trigger.
 5. [SCN-PUSH] Set up push as described in [push notifications](push-notifications.md) and run `sendTestNotification`: "✅ Test upozornění" from the bot in Telegram. Then clear "Upozorněno za období" and run `checkOverdueReceivables` again: a message "⚠️ Platba po splatnosti" without names or amounts, whose button opens the spreadsheet, and a silent "✉️ Koncept připomenutí připraven" whose button opens the draft.
 6. Delete the test drafts in Gmail, and switch the copy's triggers off if you installed them.
 
 The automated harness (`test/apps-script/`) covers the same logic with fake services; this manual run checks the real Google services, scopes and permissions.
+
+## Migrating the alert definitions (ADR-0014)
+
+[SCN-ALERT-MIGRATE] What the owner does once with an existing spreadsheet, and how to test it on a copy:
+
+1. Deploy the new Apps Script (`npm run build:apps-script`, then `clasp push`). Run `checkOverdueReceivables`: while "Upozornění" holds definitions, "Kontrola plateb po splatnosti neproběhla" names them and asks for "Převést do šablon"; they are not checked.
+2. If the app says "List „Upozornění“ nemá sloupce: …", press "Doplnit chybějící sloupce" first.
+3. In the app, open "Upozornění": the definitions are listed under "Upozornění k převodu do šablon", and are neither saved alerts nor proposals. Press "Převést do šablon (n)". Expected:
+   - "Převedeno do šablon: n." and one line per definition: "vytvořena nová šablona" (check its kind and payment side), "upozornění zapsáno do šablony", or which values ("částka", "opakování", …) the existing template had otherwise; the template's values stay.
+   - "Opakované položky" has the columns "Upozornit", "E-mail nájemce", "Tolerance (dny)" and "Upozorněno za období" (at the end of an older header row); each migrated template has "Upozornit" "ano" (or "ne" for a switched-off definition), the address, grace days and alerted period of the definition; a new template has "Pevná částka" "ne".
+   - "Upozornění" keeps only the rows with "Stav" "zamítnuto"; the rejected proposals are still listed.
+4. On "Opakované položky", check the new templates and tick "Pevná částka" where the daily job should write the rent itself.
+5. Run `checkOverdueReceivables` again: no "neproběhla" e-mail; the alerts are checked from the templates, and an alerted period is not alerted again.
+6. If no rejected proposal is left, the sheet "Upozornění" may be deleted; the first rejection creates it again.
 
 ## Android
 

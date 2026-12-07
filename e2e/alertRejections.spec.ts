@@ -73,7 +73,7 @@ test("never proposes an item that is approved or rejected, and refuses to add a 
   await expect(form.locator("small.error")).toHaveText("Návrh pro Nájemce B (demo) (Nájemné) je zamítnutý. Obnovte ho v části „Zamítnuté návrhy“.");
 });
 
-// covers: SCN-ALERT-REJECT
+// covers: SCN-ALERT-REJECT, SCN-ALERT-MIGRATE
 test("adds the column Stav to an alerts sheet made before it existed when a proposal is rejected", async ({ page, app, sheets, demoId }) => {
   const spreadsheet = sheets.spreadsheets.get(demoId)!;
   sheets.batchUpdate(spreadsheet, [{ addSheet: { properties: { title: "Upozornění" } } }]);
@@ -92,8 +92,9 @@ test("adds the column Stav to an alerts sheet made before it existed when a prop
   ];
   sheets.write(spreadsheet, "'Upozornění'!A1", [older, ["ano", "Nájemce A (demo)", "", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""]], false);
   await openAlerts(page, app);
-  // Without "Stav" every row is an approved definition.
-  await expect(page.locator("section[aria-labelledby=alert-saved] .cards li")).toHaveCount(1);
+  // Without "Stav" every row is a definition from before ADR-0014, waiting for the migration.
+  await expect(page.locator("section[aria-labelledby=alert-legacy] li")).toHaveText(["Nájemce A (demo) (Nájemné)"]);
+  await expect(page.locator("section[aria-labelledby=alert-saved] .cards li")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await page.getByRole("button", { name: "Zamítnout návrh pro Nájemce B (demo) (Nájemné)" }).click();
@@ -103,5 +104,5 @@ test("adds the column Stav to an alerts sheet made before it existed when a prop
   const rejected = sheets.row(demoId, "Upozornění", 3);
   expect(rejected.slice(0, 2)).toEqual(["ne", "Nájemce B (demo)"]);
   expect(rejected[older.length]).toBe("zamítnuto");
-  await expect(page.locator("section[aria-labelledby=alert-saved] .cards li")).toHaveCount(1);
+  await expect(page.locator("section[aria-labelledby=alert-legacy] li")).toHaveCount(1);
 });

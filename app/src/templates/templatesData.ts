@@ -1,5 +1,6 @@
-// Reads and writes the templates of recurring items (sheet "Opakované položky", ADR-0013) and the
-// rows "Zapsat" adds to "Pohledávky a závazky". All parsing and decisions are in @home-finance/rules.
+// Reads and writes the templates of recurring items (sheet "Opakované položky", ADR-0013), with the
+// overdue alert as a flag on a receivable's template (ADR-0014), and the rows "Zapsat" adds to
+// "Pohledávky a závazky". All parsing and decisions are in @home-finance/rules.
 import {
   PAYMENT_MAPPING_RANGES,
   RECEIVABLES_PAYABLES,
@@ -12,6 +13,7 @@ import {
   type Template,
   columnNumberToLetter,
   finalDependentRanges,
+  findAlertColumns,
   findColumns,
   itemRowValues,
   normalizeHeader,
@@ -36,18 +38,26 @@ import {
 
 type Call = <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
 
-export type SavedTemplates = { exists: boolean; templates: SavedTemplate[]; missingHeaders: string[]; header: string[] };
+export type SavedTemplates = {
+  exists: boolean;
+  templates: SavedTemplate[];
+  // Required columns the sheet lacks: then nothing can be read or written.
+  missingHeaders: string[];
+  // Alert columns the sheet lacks (ADR-0014): added at the end of the header row when needed.
+  missingAlertHeaders: string[];
+  header: string[];
+};
 
 export async function loadTemplates(withToken: Call, spreadsheetId: string): Promise<SavedTemplates> {
   const titles = await withToken((t) => getSheetTitles(t, spreadsheetId));
-  if (!titles.includes(TEMPLATES.sheetName)) return { exists: false, templates: [], missingHeaders: [], header: [] };
+  if (!titles.includes(TEMPLATES.sheetName)) return { exists: false, templates: [], missingHeaders: [], missingAlertHeaders: [], header: [] };
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(TEMPLATES.sheetName, `A${TEMPLATES.headerRowNumber}:ZZ`)));
   const [header = [], ...rows] = values;
   const headerText = header.map((h) => String(h));
   const result = readTemplates(header, rows);
   return result.ok
-    ? { exists: true, templates: result.templates, missingHeaders: [], header: headerText }
-    : { exists: true, templates: [], missingHeaders: result.missingHeaders, header: headerText };
+    ? { exists: true, templates: result.templates, missingHeaders: [], missingAlertHeaders: result.missingAlertHeaders, header: headerText }
+    : { exists: true, templates: [], missingHeaders: result.missingHeaders, missingAlertHeaders: [], header: headerText };
 }
 
 export type Items = { header: string[]; items: RecordedItem[] } | { missingHeaders: string[] };
@@ -77,8 +87,25 @@ export async function loadTemplateLists(withToken: Call, spreadsheetId: string):
   }
 }
 
-// Adds a template, creating the sheet with its header row first if needed (`header` empty).
-export async function saveTemplate(withToken: Call, spreadsheetId: string, header: string[], template: Template) {
+// Whether a template has alert values to store, so the sheet needs the alert columns.
+const hasAlertValues = (t: Template) => t.alert !== "undecided" || t.tenantEmail !== "" || t.lastAlertedPeriod !== "";
+
+// Adds the alert columns a sheet made before ADR-0014 lacks, at the end of its header row, when the
+// template has alert values to store. Returns the header row to write with.
+async function withAlertColumns(withToken: Call, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
+  const { missingHeaders } = findAlertColumns(header);
+  if (header.length === 0 || missingHeaders.length === 0 || !hasAlertValues(template)) return header;
+  let width = header.length;
+  while (width > 0 && normalizeHeader(header[width - 1]) === "") width--;
+  const start = `${columnNumberToLetter(width + 1)}${TEMPLATES.headerRowNumber}`;
+  await withToken((t) => setValues(t, spreadsheetId, a1Range(TEMPLATES.sheetName, start), [missingHeaders]));
+  return [...header.slice(0, width), ...missingHeaders];
+}
+
+// Adds a template, creating the sheet with its header row first if needed (`header` empty). Returns
+// the header row the sheet has afterwards.
+export async function saveTemplate(withToken: Call, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
+  header = await withAlertColumns(withToken, spreadsheetId, header, template);
   if (header.length === 0) {
     await withToken((t) =>
       batchUpdate(t, spreadsheetId, [
@@ -87,10 +114,13 @@ export async function saveTemplate(withToken: Call, spreadsheetId: string, heade
     );
     await withToken((t) => setValues(t, spreadsheetId, a1Range(TEMPLATES.sheetName, `A${TEMPLATES.headerRowNumber}`), [TEMPLATE_HEADER_ROW]));
   }
-  const row = templateToSheetRow(header.length === 0 ? TEMPLATE_HEADER_ROW : header, template);
+  const columns = header.length === 0 ? TEMPLATE_HEADER_ROW : header;
+  const row = templateToSheetRow(columns, template);
   if (!row) throw new Error(`Missing columns in "${TEMPLATES.sheetName}"`);
-  // RAW: values stay as typed ("ano", a counterparty that looks like a number).
+  // RAW: values stay as typed ("ano", a counterparty that looks like a number, a period such as
+  // "2026-04" that Sheets would otherwise turn into a date).
   await withToken((t) => appendRow(t, spreadsheetId, TEMPLATES.sheetName, TEMPLATES.headerRowNumber, row, "RAW"));
+  return columns;
 }
 
 export class TemplateMovedError extends Error {}
@@ -111,15 +141,19 @@ async function assertSameTemplate(withToken: Call, spreadsheetId: string, header
   return lookup.columns;
 }
 
-// Rewrites every field of a saved template, column by column (the owner may have reordered them).
-export async function updateTemplate(withToken: Call, spreadsheetId: string, header: string[], original: SavedTemplate, updated: Template) {
+// Rewrites every field of a saved template, column by column (the owner may have reordered them),
+// the alert's columns included. Returns the header row the sheet has afterwards.
+export async function updateTemplate(withToken: Call, spreadsheetId: string, header: string[], original: SavedTemplate, updated: Template): Promise<string[]> {
   const columns = await assertSameTemplate(withToken, spreadsheetId, header, original);
+  header = await withAlertColumns(withToken, spreadsheetId, header, updated);
   const row = templateToSheetRow(header, updated)!;
-  const cells = Object.values(columns).map((column) => ({
-    range: a1Range(TEMPLATES.sheetName, `${columnNumberToLetter(column.number)}${original.rowNumber}`),
-    value: row[column.index]!,
+  const indexes = [...Object.values(columns).map((c) => c.index), ...Object.values(findAlertColumns(header).columns)];
+  const cells = indexes.map((index) => ({
+    range: a1Range(TEMPLATES.sheetName, `${columnNumberToLetter(index + 1)}${original.rowNumber}`),
+    value: row[index]!,
   }));
   await withToken((t) => updateCells(t, spreadsheetId, cells, "RAW"));
+  return header;
 }
 
 export async function deleteTemplate(withToken: Call, spreadsheetId: string, header: string[], template: SavedTemplate) {

@@ -43,9 +43,15 @@ var HomeFinanceRules = (() => {
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
     REJECTED: () => REJECTED,
     TEMPLATES: () => TEMPLATES,
+    TEMPLATE_ALERT_COLUMN_ORDER: () => TEMPLATE_ALERT_COLUMN_ORDER,
+    TEMPLATE_ALERT_HEADERS: () => TEMPLATE_ALERT_HEADERS,
     TEMPLATE_COLUMN_ORDER: () => TEMPLATE_COLUMN_ORDER,
     TEMPLATE_HEADER_ROW: () => TEMPLATE_HEADER_ROW,
     addDays: () => addDays,
+    alertDefinitionOf: () => alertDefinitionOf,
+    alertDefinitions: () => alertDefinitions,
+    alertFlagFrom: () => alertFlagFrom,
+    alertedTemplates: () => alertedTemplates,
     canDeleteListItem: () => canDeleteListItem,
     checkOverdue: () => checkOverdue,
     columnNumberToLetter: () => columnNumberToLetter,
@@ -63,12 +69,14 @@ var HomeFinanceRules = (() => {
     dueForAutoRecording: () => dueForAutoRecording,
     dueThisMonth: () => dueThisMonth,
     finalDependentRanges: () => finalDependentRanges,
+    findAlertColumns: () => findAlertColumns,
     findColumns: () => findColumns,
     formatAmountCs: () => formatAmountCs,
     formatDateCs: () => formatDateCs,
     fromSheetsSerial: () => fromSheetsSerial,
     guessPaymentMapping: () => guessPaymentMapping,
     incomeExpensesChanges: () => incomeExpensesChanges,
+    isAlertable: () => isAlertable,
     isEmailAddress: () => isEmailAddress,
     isIsoDate: () => isIsoDate,
     isOccurrence: () => isOccurrence,
@@ -76,7 +84,10 @@ var HomeFinanceRules = (() => {
     isRecorded: () => isRecorded,
     isRejectedState: () => isRejectedState,
     itemRowValues: () => itemRowValues,
+    latestItemKind: () => latestItemKind,
+    legacyDefinitionsProblem: () => legacyDefinitionsProblem,
     listItemIssue: () => listItemIssue,
+    migrateDefinition: () => migrateDefinition,
     monthIndex: () => monthIndex,
     namedRangesFor: () => namedRangesFor,
     normalizeHeader: () => normalizeHeader,
@@ -96,8 +107,10 @@ var HomeFinanceRules = (() => {
     problemPush: () => problemPush,
     proposeAlerts: () => proposeAlerts,
     proposeRecurring: () => proposeRecurring,
+    proposeTemplateAlerts: () => proposeTemplateAlerts,
     readDefinitions: () => readDefinitions,
     readItems: () => readItems,
+    readPeriodKey: () => readPeriodKey,
     readReceivables: () => readReceivables,
     readTemplates: () => readTemplates,
     receivablesPayablesChanges: () => receivablesPayablesChanges,
@@ -106,6 +119,8 @@ var HomeFinanceRules = (() => {
     scheduleOf: () => scheduleOf,
     shiftDateText: () => shiftDateText,
     telegramMessage: () => telegramMessage,
+    templateForAlert: () => templateForAlert,
+    templateFromAlert: () => templateFromAlert,
     templateFromItem: () => templateFromItem,
     templateOf: () => templateOf,
     templateToInput: () => templateToInput,
@@ -115,7 +130,8 @@ var HomeFinanceRules = (() => {
     testPush: () => testPush,
     toIso: () => toIso,
     usualLeadDays: () => usualLeadDays,
-    validateRows: () => validateRows
+    validateRows: () => validateRows,
+    withAlert: () => withAlert
   });
 
   // packages/rules/src/columns.ts
@@ -686,148 +702,6 @@ var HomeFinanceRules = (() => {
     return items.length > 1;
   }
 
-  // packages/rules/src/messages.ts
-  function formatDateCs(date) {
-    const { year, month, day } = parts(date);
-    return `${day}. ${month}. ${year}`;
-  }
-  function formatAmountCs(amount) {
-    const [whole, fraction] = Math.abs(amount).toFixed(2).split(".");
-    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
-    return `${amount < 0 ? "-" : ""}${grouped},${fraction} Kč`;
-  }
-  function describe(definition) {
-    const amount = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
-    return `${definition.itemSubtype} (${PERIODS[definition.period]}${amount})`;
-  }
-  function ownerAlert(definition, result, context) {
-    const recorded = result.row ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a není označená jako uhrazená.` : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
-    const draft = context.tenantEmail ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.` : `Koncept e-mailu nájemci připravený není: v listu „${ALERTS.sheetName}“ ve sloupci „${ALERTS.headers.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
-    return {
-      subject: `Platba po splatnosti: ${definition.counterparty}, ${definition.itemSubtype} ${result.periodKey}`,
-      body: [
-        `Nájemce: ${definition.counterparty}`,
-        `Platba: ${describe(definition)}`,
-        `Období: ${result.periodKey}`,
-        `Splatnost: ${formatDateCs(result.dueDate)} (tolerance ${definition.graceDays} dní)`,
-        `Po splatnosti: ${result.daysOverdue} dní`,
-        "",
-        recorded,
-        draft,
-        "",
-        `Tabulka: ${context.spreadsheetUrl}`,
-        "",
-        "Toto upozornění posílá denní kontrola v Apps Scriptu. Za toto období už další nepřijde."
-      ].join("\n")
-    };
-  }
-  function tenantDraft(definition, result) {
-    const amount = definition.amount === null ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
-    return {
-      subject: `Připomenutí platby: ${definition.itemSubtype} za ${result.periodKey}`,
-      body: [
-        "Dobrý den,",
-        "",
-        `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
-        "",
-        "Prosím o její úhradu. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.",
-        "",
-        "Děkuji a přeji hezký den."
-      ].join("\n")
-    };
-  }
-  function draftNotice(definition, result, context) {
-    return {
-      subject: `Koncept e-mailu nájemci připraven: ${definition.counterparty}, ${result.periodKey}`,
-      body: [
-        `V Gmailu je připravený koncept připomenutí platby pro ${definition.counterparty} (${context.tenantEmail}).`,
-        "Nebyl odeslán. Zkontrolujte ho, případně upravte, a odešlete sami:",
-        context.draftUrl
-      ].join("\n")
-    };
-  }
-  function overduePush(definition, result, context) {
-    const what = context.details ? `${definition.counterparty}: ${describe(definition)}` : "Jedna z hlídaných plateb";
-    return {
-      emoji: "⚠️",
-      title: "Platba po splatnosti",
-      message: `${what} za ${result.periodKey} je ${result.daysOverdue} dní po splatnosti (${formatDateCs(result.dueDate)}).${context.details ? "" : " Podrobnosti jsou v e-mailu nebo v tabulce."}`,
-      silent: false,
-      link: { label: "Otevřít tabulku", url: context.spreadsheetUrl }
-    };
-  }
-  function draftPush(definition, result, context) {
-    return {
-      emoji: "✉️",
-      title: "Koncept připomenutí připraven",
-      message: `${context.details ? `Pro ${definition.counterparty}` : "Pro nájemce"} za ${result.periodKey} je v Gmailu koncept připomenutí. Nebyl odeslán: zkontrolujte ho a odešlete sami.`,
-      silent: true,
-      link: { label: "Otevřít koncept", url: context.draftUrl }
-    };
-  }
-  function problemPush(message) {
-    return { emoji: "🚨", title: "Kontrola plateb neproběhla", message, silent: false };
-  }
-  function escapeHtml(text) {
-    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-  function telegramMessage(push, chatId) {
-    return {
-      chat_id: chatId,
-      text: `${push.emoji} <b>${escapeHtml(push.title)}</b>
-${escapeHtml(push.message)}`,
-      parse_mode: "HTML",
-      disable_notification: push.silent,
-      link_preview_options: { is_disabled: true },
-      ...push.link ? { reply_markup: { inline_keyboard: [[{ text: push.link.label, url: push.link.url }]] } } : {}
-    };
-  }
-  function testEmail() {
-    return {
-      subject: "Test upozornění: home-finance",
-      body: "Toto je zkušební upozornění z Apps Scriptu home-finance. Pokud ho čtete, e-mailová upozornění fungují."
-    };
-  }
-  function testPush() {
-    return { emoji: "✅", title: "Test upozornění", message: "Push upozornění z home-finance fungují.", silent: false };
-  }
-
-  // packages/rules/src/repeat.ts
-  var DOCUMENT_NUMBER = /^(číslo|č\.) dokladu$/i;
-  function shiftDateText(text, months) {
-    const value = text.trim();
-    const move = (year2, month2, day2) => {
-      const index = year2 * 12 + (month2 - 1) + months;
-      const y2 = Math.floor(index / 12);
-      const m2 = index % 12 + 1;
-      return { y: y2, m: m2, d: Math.min(day2, daysInMonth(y2, m2)) };
-    };
-    if (isIsoDate(value)) {
-      const { year: year2, month: month2, day: day2 } = parts(value);
-      const { y: y2, m: m2, d: d2 } = move(year2, month2, day2);
-      return toIso(y2, m2, d2);
-    }
-    const local = /^(\d{1,2})(\.\s*)(\d{1,2})(\.\s*)(\d{4})$/.exec(value);
-    if (!local) return null;
-    const [, dayText, sep1, monthText, sep2, yearText] = local;
-    const day = Number(dayText);
-    const month = Number(monthText);
-    const year = Number(yearText);
-    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
-    const { y, m, d } = move(year, month, day);
-    const padded = dayText.startsWith("0") || monthText.startsWith("0");
-    const pad = (n) => padded ? String(n).padStart(2, "0") : String(n);
-    return `${pad(d)}${sep1}${pad(m)}${sep2}${y}`;
-  }
-  function repeatRowValues(headers, values, formulas = []) {
-    const { paid } = detectExtraColumns(headers);
-    return values.map((value, index) => {
-      if (formulas[index] === true) return "";
-      if (index === paid || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
-      return shiftDateText(value, 1) ?? value;
-    });
-  }
-
   // packages/rules/src/templates.ts
   var TEMPLATES = {
     sheetName: "Opakované položky",
@@ -848,46 +722,92 @@ ${escapeHtml(push.message)}`,
       taxCategoryCode: "Daňový / Nedaňový",
       transactionType: "Popis transakce",
       note: "Poznámka"
+    },
+    // The overdue alert of a receivable (ADR-0014). Optional: a sheet without them has templates but
+    // no alerts. The app adds them at the end of the header row when they are first needed.
+    alertHeaders: {
+      // "ano": alert on; "ne": switched off; empty: not decided yet (the item may be proposed).
+      alert: "Upozornit",
+      // The tenant's address for the reminder draft (ADR-0010). Empty: no draft.
+      tenantEmail: "E-mail nájemce",
+      graceDays: "Tolerance (dny)",
+      // The period alerted last, e.g. "2026-04", "2026-Q2", "2026"; written as text.
+      lastAlertedPeriod: "Upozorněno za období"
     }
   };
   var TEMPLATE_COLUMN_ORDER = Object.keys(TEMPLATES.headers);
-  var TEMPLATE_HEADER_ROW = TEMPLATE_COLUMN_ORDER.map((k) => TEMPLATES.headers[k]);
+  var TEMPLATE_ALERT_COLUMN_ORDER = Object.keys(TEMPLATES.alertHeaders);
+  var TEMPLATE_ALERT_HEADERS = TEMPLATE_ALERT_COLUMN_ORDER.map((k) => TEMPLATES.alertHeaders[k]);
+  var TEMPLATE_HEADER_ROW = [...TEMPLATE_COLUMN_ORDER.map((k) => TEMPLATES.headers[k]), ...TEMPLATE_ALERT_HEADERS];
   var ITEM_TYPES = { receivable: "Pohledávka", liability: "Závazek" };
   var DOCUMENT_TYPE_BY_ITEM_TYPE = { Pohledávka: "Příjem", Závazek: "Výdaj" };
   var MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
+  var ALERT_FLAG_TEXT = { on: "ano", off: "ne", undecided: "" };
+  function alertFlagFrom(value) {
+    if (value === true) return "on";
+    if (value === false) return "off";
+    const text = normalizeHeader(value).toLowerCase();
+    if (text === "") return "undecided";
+    return ["ano", "yes", "true", "áno"].includes(text) ? "on" : "off";
+  }
+  var isAlertable = (t) => t.itemType === ITEM_TYPES.receivable;
+  function withoutLiabilityAlert(t) {
+    return isAlertable(t) ? t : { ...t, alert: "undecided", tenantEmail: "", graceDays: DEFAULT_GRACE_DAYS, lastAlertedPeriod: "" };
+  }
+  function findAlertColumns(headerRow) {
+    const headers = headerRow.map(normalizeHeader);
+    const columns = {};
+    const missingHeaders = [];
+    for (const key of TEMPLATE_ALERT_COLUMN_ORDER) {
+      const index = headers.indexOf(TEMPLATES.alertHeaders[key]);
+      if (index === -1) missingHeaders.push(TEMPLATES.alertHeaders[key]);
+      else columns[key] = index;
+    }
+    return { columns, missingHeaders };
+  }
   function readTemplates(headerRow, dataRows) {
     const lookup2 = findColumns(headerRow, TEMPLATES.headers);
     if (!lookup2.ok) return lookup2;
     const c = lookup2.columns;
+    const alertColumns = findAlertColumns(headerRow);
+    const a = alertColumns.columns;
+    const cell = (row, index) => index === void 0 ? "" : row[index];
     const templates = [];
     dataRows.forEach((row, i) => {
       const text = (key) => normalizeHeader(row[c[key].index]);
       const period = periodFromText(row[c.period.index]);
       const dueDay = parseAmount(row[c.dueDay.index]);
       if (!text("itemType") || !text("counterparty") || !period || dueDay === null) return;
-      templates.push({
-        rowNumber: TEMPLATES.headerRowNumber + 1 + i,
-        active: parsePaid(row[c.active.index]),
-        itemType: text("itemType"),
-        itemSubtype: text("itemSubtype"),
-        counterparty: text("counterparty"),
-        itemKind: text("itemKind"),
-        amount: parseAmount(row[c.amount.index]),
-        fixedAmount: parsePaid(row[c.fixedAmount.index]),
-        period,
-        dueDay,
-        dueMonth: period === "monthly" ? null : parseAmount(row[c.dueMonth.index]),
-        documentType: text("documentType"),
-        taxCategoryCode: text("taxCategoryCode"),
-        transactionType: text("transactionType"),
-        note: text("note")
-      });
+      templates.push(
+        withoutLiabilityAlert({
+          rowNumber: TEMPLATES.headerRowNumber + 1 + i,
+          active: parsePaid(row[c.active.index]),
+          itemType: text("itemType"),
+          itemSubtype: text("itemSubtype"),
+          counterparty: text("counterparty"),
+          itemKind: text("itemKind"),
+          amount: parseAmount(row[c.amount.index]),
+          fixedAmount: parsePaid(row[c.fixedAmount.index]),
+          period,
+          dueDay,
+          dueMonth: period === "monthly" ? null : parseAmount(row[c.dueMonth.index]),
+          documentType: text("documentType"),
+          taxCategoryCode: text("taxCategoryCode"),
+          transactionType: text("transactionType"),
+          note: text("note"),
+          alert: alertFlagFrom(cell(row, a.alert)),
+          tenantEmail: normalizeHeader(cell(row, a.tenantEmail)),
+          graceDays: parseAmount(cell(row, a.graceDays)) ?? DEFAULT_GRACE_DAYS,
+          lastAlertedPeriod: readPeriodKey(period, cell(row, a.lastAlertedPeriod))
+        })
+      );
     });
-    return { ok: true, templates };
+    return { ok: true, templates, missingAlertHeaders: alertColumns.missingHeaders };
   }
-  function templateToSheetRow(headerRow, t) {
+  function templateToSheetRow(headerRow, template) {
     const lookup2 = findColumns(headerRow, TEMPLATES.headers);
     if (!lookup2.ok) return null;
+    const t = withoutLiabilityAlert(template);
     const values = {
       active: t.active ? "ano" : "ne",
       itemType: t.itemType,
@@ -904,8 +824,18 @@ ${escapeHtml(push.message)}`,
       transactionType: t.transactionType,
       note: t.note
     };
-    const row = Array.from({ length: Math.max(...TEMPLATE_COLUMN_ORDER.map((k) => lookup2.columns[k].number)) }, () => "");
+    const alertValues = {
+      alert: ALERT_FLAG_TEXT[t.alert],
+      tenantEmail: t.tenantEmail,
+      // Only when it says something: an undecided alert with the default grace leaves the cell empty.
+      graceDays: isAlertable(t) && (t.alert !== "undecided" || t.graceDays !== DEFAULT_GRACE_DAYS) ? t.graceDays : "",
+      lastAlertedPeriod: t.lastAlertedPeriod
+    };
+    const alertColumns = findAlertColumns(headerRow).columns;
+    const indexes = [...TEMPLATE_COLUMN_ORDER.map((k) => lookup2.columns[k].index), ...Object.values(alertColumns)];
+    const row = Array.from({ length: Math.max(...indexes) + 1 }, () => "");
     for (const key of TEMPLATE_COLUMN_ORDER) row[lookup2.columns[key].index] = values[key];
+    for (const key of TEMPLATE_ALERT_COLUMN_ORDER) if (alertColumns[key] !== void 0) row[alertColumns[key]] = alertValues[key];
     return row;
   }
   var wholeNumber2 = (text, min, max) => {
@@ -932,10 +862,19 @@ ${escapeHtml(push.message)}`,
       (t) => t.itemType === text("itemType") && t.counterparty === text("counterparty") && t.itemSubtype === text("itemSubtype") && t.rowNumber !== ownRowNumber
     );
     if (text("counterparty") && duplicate) errors.counterparty = { code: "duplicate", counterparty: text("counterparty"), type: text("itemSubtype") };
+    const alertable = isAlertable({ itemType: text("itemType") });
+    const tenantEmail = normalizeHeader(input.tenantEmail);
+    const graceDays = input.graceDays.trim() === "" ? DEFAULT_GRACE_DAYS : wholeNumber2(input.graceDays, GRACE_DAYS_RANGE.min, GRACE_DAYS_RANGE.max);
+    const lastAlertedPeriod = input.lastAlertedPeriod.trim();
+    if (alertable) {
+      if (tenantEmail && !isEmailAddress(tenantEmail)) errors.tenantEmail = { code: "email" };
+      if (graceDays === null) errors.graceDays = { code: "number", ...GRACE_DAYS_RANGE };
+      if (lastAlertedPeriod && !isPeriodKey(input.period, lastAlertedPeriod)) errors.lastAlertedPeriod = { code: "period-format", period: input.period };
+    }
     if (Object.keys(errors).length > 0) return { ok: false, errors };
     return {
       ok: true,
-      template: {
+      template: withoutLiabilityAlert({
         active: input.active,
         itemType: text("itemType"),
         itemSubtype: text("itemSubtype"),
@@ -949,8 +888,12 @@ ${escapeHtml(push.message)}`,
         documentType: text("documentType"),
         taxCategoryCode: text("taxCategoryCode"),
         transactionType: text("transactionType"),
-        note: input.note.trim()
-      }
+        note: input.note.trim(),
+        alert: input.alert,
+        tenantEmail,
+        graceDays: graceDays ?? DEFAULT_GRACE_DAYS,
+        lastAlertedPeriod
+      })
     };
   }
   function templateToInput(t) {
@@ -968,7 +911,11 @@ ${escapeHtml(push.message)}`,
       documentType: t.documentType ?? "",
       taxCategoryCode: t.taxCategoryCode ?? "",
       transactionType: t.transactionType ?? "",
-      note: t.note ?? ""
+      note: t.note ?? "",
+      alert: t.alert ?? "undecided",
+      tenantEmail: t.tenantEmail ?? "",
+      graceDays: String(t.graceDays ?? DEFAULT_GRACE_DAYS),
+      lastAlertedPeriod: t.lastAlertedPeriod ?? ""
     };
   }
   function detectEntryDateColumn(headerRow) {
@@ -1149,8 +1096,278 @@ ${escapeHtml(push.message)}`,
       dueDay: item.dueDate && !period ? parts(item.dueDate).day : dueDay,
       dueMonth: chosen === "monthly" || !dueDate ? null : parts(dueDate).month,
       ...mapping,
-      note: ""
+      note: "",
+      alert: "undecided",
+      tenantEmail: "",
+      graceDays: DEFAULT_GRACE_DAYS,
+      lastAlertedPeriod: ""
     };
+  }
+  function alertDefinitionOf(t) {
+    return {
+      active: t.alert === "on",
+      counterparty: t.counterparty,
+      tenantEmail: t.tenantEmail,
+      itemSubtype: t.itemSubtype,
+      amount: t.amount,
+      period: t.period,
+      dueDay: t.dueDay,
+      dueMonth: t.dueMonth,
+      graceDays: t.graceDays,
+      lastAlertedPeriod: t.lastAlertedPeriod,
+      note: t.note
+    };
+  }
+  function alertDefinitions(templates) {
+    return templates.filter((t) => isAlertable(t) && t.active && t.alert === "on").map((t) => ({ ...alertDefinitionOf(t), rowNumber: t.rowNumber }));
+  }
+  function alertedTemplates(templates) {
+    return templates.filter((t) => isAlertable(t) && t.alert !== "undecided");
+  }
+  function templateForAlert(templates, d) {
+    return templates.find((t) => isAlertable(t) && t.counterparty === d.counterparty && t.itemSubtype === d.itemSubtype) ?? null;
+  }
+  function withAlert(t, d) {
+    return {
+      ...t,
+      counterparty: d.counterparty,
+      itemSubtype: d.itemSubtype,
+      amount: d.amount,
+      fixedAmount: t.fixedAmount && d.amount !== null,
+      period: d.period,
+      dueDay: d.dueDay,
+      dueMonth: d.period === "monthly" ? null : d.dueMonth,
+      note: d.note,
+      alert: d.active ? "on" : "off",
+      tenantEmail: d.tenantEmail,
+      graceDays: d.graceDays,
+      lastAlertedPeriod: d.lastAlertedPeriod
+    };
+  }
+  function templateFromAlert(d, context) {
+    const base = {
+      active: true,
+      itemType: ITEM_TYPES.receivable,
+      itemSubtype: d.itemSubtype,
+      counterparty: d.counterparty,
+      itemKind: context.itemKind,
+      amount: d.amount,
+      fixedAmount: false,
+      period: d.period,
+      dueDay: d.dueDay,
+      dueMonth: d.dueMonth,
+      ...context.mapping,
+      documentType: context.mapping.documentType || DOCUMENT_TYPE_BY_ITEM_TYPE[ITEM_TYPES.receivable],
+      note: d.note,
+      alert: "undecided",
+      tenantEmail: "",
+      graceDays: DEFAULT_GRACE_DAYS,
+      lastAlertedPeriod: ""
+    };
+    return withAlert(base, d);
+  }
+  function latestItemKind(items, d) {
+    const own = items.filter((i) => isAlertable(i) && i.counterparty === d.counterparty && i.itemSubtype === d.itemSubtype && i.itemKind);
+    const dated = [...own].sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""));
+    return dated.at(-1)?.itemKind ?? "";
+  }
+  function migrateDefinition(d, existing, context) {
+    if (!existing) return { template: templateFromAlert(d, context), created: true, differences: [] };
+    const differences = [];
+    if (existing.amount !== d.amount) differences.push("amount");
+    if (existing.period !== d.period) differences.push("period");
+    if (existing.dueDay !== d.dueDay) differences.push("dueDay");
+    if (existing.period !== "monthly" && existing.period === d.period && existing.dueMonth !== d.dueMonth) differences.push("dueMonth");
+    const undecided = existing.alert === "undecided";
+    const sameKind = existing.period === d.period;
+    return {
+      template: {
+        ...existing,
+        note: existing.note || d.note,
+        alert: undecided ? d.active ? "on" : "off" : existing.alert,
+        tenantEmail: existing.tenantEmail || d.tenantEmail,
+        graceDays: undecided ? d.graceDays : existing.graceDays,
+        // A period of another repetition would not match the template's periods.
+        lastAlertedPeriod: existing.lastAlertedPeriod || (sameKind ? d.lastAlertedPeriod : "")
+      },
+      created: false,
+      differences
+    };
+  }
+  var itemKeyOf = (d) => `${d.counterparty}\0${d.itemSubtype}`;
+  function proposeTemplateAlerts(options) {
+    const receivables = options.templates.filter(isAlertable);
+    const legacy = options.legacy ?? [];
+    const blocked = new Set([...legacy, ...options.rejected ?? []].map(itemKeyOf));
+    const known = [...receivables, ...legacy];
+    const emailOf = (tenant) => known.find((d) => d.counterparty === tenant && d.tenantEmail)?.tenantEmail ?? "";
+    const fromTemplates = receivables.filter((t) => t.active && t.alert === "undecided" && !blocked.has(itemKeyOf(t))).map((t) => {
+      const own = options.rows.filter((r) => r.counterparty === t.counterparty && r.itemSubtype === t.itemSubtype && r.dueDate !== null);
+      const dates = own.map((r) => r.dueDate).sort();
+      return {
+        ...alertDefinitionOf(t),
+        active: true,
+        tenantEmail: t.tenantEmail || emailOf(t.counterparty),
+        occurrences: new Set(dates.map(monthIndex)).size,
+        firstDueDate: dates[0] ?? null,
+        lastDueDate: dates.at(-1) ?? null,
+        unpaidCount: own.filter((r) => !r.paid).length,
+        confidence: "high",
+        templateRowNumber: t.rowNumber
+      };
+    });
+    const analysed = proposeAlerts({ rows: options.rows, saved: known, rejected: options.rejected, defaultSubtype: options.defaultSubtype }).map(
+      (p) => ({ ...p, tenantEmail: p.tenantEmail || emailOf(p.counterparty), templateRowNumber: null })
+    );
+    return [...fromTemplates, ...analysed].sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+  }
+
+  // packages/rules/src/messages.ts
+  function formatDateCs(date) {
+    const { year, month, day } = parts(date);
+    return `${day}. ${month}. ${year}`;
+  }
+  function formatAmountCs(amount) {
+    const [whole, fraction] = Math.abs(amount).toFixed(2).split(".");
+    const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return `${amount < 0 ? "-" : ""}${grouped},${fraction} Kč`;
+  }
+  function describe(definition) {
+    const amount = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
+    return `${definition.itemSubtype} (${PERIODS[definition.period]}${amount})`;
+  }
+  function ownerAlert(definition, result, context) {
+    const recorded = result.row ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a není označená jako uhrazená.` : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
+    const draft = context.tenantEmail ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.` : `Koncept e-mailu nájemci připravený není: v listu „${TEMPLATES.sheetName}“ ve sloupci „${TEMPLATES.alertHeaders.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
+    return {
+      subject: `Platba po splatnosti: ${definition.counterparty}, ${definition.itemSubtype} ${result.periodKey}`,
+      body: [
+        `Nájemce: ${definition.counterparty}`,
+        `Platba: ${describe(definition)}`,
+        `Období: ${result.periodKey}`,
+        `Splatnost: ${formatDateCs(result.dueDate)} (tolerance ${definition.graceDays} dní)`,
+        `Po splatnosti: ${result.daysOverdue} dní`,
+        "",
+        recorded,
+        draft,
+        "",
+        `Tabulka: ${context.spreadsheetUrl}`,
+        "",
+        "Toto upozornění posílá denní kontrola v Apps Scriptu. Za toto období už další nepřijde."
+      ].join("\n")
+    };
+  }
+  function tenantDraft(definition, result) {
+    const amount = definition.amount === null ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
+    return {
+      subject: `Připomenutí platby: ${definition.itemSubtype} za ${result.periodKey}`,
+      body: [
+        "Dobrý den,",
+        "",
+        `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
+        "",
+        "Prosím o její úhradu. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.",
+        "",
+        "Děkuji a přeji hezký den."
+      ].join("\n")
+    };
+  }
+  function draftNotice(definition, result, context) {
+    return {
+      subject: `Koncept e-mailu nájemci připraven: ${definition.counterparty}, ${result.periodKey}`,
+      body: [
+        `V Gmailu je připravený koncept připomenutí platby pro ${definition.counterparty} (${context.tenantEmail}).`,
+        "Nebyl odeslán. Zkontrolujte ho, případně upravte, a odešlete sami:",
+        context.draftUrl
+      ].join("\n")
+    };
+  }
+  function legacyDefinitionsProblem(items) {
+    return [
+      `V listu „${ALERTS.sheetName}“ jsou upozornění, která ještě nejsou převedená do šablon: ${items.join(", ")}.`,
+      `Denní kontrola je nehlídá. V aplikaci otevřete „${ALERTS.sheetName}“ a stiskněte „Převést do šablon“.`
+    ].join(" ");
+  }
+  function overduePush(definition, result, context) {
+    const what = context.details ? `${definition.counterparty}: ${describe(definition)}` : "Jedna z hlídaných plateb";
+    return {
+      emoji: "⚠️",
+      title: "Platba po splatnosti",
+      message: `${what} za ${result.periodKey} je ${result.daysOverdue} dní po splatnosti (${formatDateCs(result.dueDate)}).${context.details ? "" : " Podrobnosti jsou v e-mailu nebo v tabulce."}`,
+      silent: false,
+      link: { label: "Otevřít tabulku", url: context.spreadsheetUrl }
+    };
+  }
+  function draftPush(definition, result, context) {
+    return {
+      emoji: "✉️",
+      title: "Koncept připomenutí připraven",
+      message: `${context.details ? `Pro ${definition.counterparty}` : "Pro nájemce"} za ${result.periodKey} je v Gmailu koncept připomenutí. Nebyl odeslán: zkontrolujte ho a odešlete sami.`,
+      silent: true,
+      link: { label: "Otevřít koncept", url: context.draftUrl }
+    };
+  }
+  function problemPush(message) {
+    return { emoji: "🚨", title: "Kontrola plateb neproběhla", message, silent: false };
+  }
+  function escapeHtml(text) {
+    return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function telegramMessage(push, chatId) {
+    return {
+      chat_id: chatId,
+      text: `${push.emoji} <b>${escapeHtml(push.title)}</b>
+${escapeHtml(push.message)}`,
+      parse_mode: "HTML",
+      disable_notification: push.silent,
+      link_preview_options: { is_disabled: true },
+      ...push.link ? { reply_markup: { inline_keyboard: [[{ text: push.link.label, url: push.link.url }]] } } : {}
+    };
+  }
+  function testEmail() {
+    return {
+      subject: "Test upozornění: home-finance",
+      body: "Toto je zkušební upozornění z Apps Scriptu home-finance. Pokud ho čtete, e-mailová upozornění fungují."
+    };
+  }
+  function testPush() {
+    return { emoji: "✅", title: "Test upozornění", message: "Push upozornění z home-finance fungují.", silent: false };
+  }
+
+  // packages/rules/src/repeat.ts
+  var DOCUMENT_NUMBER = /^(číslo|č\.) dokladu$/i;
+  function shiftDateText(text, months) {
+    const value = text.trim();
+    const move = (year2, month2, day2) => {
+      const index = year2 * 12 + (month2 - 1) + months;
+      const y2 = Math.floor(index / 12);
+      const m2 = index % 12 + 1;
+      return { y: y2, m: m2, d: Math.min(day2, daysInMonth(y2, m2)) };
+    };
+    if (isIsoDate(value)) {
+      const { year: year2, month: month2, day: day2 } = parts(value);
+      const { y: y2, m: m2, d: d2 } = move(year2, month2, day2);
+      return toIso(y2, m2, d2);
+    }
+    const local = /^(\d{1,2})(\.\s*)(\d{1,2})(\.\s*)(\d{4})$/.exec(value);
+    if (!local) return null;
+    const [, dayText, sep1, monthText, sep2, yearText] = local;
+    const day = Number(dayText);
+    const month = Number(monthText);
+    const year = Number(yearText);
+    if (month < 1 || month > 12 || day < 1 || day > daysInMonth(year, month)) return null;
+    const { y, m, d } = move(year, month, day);
+    const padded = dayText.startsWith("0") || monthText.startsWith("0");
+    const pad = (n) => padded ? String(n).padStart(2, "0") : String(n);
+    return `${pad(d)}${sep1}${pad(m)}${sep2}${y}`;
+  }
+  function repeatRowValues(headers, values, formulas = []) {
+    const { paid } = detectExtraColumns(headers);
+    return values.map((value, index) => {
+      if (formulas[index] === true) return "";
+      if (index === paid || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
+      return shiftDateText(value, 1) ?? value;
+    });
   }
 
   // packages/rules/src/validation.ts

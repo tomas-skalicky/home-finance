@@ -168,7 +168,7 @@ Other sheets ("Další listy") have no "Zopakovat": the app knows nothing about 
 
 ## Recurring items
 
-Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". See [ADR-0013](adr/0013-templates-for-recurring-items.md).
+Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". A receivable's template also carries its overdue alert. See [ADR-0013](adr/0013-templates-for-recurring-items.md) and [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md).
 
 ```mermaid
 flowchart LR
@@ -199,6 +199,8 @@ The form offers the spreadsheet's lists for the chosen type but takes free text.
 - the tax category fits the document type.
 
 A second template for the same item (type, counterparty and subtype) is refused. If the item has a template already, the button says so instead of opening the form. The first template creates the sheet "Opakované položky" with its header row. Values go under their headers, wherever the owner moved the columns.
+
+A receivable's template also holds its overdue alert ([SCN-ALERT-TEMPLATE](#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template)); a template saved from a row has none decided yet, so it is proposed on the "Upozornění" page.
 
 "Přidat šablonu", "Upravit" and "Smazat" on the templates page use the same form and checks. Editing and deleting happen only if the template's row still holds the same item. Code: [`templates.ts`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
 
@@ -310,11 +312,53 @@ When the owner edits the spreadsheet directly, Apps Script keeps the chain consi
 
 ## Overdue receivables
 
-See [ADR-0006](adr/0006-overdue-receivable-alerts.md), [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md) and [ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md).
+See [ADR-0006](adr/0006-overdue-receivable-alerts.md), [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md), [ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md), [ADR-0012](adr/0012-rejected-alert-proposals.md) and [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md).
+
+The overdue alert is a flag on the template of a recurring receivable in "Opakované položky". An item (tenant and receivable type) is in one of these states:
+
+| State | What it is | Where it is | Shown under |
+|---|---|---|---|
+| Pending | A proposal not decided yet | Computed in the browser | "Návrhy" |
+| Approved, on | The alert the daily check watches | The receivable template, "Upozornit" "ano" | "Uložená upozornění" |
+| Approved, off | An alert the owner switched off | The receivable template, "Upozornit" "ne" | "Uložená upozornění", "vypnuto" |
+| Rejected | A proposal the owner dismissed | A row of "Upozornění", "Stav" "zamítnuto" | "Zamítnuté návrhy" |
+| Waiting for the migration | A definition from before ADR-0014 | A row of "Upozornění" without "Stav" "zamítnuto" | "Upozornění k převodu do šablon" |
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: proposed (template without a decision, or analysis)
+    Pending --> On: Uložit vybrané / form (flags or creates the template)
+    Pending --> Rejected: Zamítnout
+    Rejected --> Pending: Obnovit (row deleted)
+    On --> Off: Vypnout
+    Off --> On: Zapnout
+    On --> Pending: Smazat (Upozornit cleared, template kept)
+    Off --> Pending: Smazat
+    Waiting --> On: Převést do šablon
+    Waiting --> Off: Převést do šablon (Aktivní "ne")
+```
+
+### SCN-ALERT-TEMPLATE: The alert as a flag on a receivable's template
+
+"Opakované položky" has four alert columns, found by header text:
+
+| Column | Meaning |
+|---|---|
+| Upozornit | "ano": on; "ne": switched off; empty: not decided yet |
+| E-mail nájemce | The tenant's address for the reminder draft; empty: no draft |
+| Tolerance (dny) | Grace days, 0–60; empty means 5 |
+| Upozorněno za období | The period alerted last, as text ("2026-04", "2026-Q2", "2026") |
+
+The alert's other values are the template's: tenant, receivable type, amount (empty: the alert names no amount), repetition, due day and month, note. The columns are optional: a sheet without them still has templates, and no alerts. A new sheet gets them in its header row; an older one gets the missing ones at the end of its header row as soon as a template with alert values is saved. A template without a decision leaves the alert cells empty.
+
+**Only a receivable is alerted.** The daily check takes a template only when it is a "Pohledávka", "Aktivní" "ano" and "Upozornit" "ano". A liability is never alerted, even with "ano" typed into its cell: it is read and written without alert values. The template form shows the part "Upozornění na platbu po splatnosti" only for a receivable: "Upozornit, když platba nepřijde", and when ticked, "E-mail nájemce", "Tolerance (dny)" and "Upozorněno za období", checked as in SCN-ALERT-ADD. Unticking a saved alert switches it off ("ne"); unticking an undecided one leaves it undecided. The templates page marks a template "upozornění zapnuto" or "upozornění vypnuto". Code: [`alertDefinitions`, `readTemplates`, `templateToSheetRow`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
-The "Upozornění" view analyses "Pohledávky a závazky" in the browser, **only the owner's receivables** ("Pohledávka"); liabilities ("Závazek") never lead to a proposal, not even when their counterparty is a tenant:
+The "Upozornění" page proposes from two sources:
+
+1. **Receivable templates without a decision** ("Upozornit" empty, template active): their own values, marked "ze šablony" and pre-selected. The evidence counts the item's receivables.
+2. **The analysis of "Pohledávky a závazky"** for items without any template, **only the owner's receivables** ("Pohledávka"); liabilities ("Závazek") never lead to a proposal, not even when their counterparty is a tenant:
 
 ```mermaid
 flowchart TD
@@ -322,59 +366,65 @@ flowchart TD
     type -->|Závazek: the owner's liability| none[Never proposed]
     type -->|yes| rows[Receivables with a due date]
     rows --> group[Group by tenant and type]
-    group --> enough{At least 3 periods?}
+    group --> tpl{Item has a template?}
+    tpl -->|yes| skip
+    tpl -->|no| enough{At least 3 periods?}
     enough -->|no| skip[No proposal]
     enough -->|yes| regular{One per month, quarter or year?<br/>one gap tolerated}
     regular -->|no| skip
     regular -->|yes| propose["Proposal: amount and due day<br/>(most frequent of the last 6), due month,<br/>5 days' grace, evidence, confidence"]
 ```
 
-**Every tenant with a receivable gets at least one proposal**: a counterparty with receivables but neither a saved definition, nor a rejected proposal, nor a recurring series gets a starting point, marked "návrh k doplnění", from its latest receivable (type, amount and due day). A tenant without any receivable gets no proposal; the owner can add one by hand. An item (tenant and receivable type) is proposed at most once, and never when it is already approved or rejected ([SCN-ALERT-REJECT](#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones)). Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal has a field for the tenant's e-mail address, prefilled from a saved definition of the same tenant, and can be opened in the full form.
+**Every tenant with a receivable gets at least one proposal**: a counterparty with receivables but neither a template, nor a rejected proposal, nor a definition waiting for the migration, nor a recurring series gets a starting point, marked "návrh k doplnění", from its latest receivable (type, amount and due day). A tenant without any receivable gets no proposal; the owner can add one by hand. An item is proposed at most once, and never when it is approved, rejected ([SCN-ALERT-REJECT](#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones)) or waiting for the migration. Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal has a field for the tenant's e-mail address, prefilled from a template of the same tenant, and can be opened in the full form. Code: [`proposeTemplateAlerts`](../packages/rules/src/templates.ts), [`proposeAlerts`](../packages/rules/src/alerts.ts).
 
-### SCN-ALERT-SAVE: Save alert definitions
+### SCN-ALERT-SAVE: Save alerts
 
-The owner edits and confirms proposals; they are checked (due day 1–31, due month 1–12, grace 0–60, amount a number, the e-mail address empty or an address) and saved as rows of the sheet "Upozornění", which is created if needed. Each value goes under its header, wherever the column is. For each saved definition the app shows the tenant's address (or that it is missing) and what the daily check would do today; the saved definitions are paged like every list.
+The owner edits and confirms proposals; they are checked (due day 1–31, due month 1–12, grace 0–60, amount a number, the e-mail address empty or an address). "Uložit vybrané" then, for each:
 
-A sheet "Upozornění" made before the column "E-mail nájemce" existed is reported ("List „Upozornění“ nemá sloupce: E-mail nájemce."); "Doplnit chybějící sloupce" adds the missing headers at the end of its header row ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)). The checks are shared with the alert form: [`parseDefinitionInput`](../packages/rules/src/alerts.ts).
+- **flags the item's receivable template**: "Upozornit" "ano", the address, the grace days, and the values edited in the proposal (amount, repetition, due day and month, note). A template whose amount is cleared loses "Pevná částka";
+- or, **without a template, creates one**: "Pohledávka", the tenant and type, the kind ("Druh pohledávky / závazku") of the item's latest receivable, the payment side guessed as in SCN-TEMPLATE-SAVE ("Příjem", the first tax category whose list holds the type), and **"Pevná částka" "ne"**, so the daily job does not start writing rows. The sheet "Opakované položky" is created if needed.
 
-### SCN-ALERT-ADD: Add an alert definition
+Each value goes under its header, wherever the column is. For each saved alert the app shows the tenant's address (or that it is missing) and what the daily check would do today; a switched-off template says the check does not watch it. The saved alerts are paged like every list. The checks are shared with the alert form: [`parseDefinitionInput`](../packages/rules/src/alerts.ts); writing in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts) (`saveAlert`).
 
-"Přidat upozornění" opens a form with every field of the "Upozornění" row: active, tenant, the tenant's e-mail address (empty: no draft to the tenant), receivable type (offered from the spreadsheet's lists, free text allowed), amount, repetition, due day, due month (quarterly and yearly), grace days, "Upozorněno za období" and a note. The values are checked (numbers in range, an e-mail address that looks like one, the period written as `2026-04`, `2026-Q2` or `2026` to match the repetition) and a second definition for the same tenant and type is refused. Definitions are written as stored values, so Sheets cannot turn a period like "2026-04" into a date. Code: [`components/AlertForm.vue`](../app/src/components/AlertForm.vue).
+### SCN-ALERT-ADD: Add an alert
 
-### SCN-ALERT-EDIT: Edit an alert definition
+"Přidat upozornění" opens a form with every field of the alert: on, tenant, the tenant's e-mail address (empty: no draft to the tenant), receivable type (offered from the spreadsheet's lists, free text allowed), amount, repetition, due day, due month (quarterly and yearly), grace days, "Upozorněno za období" and a note. The values are checked (numbers in range, an e-mail address that looks like one, the period written as `2026-04`, `2026-Q2` or `2026` to match the repetition). An item that already has an alert, waits for the migration, or is rejected is refused. Saving flags or creates the item's template as in SCN-ALERT-SAVE. Values are written as stored values, so Sheets cannot turn a period like "2026-04" into a date. Code: [`components/AlertForm.vue`](../app/src/components/AlertForm.vue).
 
-"Upravit" on a saved definition opens the same form, prefilled; every field can be changed, including "Upozorněno za období" (clear it to be alerted again for that period). The row is rewritten column by column, so the owner may reorder the sheet's columns, and only if it still holds the same definition.
+### SCN-ALERT-EDIT: Edit an alert
+
+"Upravit" on a saved alert opens the same form, prefilled; every field can be changed, including "Upozorněno za období" (clear it to be alerted again for that period). The template's row is rewritten column by column, so the owner may reorder the sheet's columns, and only if it still holds the same item. The template's amount, repetition, due day and note change with it: they are one description of the item.
 
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 
-A saved definition can be switched off and on, or deleted after confirmation; only if its row is still the same definition.
+"Vypnout" / "Zapnout" sets "Upozornit" "ne" / "ano". "Smazat", after a confirmation saying the template stays, clears "Upozornit": the recurring item is still recorded, and the item is proposed again ("ze šablony"). Deleting the template on the templates page removes its alert too. Each only if the template's row still holds the same item.
 
 ### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
 
-Each item (tenant and receivable type) is in one of three states, matched by tenant and type as the duplicate check does:
+"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto" ([ADR-0012](adr/0012-rejected-alert-proposals.md)), so it stays rejected after a reload and on other devices. "Upozornění" holds only these rows (and definitions waiting for the migration): a rejection is about an item that may have no template, so it does not live on a template ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)). The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row. Without that column every row is a definition waiting for the migration.
 
-| State | What it is | Where it is |
-|---|---|---|
-| Pending | A proposal not saved yet | Computed in the browser, "Návrhy" |
-| Approved | A saved alert definition | A row of "Upozornění", "Stav" empty; "Uložená upozornění" |
-| Rejected | A proposal the owner dismissed | A row of "Upozornění", "Stav" "zamítnuto"; "Zamítnuté návrhy" |
+A rejected item is never proposed again, also not from its template, and a tenant with a rejected item gets no starting point; the tenant's other recurring series are still proposed. The rejected proposals are listed under "Zamítnuté návrhy" on the same page, paged; "Obnovit" deletes the row (only if it is still the same item), and the item is proposed again. The form refuses to add a rejected item ("Návrh pro … je zamítnutý. Obnovte ho v části „Zamítnuté návrhy“."). The daily check never checks a rejected row. Code: [`proposeTemplateAlerts`](../packages/rules/src/templates.ts), [`readDefinitions`, `rejectionToSheetRow`](../packages/rules/src/alerts.ts).
+
+### SCN-ALERT-MIGRATE: Move the old alert definitions onto templates
+
+A spreadsheet from before [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md) has its definitions in "Upozornění". The page lists them under "Upozornění k převodu do šablon"; they are neither saved alerts nor proposals, and the daily check reports them instead of checking them (SCN-OVERDUE-NOTIFY). "Převést do šablon (n)" does, for each:
 
 ```mermaid
-stateDiagram-v2
-    [*] --> Pending: proposed, item neither approved nor rejected
-    Pending --> Approved: Uložit vybrané / form
-    Pending --> Rejected: Zamítnout
-    Rejected --> Pending: Obnovit (row deleted)
-    Approved --> Pending: Smazat (row deleted)
+flowchart TD
+    d[Definition in Upozornění] --> t{Receivable template<br/>of the same tenant and type?}
+    t -->|no| new["New template from the definition<br/>(kind of the latest receivable, payment side guessed,<br/>Pevná částka ne)"]
+    t -->|yes| keep["Template keeps its amount, repetition, due day and month;<br/>differences are named"]
+    keep --> fill["Undecided alert takes Aktivní as Upozornit (ano / ne) and the grace days;<br/>empty address, alerted period and note are filled in"]
+    new --> del
+    fill --> del[Delete the definition's row,<br/>if it still holds the same item]
 ```
 
-"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto" ([ADR-0012](adr/0012-rejected-alert-proposals.md)), so it stays rejected after a reload and on other devices. The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row. Without that column every row is an approved definition. A rejected item is never proposed again, and a tenant with a rejected item gets no starting point; the tenant's other recurring series are still proposed. The rejected proposals are listed under "Zamítnuté návrhy" on the same page, paged; "Obnovit" deletes the row (only if it is still the same item), and the item is proposed again. The form refuses to add a rejected item ("Návrh pro … je zamítnutý. Obnovte ho v části „Zamítnuté návrhy“."). The daily check never checks a rejected row, even one typed by hand with "Aktivní" "ano". Code: [`proposeAlerts`, `readDefinitions`, `rejectionToSheetRow`](../packages/rules/src/alerts.ts).
+An alerted period of another repetition than the template's is dropped. The alert columns are added to an older "Opakované položky" first. Rows are deleted from the bottom up; rejected proposals stay. The page then says "Převedeno do šablon: n." and, per definition, whether a template was created (check its kind and payment side) or flagged, and which values differed. If a row changed meanwhile, the migration stops and says so; the rest can be migrated after a reload. A sheet "Upozornění" that lacks a column ("E-mail nájemce", ADR-0010) is reported first, and "Doplnit chybějící sloupce" adds it, so its rows can be read. Code: [`migrateDefinition`](../packages/rules/src/templates.ts), `migrateDefinitions` in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts).
 
 ### SCN-OVERDUE-CHECK: Decide whether a receivable is overdue
 
 ```mermaid
 flowchart TD
-    start[Active definition, today] --> latest[Latest period whose deadline<br/>= due date + grace days has passed]
+    start[Active receivable template with Upozornit ano, today] --> latest[Latest period whose deadline<br/>= due date + grace days has passed]
     latest --> none{Such a period?}
     none -->|no| nd[Not due]
     none -->|yes| alerted{Already alerted<br/>for this period?}
@@ -384,7 +434,7 @@ flowchart TD
     rec -->|unpaid, or none recorded| od[Overdue]
 ```
 
-Looking at the latest passed deadline, not just the current month, means a deadline that falls into the next month (due on the 28th, 5 days' grace) is not missed. A payment date or "ano" in the paid column counts as paid. Code: [`alerts.ts`](../packages/rules/src/alerts.ts).
+Looking at the latest passed deadline, not just the current month, means a deadline that falls into the next month (due on the 28th, 5 days' grace) is not missed. A payment date or "ano" in the paid column counts as paid. A fixed rent written by the daily recording ([SCN-TEMPLATE-AUTO](#scn-template-auto-daily-recording-of-fixed-amounts)) an hour earlier counts as recorded. Code: [`checkOverdue`](../packages/rules/src/alerts.ts), [`alertDefinitions`](../packages/rules/src/templates.ts).
 
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
 
@@ -396,18 +446,22 @@ sequenceDiagram
     participant N as Owner's channel (e-mail or push)
     participant G as Gmail
     T->>S: checkOverdueReceivables
-    S->>Sh: read "Upozornění", "Pohledávky a závazky"
-    loop each active definition that is overdue
+    S->>Sh: read "Upozornění"
+    opt definitions waiting for the migration
+        S->>N: "Kontrola plateb po splatnosti neproběhla": names them, asks for "Převést do šablon"
+    end
+    S->>Sh: read "Opakované položky", "Pohledávky a závazky"
+    loop each alerted receivable template that is overdue
         S->>N: alert (tenant, period, due date, days, row)
-        alt the definition's "E-mail nájemce" is an e-mail address
+        alt the template's "E-mail nájemce" is an e-mail address
             S->>G: create draft reminder (never sent)
             S->>N: notice with a link to the draft
         end
-        S->>Sh: write the period to "Upozorněno za období"
+        S->>Sh: write the period to the template's "Upozorněno za období"
     end
 ```
 
-The tenant's address comes from the definition's column "E-mail nájemce" ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)); an empty or malformed one makes no draft, and the owner's alert names the column to fix. If a sheet or column is missing (also "E-mail nájemce" in an older "Upozornění"), the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
+The tenant's address comes from the template's column "E-mail nájemce"; an empty or malformed one makes no draft, and the owner's alert names the sheet and column to fix ("v listu „Opakované položky“ ve sloupci „E-mail nájemce“…"). Definitions left in "Upozornění" are not checked; the owner is told every day until they are migrated, and migrated templates are checked meanwhile. Without "Opakované položky", without any alert column, or without an alerted template, nothing is checked. If some alert columns exist but not all, or another sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 

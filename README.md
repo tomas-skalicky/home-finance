@@ -32,6 +32,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 - [ADR-0007](docs/adr/0007-push-notifications-via-ntfy.md): push notifications through ntfy (superseded by ADR-0008)
 - [ADR-0008](docs/adr/0008-push-notifications-via-telegram-bot.md): push notifications through a Telegram bot
 - [ADR-0011](docs/adr/0011-linting-and-formatting.md): linting with ESLint, formatting with Prettier
+- [ADR-0014](docs/adr/0014-overdue-alert-as-a-template-flag.md): the overdue alert is a flag on the template of a recurring receivable
 
 ## Setup after cloning
 

@@ -3,6 +3,7 @@
 import type { AlertDefinition, OverdueResult } from "./alerts";
 import { ALERTS, PERIODS } from "./alerts";
 import { type IsoDate, parts } from "./dates";
+import { TEMPLATES } from "./templates";
 
 export type Email = { subject: string; body: string };
 
@@ -31,7 +32,7 @@ export function ownerAlert(definition: AlertDefinition, result: Overdue, context
     : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
   const draft = context.tenantEmail
     ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.`
-    : `Koncept e-mailu nájemci připravený není: v listu „${ALERTS.sheetName}“ ve sloupci „${ALERTS.headers.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
+    : `Koncept e-mailu nájemci připravený není: v listu „${TEMPLATES.sheetName}“ ve sloupci „${TEMPLATES.alertHeaders.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
   return {
     subject: `Platba po splatnosti: ${definition.counterparty}, ${definition.itemSubtype} ${result.periodKey}`,
     body: [
@@ -76,6 +77,15 @@ export function draftNotice(definition: AlertDefinition, result: Overdue, contex
       context.draftUrl,
     ].join("\n"),
   };
+}
+
+// Why the daily check skips the definitions still in the old "Upozornění" (ADR-0014): they wait for
+// "Převést do šablon" in the app. `items` are "tenant (type)".
+export function legacyDefinitionsProblem(items: readonly string[]): string {
+  return [
+    `V listu „${ALERTS.sheetName}“ jsou upozornění, která ještě nejsou převedená do šablon: ${items.join(", ")}.`,
+    `Denní kontrola je nehlídá. V aplikaci otevřete „${ALERTS.sheetName}“ a stiskněte „Převést do šablon“.`,
+  ].join(" ");
 }
 
 // Push notifications (ADR-0008), sent by a Telegram bot to the owner's chat. Telegram sees the

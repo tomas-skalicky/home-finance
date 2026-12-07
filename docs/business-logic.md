@@ -101,6 +101,7 @@ A list shows only what belongs to its records. The table ends at the first colum
 | Column | Field | Applied |
 |---|---|---|
 | "Interní číslo dokladu", "Externí číslo dokladu", "Variabilní symbol", "Poznámka", "Poznámky" | A text matched anywhere in the cell, ignoring case | After Enter |
+| A column named "Datum …" or "Splatnost" with some dates and some texts ("-", "suma") | A date column: "Přesně" takes a date or one of the texts ("Nebo textová hodnota"), "Rozmezí" dates only | While typing or picking |
 | Every filled cell is a date, or a number | "Rozmezí" (from and/or to, ends included) or "Přesně" | While typing |
 | Otherwise, up to 100 distinct values | A dropdown that narrows to the values containing what is typed; picking one keeps the rows with that value | On picking |
 | Otherwise, more than 100 distinct values | A text matched anywhere in the cell, ignoring case | After Enter |

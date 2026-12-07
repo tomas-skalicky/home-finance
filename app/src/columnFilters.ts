@@ -8,6 +8,9 @@ export const MAX_CHOICES = 100;
 // Document numbers, symbols and notes are searched as text (applied with Enter), whatever they hold.
 const TEXT_COLUMNS = ["Interní číslo dokladu", "Externí číslo dokladu", "Variabilní symbol", "Poznámka", "Poznámky"];
 
+// A column named as a date stays one when some of its cells hold a text instead ("-", "suma").
+const DATE_HEADER = /^(datum|splatnost)(\s|$)/i;
+
 export type ColumnKind = "date" | "number" | "choice" | "text";
 // `key` is the shown name of the column, so a remembered filter survives moved columns.
 export type FilterColumn = { key: string; label: string; kind: ColumnKind; options: string[] };
@@ -28,16 +31,21 @@ export function tableWidth(headers: readonly string[], rows: readonly (readonly 
   return end === -1 ? headers.length : end;
 }
 
+const sortValues = (values: string[]) => [...new Set(values)].sort((a, b) => a.localeCompare(b, "cs", { numeric: true }));
+
 export function describeColumn(label: string, cells: readonly string[], header = label): FilterColumn {
   const key = label;
   if (TEXT_COLUMNS.includes(header)) return { key, label, kind: "text", options: [] };
   const filled = cells.map((cell) => cell.trim()).filter((cell) => cell !== "");
   const all = (test: (cell: string) => unknown) => filled.length > 0 && filled.every((cell) => test(cell) !== null);
-  if (all(parseDate)) return { key, label, kind: "date", options: [] };
+  // The options of a date column are its texts that are not dates, for the exact match.
+  if (all(parseDate) || (DATE_HEADER.test(header) && filled.some((cell) => parseDate(cell) !== null))) {
+    return { key, label, kind: "date", options: sortValues(filled.filter((cell) => parseDate(cell) === null)) };
+  }
   if (all(parseNumber)) return { key, label, kind: "number", options: [] };
   const distinct = [...new Set(filled)];
   if (distinct.length > MAX_CHOICES) return { key, label, kind: "text", options: [] };
-  return { key, label, kind: "choice", options: distinct.sort((a, b) => a.localeCompare(b, "cs", { numeric: true })) };
+  return { key, label, kind: "choice", options: sortValues(distinct) };
 }
 
 export const containsText = (value: string, needle: string) => value.toLocaleLowerCase().includes(needle.trim().toLocaleLowerCase());
@@ -45,6 +53,8 @@ export const containsText = (value: string, needle: string) => value.toLocaleLow
 export function matchesFilter(cell: string, filter: ColumnFilter): boolean {
   if (filter.kind === "value") return cell.trim() === filter.value;
   if (filter.kind === "text") return containsText(cell, filter.text);
+  // An exact match of a date column may ask for one of its texts.
+  if (filter.kind === "date" && filter.exact && parseDate(filter.from) === null) return filter.from === "" || cell.trim() === filter.from;
   // ISO dates compare as text, numbers by value.
   const parse: (text: string) => string | number | null = filter.kind === "date" ? parseDate : parseNumber;
   const from = parse(filter.from);

@@ -325,6 +325,7 @@ const sk: typeof cs = {
     pick: "vyberte stĺpec",
     applied: "Použité filtre",
     remove: "Zrušiť filter {column}",
+    textValue: "Alebo textová hodnota",
     chipText: "{column} obsahuje „{text}“",
     clear: "Zrušiť filtre",
     enter: "Použije sa po stlačení Enter.",

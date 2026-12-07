@@ -57,6 +57,19 @@ test("filters are chips, removed one by one and remembered after a reload", asyn
   await expect(chips).toHaveText([/Daňový \/ Nedaňový: VD/]);
 });
 
+// covers: SCN-COLUMN-FILTER
+test("a due date column is matched exactly by a text or by a range of dates", async ({ page, app, sheets, demoId }) => {
+  sheets.setCell(demoId, "Pohledávky a závazky", 7, 7, "suma");
+  await app.ready();
+  await app.goto("pohledavky-zavazky");
+  await page.getByLabel("Přidat filtr").selectOption("Splatnost");
+  await page.getByLabel("Způsob filtrování").selectOption("Přesně");
+  await page.getByLabel("Nebo textová hodnota").selectOption("suma");
+  await expect(page.getByRole("table").locator("tbody tr")).toHaveCount(1);
+  await page.getByLabel("Způsob filtrování").selectOption("Rozmezí");
+  await expect(page.getByRole("list", { name: "Použité filtry" })).toHaveCount(0);
+});
+
 // covers: SCN-DUE-EXCEPTION
 test("a due date that is not a date can be approved for its document", async ({ page, app, sheets, demoId }) => {
   const column = sheets.row(demoId, "Pohledávky a závazky", 6).length + 1;

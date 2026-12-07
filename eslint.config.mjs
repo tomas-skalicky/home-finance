@@ -54,6 +54,8 @@ export default defineConfig(
     "app/android/",
     "apps-script/generated-rules.js",
     "**/test-results/",
+    // Worktrees of other Claude Code sessions (git-excluded): each is a whole checkout of its own.
+    ".claude/",
     "**/playwright-report/",
     "**/coverage/",
   ]),

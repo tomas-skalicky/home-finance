@@ -604,6 +604,19 @@ select:disabled {
   width: 100%;
 }
 
+/* The row form: each field as wide as its column's values (--field-ch characters of the inputs'
+   1rem font, plus padding and border), growing a little to fill the line, never wider than the form. */
+.fields.sized {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.fields.sized label {
+  --field-basis: calc(var(--field-ch, 20) * 0.6rem + 2 * var(--sp-3) + 2px);
+  flex: var(--field-ch, 20) 1 var(--field-basis);
+  max-width: min(100%, calc(var(--field-basis) * 1.5));
+}
+
 .fields small.error::before {
   content: "⚠ " / "";
 }

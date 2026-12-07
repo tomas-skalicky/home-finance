@@ -55,6 +55,8 @@ const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withTok
 
 type Row = { rowNumber: number; cells: string[] };
 const headers = ref<string[]>([]);
+// The header texts themselves ("" without a header), for the row form, which leaves such columns out.
+const headerTexts = ref<string[]>([]);
 const rows = ref<Row[]>([]);
 const loaded = ref(false);
 const problem = ref<string | null>(null);
@@ -93,6 +95,7 @@ const filtered = computed(() => {
   );
 });
 const pagination = usePagination(filtered);
+const samples = computed(() => rows.value.map((row) => row.cells));
 
 // Columns whose filled cells are all numbers (amounts, counts, years) are right-aligned, like in a
 // spreadsheet. Dates such as "15. 4. 2026" are not numbers here.
@@ -150,7 +153,8 @@ function load() {
       return;
     }
     const width = Math.max(headerRow.length, ...dataRows.map((r) => r.length));
-    headers.value = Array.from({ length: width }, (_, i) => normalizeHeader(headerRow[i]) || columnNumberToLetter(i + 1));
+    headerTexts.value = Array.from({ length: width }, (_, i) => normalizeHeader(headerRow[i]));
+    headers.value = headerTexts.value.map((text, i) => text || columnNumberToLetter(i + 1));
     rows.value = dataRows
       .map((r, i) => ({ rowNumber: headerRowNumber + 1 + i, cells: Array.from({ length: width }, (_, c) => String(r[c] ?? "")) }))
       .filter((r) => r.cells.some((cell) => cell.trim() !== ""));
@@ -234,7 +238,7 @@ function startPay(row: Row) {
     const [incomeHeader = []] = await withToken((accessToken) => getValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber}:ZZ${headerRowNumber}`)));
     const saved = await loadTemplates(withToken, id);
     const mapping = templateOf(item, saved.templates) ?? guessPaymentMapping(item.itemType, item.itemSubtype, await loadTemplateLists(withToken, id));
-    const incomeHeaders = incomeHeader.map((h, i) => normalizeHeader(h) || columnNumberToLetter(i + 1));
+    const incomeHeaders = incomeHeader.map((h) => normalizeHeader(h));
     paying.value = {
       row,
       headers: incomeHeaders,
@@ -383,7 +387,8 @@ watch(
       :sheet="sheet"
       :sheet-name="definition.sheetName"
       :header-row-number="definition.headerRowNumber"
-      :headers="headers"
+      :headers="headerTexts"
+      :samples="samples"
       @saved="onSaved"
       @cancel="adding = false"
     />
@@ -393,7 +398,8 @@ watch(
       :sheet="sheet"
       :sheet-name="definition.sheetName"
       :header-row-number="definition.headerRowNumber"
-      :headers="headers"
+      :headers="headerTexts"
+      :samples="samples"
       :edit="editing"
       @saved="onSaved"
       @cancel="editing = null"
@@ -404,7 +410,8 @@ watch(
       :sheet="sheet"
       :sheet-name="definition.sheetName"
       :header-row-number="definition.headerRowNumber"
-      :headers="headers"
+      :headers="headerTexts"
+      :samples="samples"
       :repeat="repeating"
       @saved="onSaved"
       @cancel="repeating = null"

@@ -121,6 +121,14 @@ Every row is checked against the same rules the dropdowns enforce. Each list sho
 
 The first dropdown offers what the sheet's own validation allows. Each dependent dropdown stays locked until the one before it is chosen, then offers its named range; changing an earlier choice clears the later ones. Every offered dropdown is required. Values are written as if typed into the sheet, so dates and numbers are recognised. Rows written through the API do not trigger Apps Script, so the app sets the dependent dropdowns on the new row itself.
 
+The same form serves "Přidat řádek", "Upravit", "Zopakovat" and "Uhrazeno". It lists only the columns of the entry:
+
+- A column without a header is left out.
+- A column whose header names the result of a check is left out: a word such as "stav", "kontrola", "chyba", "ověření", "status" or "check" ("Stav dokladu"). If the sheet gives that column a dropdown, it is the owner's choice and stays in the form.
+- A new row leaves the left-out columns empty, so "Zopakovat" does not copy a check result such as "OK". "Upravit" never writes them.
+
+Each field is as wide as the values its column holds in the sheet, its current value and its choices: a date or "PD" gets a short field, a note a long one. Free text gets at least a medium field, since it may grow. Code: [`fieldWidths.ts`](../app/src/fieldWidths.ts), [`isCheckHeader`](../packages/rules/src/columns.ts).
+
 ```mermaid
 flowchart LR
     D[Druh dokladu] -->|Příjem / Výdaj / Závěrkový| T[Daňový / Nedaňový]

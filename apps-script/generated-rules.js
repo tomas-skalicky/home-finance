@@ -77,6 +77,7 @@ var HomeFinanceRules = (() => {
     guessPaymentMapping: () => guessPaymentMapping,
     incomeExpensesChanges: () => incomeExpensesChanges,
     isAlertable: () => isAlertable,
+    isCheckHeader: () => isCheckHeader,
     isEmailAddress: () => isEmailAddress,
     isIsoDate: () => isIsoDate,
     isOccurrence: () => isOccurrence,
@@ -164,6 +165,11 @@ var HomeFinanceRules = (() => {
       columns[key] = { index, number: index + 1, letter: columnNumberToLetter(index + 1) };
     }
     return missingHeaders.length > 0 ? { ok: false, missingHeaders } : { ok: true, columns };
+  }
+  var CHECK_WORDS = ["stav", "stavu", "status", "check", "kontrola", "kontroly", "kontrolu", "chyba", "chyby", "ověření", "overenie"];
+  function isCheckHeader(header) {
+    const words = normalizeHeader(header).toLocaleLowerCase("cs").split(/[^\p{L}\p{N}]+/u);
+    return words.some((word) => CHECK_WORDS.includes(word));
   }
 
   // packages/rules/src/dates.ts

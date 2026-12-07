@@ -32,7 +32,7 @@ test("no page overflows the screen sideways, also with a form open", async ({ pa
   await expectNoSidewaysOverflow(page);
 
   await nav.getByRole("link", { name: "Upozornění" }).click();
-  await expect(page.getByRole("heading", { name: "Návrhy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Návrhy", exact: true })).toBeVisible();
   await expectNoSidewaysOverflow(page);
   await page.getByRole("button", { name: "Přidat upozornění" }).click();
   await expect(page.getByRole("heading", { name: "Nové upozornění" })).toBeVisible();

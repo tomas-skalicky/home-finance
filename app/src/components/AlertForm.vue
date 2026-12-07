@@ -13,8 +13,9 @@ const props = defineProps<{
   initial?: Partial<AlertDefinition> | null;
   tenants: string[];
   types: string[];
-  // Saved definitions, to refuse a second one for the same tenant and type.
-  existing: (AlertDefinition & { rowNumber: number })[];
+  // Saved definitions and rejected proposals (ADR-0012), to refuse a second one for the same tenant
+  // and type.
+  existing: (Pick<AlertDefinition, "counterparty" | "itemSubtype"> & { rowNumber: number; rejected?: boolean })[];
   busy: boolean;
 }>();
 const emit = defineEmits<{ save: [definition: AlertDefinition]; cancel: [] }>();

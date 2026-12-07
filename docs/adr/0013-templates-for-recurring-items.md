@@ -58,7 +58,7 @@ Apps Script's `recordRecurringItems` runs daily at about 6:00, before the overdu
 
 ### 6. The alert is meant to become a flag on the template
 
-A rent template and an alert definition in "Upozornění" describe the same thing: tenant, type, amount, repetition and due day. The template is to be the one source, and the overdue alert a flag on it, with the grace days, the tenant's e-mail address ([ADR-0010](0010-tenant-emails-in-alert-definitions.md)) and the alerted period as template columns. That rework depends on the rejected proposals of [ADR-0012](0012-rejected-alert-proposals.md) (PR #24, open while this was written). It will be done once that is merged, and recorded by amending this ADR. Until then the alert definitions stay in "Upozornění" as before.
+A rent template and an alert definition in "Upozornění" describe the same thing: tenant, type, amount, repetition and due day. The template is to be the one source, and the overdue alert a flag on it, with the grace days, the tenant's e-mail address ([ADR-0010](0010-tenant-emails-in-alert-definitions.md)) and the alerted period as template columns. That rework also has to carry over the rejected proposals of [ADR-0012](0012-rejected-alert-proposals.md), which landed while this was built. The owner chose to keep it out of this change, so the templates can be reviewed on their own. It follows in a separate change, which will amend this ADR. Until then the alert definitions stay in "Upozornění" as before.
 
 ## Consequences
 

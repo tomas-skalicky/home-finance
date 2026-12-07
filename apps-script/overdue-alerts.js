@@ -68,6 +68,8 @@ const OverdueAlerts = (() => {
       return;
     }
     const alertValues = alertsSheet.getDataRange().getValues();
+    // Only the approved definitions: rows the owner rejected as proposals ("Stav" = "zamítnuto",
+    // ADR-0012) are left out by readDefinitions.
     const definitions = R.readDefinitions(alertValues[0] || [], alertValues.slice(1));
     if (!definitions.ok) {
       notifier.problem(`List „${R.ALERTS.sheetName}“ nemá sloupce: ${definitions.missingHeaders.join(", ")}.`);

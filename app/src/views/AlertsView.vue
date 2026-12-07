@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // Overdue-receivable alerts (ADR-0006): proposes alert definitions (at least one per tenant) from
 // the owner's receivables in "Pohledávky a závazky" (never from liabilities), lets the user check and
-// save them, add and edit definitions with every field (including the tenant's e-mail address,
-// ADR-0010), switch them off or delete them, and shows what the daily Apps Script job would do today
-// for each saved one, a page at a time. Everything is computed in the browser.
+// save them or reject them (ADR-0012), add and edit definitions with every field (including the
+// tenant's e-mail address, ADR-0010), switch them off or delete them, and shows what the daily Apps
+// Script job would do today for each saved one, a page at a time. Rejected proposals are listed and
+// can be restored. Everything is computed in the browser.
 import {
   type AlertDefinition,
   type ExtraColumns,
@@ -30,6 +31,7 @@ import {
   loadReceivablesSheet,
   loadTenants,
   receivablesFrom,
+  rejectProposal,
   saveDefinitions,
   updateDefinition,
 } from "../alerts/alertsData";
@@ -48,17 +50,25 @@ const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withTok
 
 const sheet = ref<ReceivablesSheet | null>(null);
 const extra = reactive<ExtraColumns>({ dueDate: null, amount: null, paid: null });
-const saved = ref<SavedDefinitions>({ exists: false, definitions: [], missingHeaders: [], header: [] });
+const saved = ref<SavedDefinitions>({ exists: false, definitions: [], rejected: [], missingHeaders: [], header: [] });
 type SavedDefinition = SavedDefinitions["definitions"][number];
+type RejectedItem = SavedDefinitions["rejected"][number];
 const savedList = computed(() => saved.value.definitions);
 const savedPages = usePagination(savedList);
+const rejectedList = computed(() => saved.value.rejected);
+const rejectedPages = usePagination(rejectedList);
+// Every item the form must not add again: the approved definitions and the rejected proposals.
+const knownItems = computed(() => [...saved.value.definitions, ...saved.value.rejected.map((r) => ({ ...r, rejected: true }))]);
 const confirmDelete = ref<SavedDefinition | null>(null);
 const manageStatus = ref<string | null>(null);
+const rejectStatus = ref<string | null>(null);
 
-// Switching a definition off or on, or deleting it, after checking the row is still the same one.
-function manage(action: () => Promise<void>, done: string) {
+// Switching a definition off or on, deleting it, rejecting a proposal or restoring it, after checking
+// the row is still the same one. `status` is where the result is shown.
+function manage(action: () => Promise<void>, done: string, status = manageStatus) {
   if (!spreadsheet.value) return;
   manageStatus.value = null;
+  rejectStatus.value = null;
   void run(async () => {
     try {
       await action();
@@ -71,7 +81,7 @@ function manage(action: () => Promise<void>, done: string) {
     }
     confirmDelete.value = null;
     await load();
-    manageStatus.value = done;
+    status.value = done;
   });
 }
 
@@ -87,6 +97,21 @@ function remove(definition: SavedDefinition) {
   const id = spreadsheet.value!.id;
   manage(() => deleteDefinition(withToken, id, saved.value.header, definition), t("alerts.deleted", { tenant: definition.counterparty }));
 }
+
+// Dismisses a proposal: stored in "Upozornění" as rejected, so it is not proposed again (ADR-0012).
+function reject(item: Editable) {
+  const id = spreadsheet.value!.id;
+  const header = saved.value.exists ? saved.value.header : null;
+  const { counterparty: tenant, itemSubtype: type } = item.proposal;
+  manage(() => rejectProposal(withToken, id, header, item.proposal), t("alerts.rejected", { tenant, type }), rejectStatus);
+}
+
+// Deletes the rejected row, so the item is proposed again.
+function restore(item: RejectedItem) {
+  const id = spreadsheet.value!.id;
+  const { counterparty: tenant, itemSubtype: type } = item;
+  manage(() => deleteDefinition(withToken, id, saved.value.header, item), t("alerts.restored", { tenant, type }), rejectStatus);
+}
 const tenantNames = ref<string[]>([]);
 const receivableTypes = ref<string[]>([]);
 // The add or edit form; a proposal can be opened in it too.
@@ -94,6 +119,7 @@ const formState = ref<{ kind: "add"; initial: Partial<AlertDefinition> | null } 
 
 function openAdd(initial: Partial<AlertDefinition> | null = null) {
   manageStatus.value = null;
+  rejectStatus.value = null;
   confirmDelete.value = null;
   formState.value = { kind: "add", initial };
 }
@@ -155,7 +181,7 @@ function formatAmount(amount: number | null): string {
 }
 
 // Proposals: every recurring series not saved yet, and at least one for each tenant without a saved
-// definition (rules: proposeAlerts).
+// definition; never an item that is approved or rejected (rules: proposeAlerts).
 function rebuildProposals() {
   const result = receivables.value;
   if (!result?.ok) {
@@ -165,6 +191,7 @@ function rebuildProposals() {
   editable.value = proposeAlerts({
     rows: result.rows,
     saved: saved.value.definitions,
+    rejected: saved.value.rejected,
     defaultSubtype: receivableTypes.value[0] ?? "Nájemné",
   }).map((proposal) => ({
     selected: proposal.confidence === "high",
@@ -186,6 +213,8 @@ function load() {
   return run(async () => {
     problem.value = null;
     savedCount.value = null;
+    manageStatus.value = null;
+    rejectStatus.value = null;
     const [receivablesSheet, definitions, tenants, types] = await Promise.all([
       loadReceivablesSheet(withToken, id),
       loadDefinitions(withToken, id),
@@ -301,7 +330,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
       :initial="formState.kind === 'add' ? formState.initial : null"
       :tenants="tenantNames"
       :types="receivableTypes"
-      :existing="saved.definitions"
+      :existing="knownItems"
       :busy="busy"
       @save="onFormSave"
       @cancel="formState = null"
@@ -387,9 +416,20 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
                   t(`alerts.confidence.${item.proposal.confidence}`)
                 }}</span>
               </label>
-              <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">
-                {{ t("alerts.openInForm") }}
-              </button>
+              <span class="proposal-actions">
+                <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">
+                  {{ t("alerts.openInForm") }}
+                </button>
+                <button
+                  type="button"
+                  class="link"
+                  :disabled="busy || saved.missingHeaders.length > 0"
+                  :aria-label="t('alerts.rejectLabel', { tenant: item.proposal.counterparty, type: item.proposal.itemSubtype })"
+                  @click="reject(item)"
+                >
+                  {{ t("alerts.reject") }}
+                </button>
+              </span>
             </div>
             <p class="hint">{{ evidenceText(item.proposal) }}</p>
             <div class="fields">
@@ -435,6 +475,25 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
           </p>
         </form>
         <p v-if="savedCount !== null" class="ok" role="status">{{ t("alerts.saved", { n: savedCount }) }}</p>
+      </section>
+
+      <section aria-labelledby="alert-rejected">
+        <h3 id="alert-rejected">{{ t("alerts.rejectedTitle") }}</h3>
+        <p class="hint">{{ t("alerts.rejectedHint") }}</p>
+        <p v-if="rejectStatus" class="ok" role="status">{{ rejectStatus }}</p>
+        <p v-if="saved.rejected.length === 0" class="hint">{{ t("alerts.noRejected") }}</p>
+        <ul v-else class="cards">
+          <li v-for="item in rejectedPages.visible.value" :key="item.rowNumber" class="inactive">
+            <div class="card-head">
+              <strong class="card-title">{{ item.counterparty }}</strong>
+            </div>
+            <p class="card-meta">{{ item.itemSubtype }}</p>
+            <p class="actions">
+              <button type="button" :disabled="busy" @click="restore(item)">{{ t("alerts.restore") }}</button>
+            </p>
+          </li>
+        </ul>
+        <Pager v-if="saved.rejected.length > 0" :pagination="rejectedPages" :label="t('list.pager')" />
       </section>
     </template>
   </template>

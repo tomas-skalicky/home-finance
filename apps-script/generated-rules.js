@@ -41,6 +41,7 @@ var HomeFinanceRules = (() => {
     PERIODS: () => PERIODS,
     RECEIVABLE: () => RECEIVABLE,
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
+    REJECTED: () => REJECTED,
     TEMPLATES: () => TEMPLATES,
     TEMPLATE_COLUMN_ORDER: () => TEMPLATE_COLUMN_ORDER,
     TEMPLATE_HEADER_ROW: () => TEMPLATE_HEADER_ROW,
@@ -73,6 +74,7 @@ var HomeFinanceRules = (() => {
     isOccurrence: () => isOccurrence,
     isPeriodKey: () => isPeriodKey,
     isRecorded: () => isRecorded,
+    isRejectedState: () => isRejectedState,
     itemRowValues: () => itemRowValues,
     listItemIssue: () => listItemIssue,
     monthIndex: () => monthIndex,
@@ -99,6 +101,7 @@ var HomeFinanceRules = (() => {
     readReceivables: () => readReceivables,
     readTemplates: () => readTemplates,
     receivablesPayablesChanges: () => receivablesPayablesChanges,
+    rejectionToSheetRow: () => rejectionToSheetRow,
     repeatRowValues: () => repeatRowValues,
     scheduleOf: () => scheduleOf,
     shiftDateText: () => shiftDateText,
@@ -281,8 +284,14 @@ var HomeFinanceRules = (() => {
       graceDays: "Tolerance (dny)",
       lastAlertedPeriod: "Upozorněno za období",
       note: "Poznámka"
+    },
+    // Optional columns (ADR-0012): a sheet without them still works. "Stav" marks a dismissed
+    // proposal ("zamítnuto"); empty means a definition the owner approved.
+    optionalHeaders: {
+      state: "Stav"
     }
   };
+  var REJECTED = "zamítnuto";
   var ALERT_COLUMN_ORDER = [
     "active",
     "counterparty",
@@ -403,12 +412,15 @@ var HomeFinanceRules = (() => {
     return proposals.sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
   }
   var DEFAULT_DUE_DAY = 15;
+  function itemKey(d) {
+    return `${d.counterparty}\0${d.itemSubtype}`;
+  }
   function proposeAlerts(options) {
-    const savedKeys = new Set(options.saved.map((d) => `${d.counterparty}\0${d.itemSubtype}`));
-    const savedTenants = new Set(options.saved.map((d) => d.counterparty));
+    const known = [...options.saved, ...options.rejected ?? []];
+    const knownKeys = new Set(known.map(itemKey));
     const emailOf = (tenant) => options.saved.find((d) => d.counterparty === tenant && d.tenantEmail)?.tenantEmail ?? "";
-    const recurring = proposeRecurring(options.rows).filter((p) => !savedKeys.has(`${p.counterparty}\0${p.itemSubtype}`));
-    const covered = /* @__PURE__ */ new Set([...savedTenants, ...recurring.map((p) => p.counterparty)]);
+    const recurring = proposeRecurring(options.rows).filter((p) => !knownKeys.has(itemKey(p)));
+    const covered = /* @__PURE__ */ new Set([...known.map((d) => d.counterparty), ...recurring.map((p) => p.counterparty)]);
     const tenants = [...new Set(options.rows.map((r) => r.counterparty))].filter((t) => t && !covered.has(t));
     const fallbacks = tenants.map((tenant) => {
       const own = options.rows.filter((r) => r.counterparty === tenant);
@@ -434,7 +446,9 @@ var HomeFinanceRules = (() => {
         confidence: "low"
       };
     });
-    return [...recurring, ...fallbacks].map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) })).sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+    const pending = /* @__PURE__ */ new Map();
+    for (const p of [...recurring, ...fallbacks]) if (!knownKeys.has(itemKey(p)) && !pending.has(itemKey(p))) pending.set(itemKey(p), p);
+    return [...pending.values()].map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) })).sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
   }
   function isPeriodKey(period, key) {
     if (period === "monthly") return /^\d{4}-(0[1-9]|1[0-2])$/.test(key);
@@ -482,18 +496,28 @@ var HomeFinanceRules = (() => {
     if (inPeriod.length > 0 && !unpaid) return { status: "paid", periodKey: key, dueDate, row: inPeriod[0] };
     return { status: "overdue", periodKey: key, dueDate, row: unpaid, daysOverdue: daysBetween(dueDate, today) };
   }
+  function isRejectedState(value) {
+    return normalizeHeader(value).toLowerCase() === REJECTED;
+  }
   function readDefinitions(headerRow, dataRows) {
     const lookup2 = findColumns(headerRow, ALERTS.headers);
     if (!lookup2.ok) return lookup2;
     const c = lookup2.columns;
+    const stateIndex = headerRow.map(normalizeHeader).indexOf(ALERTS.optionalHeaders.state);
     const definitions = [];
+    const rejected = [];
     dataRows.forEach((row, i) => {
+      const rowNumber = ALERTS.headerRowNumber + 1 + i;
       const counterparty = normalizeHeader(row[c.counterparty.index]);
+      if (stateIndex !== -1 && isRejectedState(row[stateIndex])) {
+        if (counterparty) rejected.push({ rowNumber, counterparty, itemSubtype: normalizeHeader(row[c.itemSubtype.index]) });
+        return;
+      }
       const period = periodFromText(row[c.period.index]);
       const dueDay = parseAmount(row[c.dueDay.index]);
       if (!counterparty || !period || dueDay === null) return;
       definitions.push({
-        rowNumber: ALERTS.headerRowNumber + 1 + i,
+        rowNumber,
         active: parsePaid(row[c.active.index]),
         counterparty,
         tenantEmail: normalizeHeader(row[c.tenantEmail.index]),
@@ -507,7 +531,7 @@ var HomeFinanceRules = (() => {
         note: normalizeHeader(row[c.note.index])
       });
     });
-    return { ok: true, definitions };
+    return { ok: true, definitions, rejected };
   }
   function readPeriodKey(period, value) {
     if (typeof value === "number" && Number.isInteger(value) && value >= 1900 && value <= 9999) return String(value);
@@ -532,13 +556,21 @@ var HomeFinanceRules = (() => {
     };
     return ALERT_COLUMN_ORDER.map((k) => values[k]);
   }
-  var ALERT_HEADER_ROW = ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]);
+  var ALERT_HEADER_ROW = [...ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]), ALERTS.optionalHeaders.state];
   function definitionToSheetRow(headerRow, d) {
     const lookup2 = findColumns(headerRow, ALERTS.headers);
     if (!lookup2.ok) return null;
     const values = definitionToRow(d);
     const row = Array.from({ length: Math.max(...ALERT_COLUMN_ORDER.map((k) => lookup2.columns[k].number)) }, () => "");
     ALERT_COLUMN_ORDER.forEach((key, i) => row[lookup2.columns[key].index] = values[i]);
+    return row;
+  }
+  function rejectionToSheetRow(headerRow, proposal) {
+    const stateIndex = headerRow.map(normalizeHeader).indexOf(ALERTS.optionalHeaders.state);
+    const row = definitionToSheetRow(headerRow, { ...proposal, active: false, lastAlertedPeriod: "" });
+    if (!row || stateIndex === -1) return null;
+    while (row.length <= stateIndex) row.push("");
+    row[stateIndex] = REJECTED;
     return row;
   }
   var DUE_DAY_RANGE = { min: 1, max: 31 };
@@ -566,8 +598,10 @@ var HomeFinanceRules = (() => {
     if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", ...DUE_MONTH_RANGE };
     if (graceDays === null) errors.graceDays = { code: "number", ...GRACE_DAYS_RANGE };
     if (lastAlertedPeriod && !isPeriodKey(input.period, lastAlertedPeriod)) errors.lastAlertedPeriod = { code: "period-format", period: input.period };
-    const duplicate = existing.some((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== ownRowNumber);
-    if (counterparty && itemSubtype && duplicate) errors.counterparty = { code: "duplicate", tenant: counterparty, type: itemSubtype };
+    const duplicate = existing.find((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== ownRowNumber);
+    if (counterparty && itemSubtype && duplicate) {
+      errors.counterparty = { code: duplicate.rejected ? "rejected" : "duplicate", tenant: counterparty, type: itemSubtype };
+    }
     if (Object.keys(errors).length > 0) return { ok: false, errors };
     return {
       ok: true,

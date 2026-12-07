@@ -183,6 +183,7 @@ const sk: typeof cs = {
       required: "Vyplňte hodnotu.",
       invalidEmail: "Zadajte e-mailovú adresu, napríklad najomca{'@'}example.com, alebo pole nechajte prázdne.",
       duplicate: "Upozornenie pre {tenant} ({type}) už existuje.",
+      rejected: "Návrh pre {tenant} ({type}) je zamietnutý. Obnovte ho v časti „Zamietnuté návrhy“.",
       periodFormat: {
         monthly: "Zadajte obdobie ako 2026-04, alebo pole nechajte prázdne.",
         quarterly: "Zadajte obdobie ako 2026-Q2, alebo pole nechajte prázdne.",
@@ -217,6 +218,15 @@ const sk: typeof cs = {
     activated: "Upozornenie pre {tenant} je zapnuté.",
     deactivated: "Upozornenie pre {tenant} je vypnuté.",
     deleted: "Upozornenie pre {tenant} bolo zmazané.",
+    reject: "Zamietnuť",
+    rejectLabel: "Zamietnuť návrh pre {tenant} ({type})",
+    rejected: "Návrh pre {tenant} ({type}) bol zamietnutý a už sa nebude navrhovať.",
+    rejectedTitle: "Zamietnuté návrhy",
+    rejectedHint:
+      "Zamietnuté návrhy sa znova nenavrhujú. Sú uložené v hárku „Upozornění“ so stavom „zamítnuto“ a denná kontrola ich nestráži. Obnovením sa návrh vráti medzi návrhy.",
+    noRejected: "Žiadne zamietnuté návrhy.",
+    restore: "Obnoviť",
+    restored: "Návrh pre {tenant} ({type}) je späť medzi návrhmi.",
     moved: "Hárok „Upozornění“ sa medzitým zmenil. Nič nebolo zmenené; načítajte znova.",
     status: {
       inactive: "neaktívne",

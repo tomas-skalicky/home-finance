@@ -15,7 +15,7 @@ const field = (page: Page, label: string) =>
 async function openAlerts(page: Page, app: { ready(): Promise<void> }) {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();
-  await expect(page.getByRole("heading", { name: "Návrhy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Návrhy", exact: true })).toBeVisible();
 }
 
 // covers: SCN-ALERT-ADD

@@ -329,7 +329,7 @@ flowchart TD
     regular -->|yes| propose["Proposal: amount and due day<br/>(most frequent of the last 6), due month,<br/>5 days' grace, evidence, confidence"]
 ```
 
-**Every tenant with a receivable gets at least one proposal**: a counterparty with receivables but neither a saved definition nor a recurring series gets a starting point, marked "návrh k doplnění", from its latest receivable (type, amount and due day). A tenant without any receivable gets no proposal; the owner can add one by hand. Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal has a field for the tenant's e-mail address, prefilled from a saved definition of the same tenant, and can be opened in the full form.
+**Every tenant with a receivable gets at least one proposal**: a counterparty with receivables but neither a saved definition, nor a rejected proposal, nor a recurring series gets a starting point, marked "návrh k doplnění", from its latest receivable (type, amount and due day). A tenant without any receivable gets no proposal; the owner can add one by hand. An item (tenant and receivable type) is proposed at most once, and never when it is already approved or rejected ([SCN-ALERT-REJECT](#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones)). Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal has a field for the tenant's e-mail address, prefilled from a saved definition of the same tenant, and can be opened in the full form.
 
 ### SCN-ALERT-SAVE: Save alert definitions
 
@@ -348,6 +348,27 @@ A sheet "Upozornění" made before the column "E-mail nájemce" existed is repor
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 
 A saved definition can be switched off and on, or deleted after confirmation; only if its row is still the same definition.
+
+### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
+
+Each item (tenant and receivable type) is in one of three states, matched by tenant and type as the duplicate check does:
+
+| State | What it is | Where it is |
+|---|---|---|
+| Pending | A proposal not saved yet | Computed in the browser, "Návrhy" |
+| Approved | A saved alert definition | A row of "Upozornění", "Stav" empty; "Uložená upozornění" |
+| Rejected | A proposal the owner dismissed | A row of "Upozornění", "Stav" "zamítnuto"; "Zamítnuté návrhy" |
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: proposed, item neither approved nor rejected
+    Pending --> Approved: Uložit vybrané / form
+    Pending --> Rejected: Zamítnout
+    Rejected --> Pending: Obnovit (row deleted)
+    Approved --> Pending: Smazat (row deleted)
+```
+
+"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto" ([ADR-0012](adr/0012-rejected-alert-proposals.md)), so it stays rejected after a reload and on other devices. The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row. Without that column every row is an approved definition. A rejected item is never proposed again, and a tenant with a rejected item gets no starting point; the tenant's other recurring series are still proposed. The rejected proposals are listed under "Zamítnuté návrhy" on the same page, paged; "Obnovit" deletes the row (only if it is still the same item), and the item is proposed again. The form refuses to add a rejected item ("Návrh pro … je zamítnutý. Obnovte ho v části „Zamítnuté návrhy“."). The daily check never checks a rejected row, even one typed by hand with "Aktivní" "ano". Code: [`proposeAlerts`, `readDefinitions`, `rejectionToSheetRow`](../packages/rules/src/alerts.ts).
 
 ### SCN-OVERDUE-CHECK: Decide whether a receivable is overdue
 

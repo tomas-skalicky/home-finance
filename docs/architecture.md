@@ -104,7 +104,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 |---|---|---|
 | Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check; "Zopakovat" repeats a row a month later; on receivables and liabilities "Uhrazeno" writes the payment into "Příjmy a výdaje" and "Uložit jako šablonu" makes a template |
 | Opakované položky | "Opakované položky" | Templates of recurring items, ordered by the next expected entry (not paged); "Zapsat" and "Zapsat vše za tento měsíc" write their rows into "Pohledávky a závazky" |
-| Upozornění | "Upozornění" | Alert definitions, with proposals and the daily check's status |
+| Upozornění | "Upozornění" | Alert definitions, with proposals, rejected proposals and the daily check's status |
 | Seznamy | "Seznamy" | Items of each named range (`bereich__…`); only that range's cells change |
 | Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |
 
@@ -116,6 +116,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Alert definitions | Sheet "Upozornění" in the same spreadsheet | Created by the app, read by Apps Script |
 | Templates of recurring items | Sheet "Opakované položky" in the same spreadsheet | Created by the app, read by the daily recording ([ADR-0013](adr/0013-templates-for-recurring-items.md)) |
 | Tenants' e-mail addresses | Sheet "Upozornění", column "E-mail nájemce" | One per alert definition ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md)) |
+| Rejected alert proposals | Sheet "Upozornění", rows with "Stav" "zamítnuto" | Optional column; Apps Script skips these rows ([ADR-0012](adr/0012-rejected-alert-proposals.md)) |
 | Dropdown lists | Sheet "Seznamy", one named range (`bereich__…`) per list | Edited by the app through the named ranges |
 | Access token | App memory only | About 1 hour; no refresh token ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | Selected spreadsheet (ID, name), language | The device's local storage | The only things the app stores |

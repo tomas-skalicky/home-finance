@@ -72,6 +72,8 @@ const sk: typeof cs = {
     ok: "všetky riadky zodpovedajú pravidlám.",
     problems: "žiadny riadok s chybou | {n} riadok s chybou | {n} riadky s chybou | {n} riadkov s chybou",
     onlyInvalid: "Len riadky s chybou",
+    approve: "Schváliť výnimku",
+    approved: "Výnimka schválená: {document}, „{value}“.",
     rowIssue: "Riadok {row}: {issue}",
     issue: {
       notAllowed: "{header}: „{value}“ nie je povolená hodnota (povolené: {allowed}).",
@@ -319,7 +321,11 @@ const sk: typeof cs = {
   },
   filters: {
     title: "Filtre stĺpcov",
-    titleActive: "Filtre stĺpcov ({count})",
+    add: "Pridať filter",
+    pick: "vyberte stĺpec",
+    applied: "Použité filtre",
+    remove: "Zrušiť filter {column}",
+    chipText: "{column} obsahuje „{text}“",
     clear: "Zrušiť filtre",
     enter: "Použije sa po stlačení Enter.",
     mode: "Spôsob filtrovania",

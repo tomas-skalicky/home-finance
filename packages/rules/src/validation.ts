@@ -3,9 +3,10 @@
 // receivables, the due date and amount (when those columns exist) must be a date and a number.
 // The app shows the result next to each list.
 import { detectExtraColumns } from "./alerts";
-import { type Column, findColumns, normalizeHeader } from "./columns";
+import { type Column, findColumns, findOptionalColumn, normalizeHeader } from "./columns";
 import { parseAmount, parseDate } from "./dates";
 import { DEPENDENT_SHEETS, type DependentChange, type DependentSheet } from "./dependentFields";
+import { DUE_DATE_EXCEPTIONS } from "./sheets";
 
 export type RowIssue =
   // A dropdown value the column does not allow (given the values before it).
@@ -14,8 +15,22 @@ export type RowIssue =
   | { kind: "missing-parent"; columnKey: string; header: string; value: string; parentHeader: string }
   // A required dropdown left empty while the values before it are filled in.
   | { kind: "missing"; columnKey: string; header: string }
-  | { kind: "not-a-date"; header: string; value: string }
+  // `documentNumber` is "" without one; only a row with one can be approved as an exception.
+  | { kind: "not-a-date"; header: string; value: string; documentNumber: string }
   | { kind: "not-a-number"; header: string; value: string };
+
+export type DueDateException = { documentNumber: string; dueDate: string };
+
+// The exceptions in the rows of their sheet, header row first.
+export function readDueDateExceptions(values: readonly (readonly unknown[])[]): DueDateException[] {
+  const lookup = findColumns(values[0] ?? [], DUE_DATE_EXCEPTIONS.headers);
+  if (!lookup.ok) return [];
+  const { documentNumber, dueDate } = lookup.columns;
+  return values
+    .slice(1)
+    .map((row) => ({ documentNumber: normalizeHeader(row[documentNumber.index]), dueDate: normalizeHeader(row[dueDate.index]) }))
+    .filter((e) => e.documentNumber !== "" && e.dueDate !== "");
+}
 
 export type RowValidation = { rowNumber: number; issues: RowIssue[] };
 
@@ -40,6 +55,7 @@ export function validateRows(
   lists: ReadonlyMap<string, readonly string[]>,
   rootValues: readonly string[] | null,
   firstDataRowNumber: number,
+  exceptions: readonly DueDateException[] = [],
 ): { ok: true; rows: RowValidation[] } | { ok: false; missingHeaders: string[] } {
   const { definition, rootKey } = DEPENDENT_SHEETS[sheet];
   const changesFor = DEPENDENT_SHEETS[sheet].changes as (key: string, value: unknown) => DependentChange<string>[];
@@ -48,6 +64,8 @@ export function validateRows(
   if (!lookup.ok) return lookup;
   const columns: Record<string, Column> = lookup.columns;
   const extra = sheet === "receivablesPayables" ? detectExtraColumns(headerRow) : null;
+
+  const numberColumn = findOptionalColumn(headerRow, DUE_DATE_EXCEPTIONS.headers.documentNumber);
 
   const rows = dataRows.map((row, i): RowValidation => {
     const issues: RowIssue[] = [];
@@ -91,7 +109,11 @@ export function validateRows(
       const at = (index: number | null) => (index === null ? null : row[index]);
       const due = at(extra.dueDate);
       if (extra.dueDate !== null && !isEmpty(due) && parseDate(due) === null) {
-        issues.push({ kind: "not-a-date", header: normalizeHeader(headerRow[extra.dueDate]), value: normalizeHeader(due) });
+        const text = normalizeHeader(due);
+        const documentNumber = numberColumn === null ? "" : normalizeHeader(row[numberColumn]);
+        if (!exceptions.some((e) => e.documentNumber === documentNumber && e.dueDate === text)) {
+          issues.push({ kind: "not-a-date", header: normalizeHeader(headerRow[extra.dueDate]), value: text, documentNumber });
+        }
       }
       const amount = at(extra.amount);
       if (extra.amount !== null && !isEmpty(amount) && parseAmount(amount) === null) {

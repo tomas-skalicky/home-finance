@@ -86,6 +86,17 @@ export const LISTS = {
   headerRowNumber: 1,
 } as const;
 
+// Approved exceptions to "the due date is a date": pairs of a document number and the text its due
+// date cell holds (ADR-0022). The app creates the sheet with the first approval.
+export const DUE_DATE_EXCEPTIONS = {
+  sheetName: "Výjimky splatnosti",
+  headerRowNumber: 1,
+  headers: {
+    documentNumber: "Interní číslo dokladu",
+    dueDate: "Datum splatnosti",
+  },
+} as const;
+
 // Sheets without rules of their own are shown from this header row unless the owner picks another.
 export const DEFAULT_HEADER_ROW_NUMBER = 1;
 

@@ -17,16 +17,16 @@ describe("column filters", () => {
   const numbered = (count: number) => Array.from({ length: count }, (_, i) => `položka ${i}`);
 
   it("tells dates, numbers, small and large domains apart", () => {
-    expect(describeColumn(0, "d", ["02.01.2026", ""]).kind).toBe("date");
-    expect(describeColumn(0, "n", ["3 100,00 Kč", "-0,02 Kč"]).kind).toBe("number");
-    expect(describeColumn(0, "c", ["b", "a", "b"])).toMatchObject({ kind: "choice", options: ["a", "b"] });
-    expect(describeColumn(0, "c", numbered(MAX_CHOICES)).kind).toBe("choice");
-    expect(describeColumn(0, "t", numbered(MAX_CHOICES + 1)).kind).toBe("text");
+    expect(describeColumn("d", ["02.01.2026", ""]).kind).toBe("date");
+    expect(describeColumn("n", ["3 100,00 Kč", "-0,02 Kč"]).kind).toBe("number");
+    expect(describeColumn("c", ["b", "a", "b"])).toMatchObject({ kind: "choice", options: ["a", "b"] });
+    expect(describeColumn("c", numbered(MAX_CHOICES)).kind).toBe("choice");
+    expect(describeColumn("t", numbered(MAX_CHOICES + 1)).kind).toBe("text");
   });
 
   it("searches document numbers, symbols and notes as text, whatever they hold", () => {
     for (const header of ["Interní číslo dokladu", "Externí číslo dokladu", "Variabilní symbol", "Poznámka", "Poznámky"])
-      expect(describeColumn(0, header, ["1", "2"]).kind).toBe("text");
+      expect(describeColumn(header, ["1", "2"]).kind).toBe("text");
   });
 
   it("matches numbers exactly or in a range", () => {

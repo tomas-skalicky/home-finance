@@ -34,6 +34,7 @@ var HomeFinanceRules = (() => {
     DEFAULT_HEADER_ROW_NUMBER: () => DEFAULT_HEADER_ROW_NUMBER,
     DEPENDENT_SHEETS: () => DEPENDENT_SHEETS,
     DOCUMENT_TYPE_BY_ITEM_TYPE: () => DOCUMENT_TYPE_BY_ITEM_TYPE,
+    DUE_DATE_EXCEPTIONS: () => DUE_DATE_EXCEPTIONS,
     DUE_DAY_RANGE: () => DUE_DAY_RANGE,
     DUE_MONTH_RANGE: () => DUE_MONTH_RANGE,
     FLAT_RATE_RENTAL: () => FLAT_RATE_RENTAL,
@@ -133,6 +134,7 @@ var HomeFinanceRules = (() => {
     proposeTemplateAlerts: () => proposeTemplateAlerts,
     readDefinitions: () => readDefinitions,
     readDepreciationRows: () => readDepreciationRows,
+    readDueDateExceptions: () => readDueDateExceptions,
     readItems: () => readItems,
     readPeriodKey: () => readPeriodKey,
     readReceivables: () => readReceivables,
@@ -339,6 +341,14 @@ var HomeFinanceRules = (() => {
   var LISTS = {
     sheetName: "Seznamy",
     headerRowNumber: 1
+  };
+  var DUE_DATE_EXCEPTIONS = {
+    sheetName: "Výjimky splatnosti",
+    headerRowNumber: 1,
+    headers: {
+      documentNumber: "Interní číslo dokladu",
+      dueDate: "Datum splatnosti"
+    }
   };
   var DEFAULT_HEADER_ROW_NUMBER = 1;
 
@@ -1710,13 +1720,19 @@ ${escapeHtml(push.message)}`,
   }
 
   // packages/rules/src/validation.ts
+  function readDueDateExceptions(values) {
+    const lookup2 = findColumns(values[0] ?? [], DUE_DATE_EXCEPTIONS.headers);
+    if (!lookup2.ok) return [];
+    const { documentNumber, dueDate } = lookup2.columns;
+    return values.slice(1).map((row) => ({ documentNumber: normalizeHeader(row[documentNumber.index]), dueDate: normalizeHeader(row[dueDate.index]) })).filter((e) => e.documentNumber !== "" && e.dueDate !== "");
+  }
   function namedRangesFor(sheet) {
     const { definition } = DEPENDENT_SHEETS[sheet];
     const names = "taxCategoryRangeByDocumentType" in definition ? [...Object.values(definition.taxCategoryRangeByDocumentType), ...Object.values(definition.transactionTypeRangeByTaxCategoryCode)] : definition.dependentColumns.flatMap((c) => Object.values(c.rangeNameByItemType));
     return [...new Set(names)];
   }
   var isEmpty2 = (v) => normalizeHeader(v) === "";
-  function validateRows(sheet, headerRow, dataRows, lists, rootValues, firstDataRowNumber) {
+  function validateRows(sheet, headerRow, dataRows, lists, rootValues, firstDataRowNumber, exceptions = []) {
     const { definition, rootKey } = DEPENDENT_SHEETS[sheet];
     const changesFor = DEPENDENT_SHEETS[sheet].changes;
     const headers = definition.headers;
@@ -1724,6 +1740,7 @@ ${escapeHtml(push.message)}`,
     if (!lookup2.ok) return lookup2;
     const columns = lookup2.columns;
     const extra = sheet === "receivablesPayables" ? detectExtraColumns(headerRow) : null;
+    const numberColumn = findOptionalColumn(headerRow, DUE_DATE_EXCEPTIONS.headers.documentNumber);
     const rows = dataRows.map((row, i) => {
       const issues = [];
       const value = (key) => normalizeHeader(row[columns[key].index]);
@@ -1764,7 +1781,11 @@ ${escapeHtml(push.message)}`,
         const at = (index) => index === null ? null : row[index];
         const due = at(extra.dueDate);
         if (extra.dueDate !== null && !isEmpty2(due) && parseDate(due) === null) {
-          issues.push({ kind: "not-a-date", header: normalizeHeader(headerRow[extra.dueDate]), value: normalizeHeader(due) });
+          const text = normalizeHeader(due);
+          const documentNumber = numberColumn === null ? "" : normalizeHeader(row[numberColumn]);
+          if (!exceptions.some((e) => e.documentNumber === documentNumber && e.dueDate === text)) {
+            issues.push({ kind: "not-a-date", header: normalizeHeader(headerRow[extra.dueDate]), value: text, documentNumber });
+          }
         }
         const amount = at(extra.amount);
         if (extra.amount !== null && !isEmpty2(amount) && parseAmount(amount) === null) {

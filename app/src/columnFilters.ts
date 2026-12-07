@@ -9,13 +9,14 @@ export const MAX_CHOICES = 100;
 const TEXT_COLUMNS = ["Interní číslo dokladu", "Externí číslo dokladu", "Variabilní symbol", "Poznámka", "Poznámky"];
 
 export type ColumnKind = "date" | "number" | "choice" | "text";
-export type FilterColumn = { key: number; label: string; kind: ColumnKind; options: string[] };
+// `key` is the shown name of the column, so a remembered filter survives moved columns.
+export type FilterColumn = { key: string; label: string; kind: ColumnKind; options: string[] };
 export type ColumnFilter =
   | { kind: "value"; value: string }
   | { kind: "text"; text: string }
   // Dates as "2026-04-15", numbers as typed. `exact` compares with `from`; a range may have one end.
   | { kind: "date" | "number"; exact: boolean; from: string; to: string };
-export type Filters = Record<number, ColumnFilter>;
+export type Filters = Record<string, ColumnFilter>;
 
 export const parseNumber = (text: string): number | null => parseAmount(text.replace("−", "-").replace(/%\s*$/, ""));
 
@@ -27,7 +28,8 @@ export function tableWidth(headers: readonly string[], rows: readonly (readonly 
   return end === -1 ? headers.length : end;
 }
 
-export function describeColumn(key: number, label: string, cells: readonly string[], header = label): FilterColumn {
+export function describeColumn(label: string, cells: readonly string[], header = label): FilterColumn {
+  const key = label;
   if (TEXT_COLUMNS.includes(header)) return { key, label, kind: "text", options: [] };
   const filled = cells.map((cell) => cell.trim()).filter((cell) => cell !== "");
   const all = (test: (cell: string) => unknown) => filled.length > 0 && filled.every((cell) => test(cell) !== null);
@@ -52,6 +54,10 @@ export function matchesFilter(cell: string, filter: ColumnFilter): boolean {
   return value !== null && (from === null || value >= from) && (to === null || value <= to);
 }
 
+// The filters of columns the list has now; the others are kept for later but do not apply.
+export const activeFilters = (filters: Filters, columns: readonly FilterColumn[]): [string, ColumnFilter][] =>
+  Object.entries(filters).filter(([key]) => columns.some((column) => column.key === key));
+
 // Whether a row passes every filter; `cellOf` gives the row's text in a column.
-export const matchesFilters = (filters: Filters, cellOf: (key: number) => string) =>
-  Object.entries(filters).every(([key, filter]) => matchesFilter(cellOf(Number(key)), filter));
+export const matchesFilters = (filters: [string, ColumnFilter][], cellOf: (key: string) => string) =>
+  filters.every(([key, filter]) => matchesFilter(cellOf(key), filter));

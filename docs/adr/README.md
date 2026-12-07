@@ -23,3 +23,4 @@
 | [0019](0019-tax-overview-group-labels-in-any-row-above-the-header.md) | The tax overview finds the group labels in any row above the header row | Accepted |
 | [0020](0020-sorted-lists-and-template-select-boxes.md) | Lists in "Seznamy" are kept sorted; the template form chooses from them | Accepted |
 | [0021](0021-record-columns-and-debtor-email.md) | Lists show the columns of the records only; "E-mail dlužníka" | Accepted |
+| [0022](0022-due-date-exceptions-and-remembered-filters.md) | Due date exceptions in a sheet; list filters remembered on the device | Accepted |

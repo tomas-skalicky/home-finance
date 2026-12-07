@@ -17,5 +17,7 @@ export function definitionErrorText(t: Translate, error: DefinitionError): strin
       return t(`alerts.form.periodFormat.${error.period}`);
     case "duplicate":
       return t("alerts.form.duplicate", { tenant: error.tenant, type: error.type });
+    case "rejected":
+      return t("alerts.form.rejected", { tenant: error.tenant, type: error.type });
   }
 }

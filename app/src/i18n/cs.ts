@@ -109,6 +109,7 @@ export default {
       required: "Vyplňte hodnotu.",
       invalidEmail: "Zadejte e-mailovou adresu, například najemce{'@'}example.com, nebo pole nechte prázdné.",
       duplicate: "Upozornění pro {tenant} ({type}) už existuje.",
+      rejected: "Návrh pro {tenant} ({type}) je zamítnutý. Obnovte ho v části „Zamítnuté návrhy“.",
       periodFormat: {
         monthly: "Zadejte období jako 2026-04, nebo pole nechte prázdné.",
         quarterly: "Zadejte období jako 2026-Q2, nebo pole nechte prázdné.",
@@ -143,6 +144,15 @@ export default {
     activated: "Upozornění pro {tenant} je zapnuté.",
     deactivated: "Upozornění pro {tenant} je vypnuté.",
     deleted: "Upozornění pro {tenant} bylo smazáno.",
+    reject: "Zamítnout",
+    rejectLabel: "Zamítnout návrh pro {tenant} ({type})",
+    rejected: "Návrh pro {tenant} ({type}) byl zamítnut a už se nebude navrhovat.",
+    rejectedTitle: "Zamítnuté návrhy",
+    rejectedHint:
+      "Zamítnuté návrhy se znovu nenavrhují. Jsou uložené v listu „Upozornění“ se stavem „zamítnuto“ a denní kontrola je nehlídá. Obnovením se návrh vrátí mezi návrhy.",
+    noRejected: "Žádné zamítnuté návrhy.",
+    restore: "Obnovit",
+    restored: "Návrh pro {tenant} ({type}) je zpět mezi návrhy.",
     moved: "List „Upozornění“ se mezitím změnil. Nic nebylo změněno; načtěte znovu.",
     status: {
       inactive: "neaktivní",

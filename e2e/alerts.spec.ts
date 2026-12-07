@@ -11,7 +11,7 @@ const proposal = (page: import("@playwright/test").Page, tenant: string) => page
 test("proposes the recurring rents with evidence, never the owner's liabilities", async ({ page, app }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();
-  await expect(page.getByRole("heading", { name: "Návrhy" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Návrhy", exact: true })).toBeVisible();
 
   const a = proposal(page, "Nájemce A (demo)");
   await expect(a).toContainText("4× splatnost od 15. 1. 2026 do 15. 4. 2026, z toho nezaplaceno: 1.");
@@ -54,6 +54,7 @@ test("saves confirmed proposals and shows today's status", async ({ page, app, s
     "Tolerance (dny)",
     "Upozorněno za období",
     "Poznámka",
+    "Stav",
   ]);
   expect(sheets.row(demoId, "Upozornění", 2)).toEqual(["ano", "Nájemce A (demo)", "najemce.a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 5]);
   expect(sheets.row(demoId, "Upozornění", 3)).toEqual(["ano", "Nájemce B (demo)", "", "Nájemné", 12000, "měsíčně", 10, "", 3]);

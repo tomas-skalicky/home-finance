@@ -253,6 +253,20 @@ describe("daily overdue check", () => {
     ]);
   });
 
+  // covers: SCN-ALERT-REJECT
+  it("never checks a rejected proposal, even one typed by hand as active", () => {
+    const withRejected = setup({
+      alerts: [
+        [...ALERTS_HEADER, "Stav"],
+        ["ano", "Nájemce A", "a@example.com", "Nájemné", 15000, "měsíčně", 15, "", 5, "", "", "zamítnuto"],
+        ["ano", "Nájemce C", "", "Nájemné", 15000, "měsíčně", 15, "", 5, "", "", ""],
+      ],
+    });
+    withRejected.run(d(2026, 4, 25));
+    expect(withRejected.drafts).toEqual([]);
+    expect(withRejected.mails.map((m) => m.subject)).toEqual(["Platba po splatnosti: Nájemce C, Nájemné 2026-04"]);
+  });
+
   it("does nothing without the alerts sheet", () => {
     const withoutAlerts = setup({ alerts: null });
     withoutAlerts.run(d(2026, 4, 25));

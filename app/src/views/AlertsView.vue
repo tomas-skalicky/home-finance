@@ -17,6 +17,9 @@ import {
   type SavedTemplate,
   alertDefinitionOf,
   alertedTemplates,
+  compareItems,
+  itemLabel,
+  propertiesOf,
   checkOverdue,
   detectExtraColumns,
   isAlertable,
@@ -66,11 +69,7 @@ const templates = ref<SavedTemplates>({ exists: false, templates: [], missingHea
 const lists = ref(new Map<string, string[]>());
 type RejectedItem = SavedDefinitions["rejected"][number];
 // The saved alerts: receivable templates with "Upozornit" "ano" or "ne".
-const savedList = computed(() =>
-  alertedTemplates(templates.value.templates).sort(
-    (a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"),
-  ),
-);
+const savedList = computed(() => alertedTemplates(templates.value.templates).sort(compareItems));
 const savedPages = usePagination(savedList);
 const rejectedList = computed(() => saved.value.rejected);
 const rejectedPages = usePagination(rejectedList);
@@ -88,6 +87,7 @@ function knownItems(except: SavedTemplate | null) {
   return [...taken, ...saved.value.definitions, ...saved.value.rejected.map((r) => ({ ...r, rejected: true }))].map((item, i) => ({
     counterparty: item.counterparty,
     itemSubtype: item.itemSubtype,
+    property: item.property,
     rejected: "rejected" in item,
     rowNumber: -1 - i,
   }));
@@ -139,14 +139,16 @@ function remove(template: SavedTemplate) {
 function reject(item: Editable) {
   const id = spreadsheet.value!.id;
   const header = saved.value.exists ? saved.value.header : null;
-  const { counterparty: tenant, itemSubtype: type } = item.proposal;
+  const { counterparty: tenant } = item.proposal;
+  const type = itemLabel(item.proposal);
   manage(() => rejectProposal(withToken, id, header, item.proposal), t("alerts.rejected", { tenant, type }), rejectStatus);
 }
 
 // Deletes the rejected row, so the item is proposed again.
 function restore(item: RejectedItem) {
   const id = spreadsheet.value!.id;
-  const { counterparty: tenant, itemSubtype: type } = item;
+  const { counterparty: tenant } = item;
+  const type = itemLabel(item);
   manage(() => deleteDefinition(withToken, id, saved.value.header, item), t("alerts.restored", { tenant, type }), rejectStatus);
 }
 
@@ -293,6 +295,7 @@ function toDefinition(item: Editable): AlertDefinition | null {
     counterparty: item.proposal.counterparty,
     tenantEmail: item.tenantEmail,
     itemSubtype: item.proposal.itemSubtype,
+    property: item.proposal.property,
     amount: item.amount,
     period: item.period,
     dueDay: item.dueDay,
@@ -363,7 +366,7 @@ function migrate() {
     await load();
     manageStatus.value = t("alerts.migrated", { n: results.length });
     migrationStatus.value = results.map((r) => {
-      const params = { tenant: r.counterparty, type: r.itemSubtype };
+      const params = { tenant: r.counterparty, type: itemLabel(r) };
       if (r.created) return t("alerts.migratedCreated", params);
       if (r.differences.length > 0) return t("alerts.migratedDifferences", { ...params, fields: r.differences.map(fieldName).join(", ") });
       return t("alerts.migratedFlagged", params);
@@ -423,6 +426,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
       :initial="formState.kind === 'add' ? formState.initial : null"
       :tenants="tenantNames"
       :types="receivableTypes"
+      :properties="receivables && receivables.ok ? propertiesOf(receivables.rows) : []"
       :existing="knownItems(formState.kind === 'edit' ? formState.template : null)"
       :busy="busy"
       @save="onFormSave"
@@ -460,7 +464,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         <h3 id="alert-legacy">{{ t("alerts.legacyTitle") }}</h3>
         <p class="hint">{{ t("alerts.legacyHint") }}</p>
         <ul>
-          <li v-for="definition in saved.definitions" :key="definition.rowNumber">{{ definition.counterparty }} ({{ definition.itemSubtype }})</li>
+          <li v-for="definition in saved.definitions" :key="definition.rowNumber">{{ definition.counterparty }} ({{ itemLabel(definition) }})</li>
         </ul>
         <p class="actions">
           <button type="button" class="primary" :disabled="busy || templatesBroken" @click="migrate">
@@ -484,7 +488,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
               <span class="amount">{{ formatAmount(definition.amount) }}</span>
             </div>
             <p class="card-meta">
-              {{ definition.itemSubtype }} · {{ t(`alerts.period.${definition.period}`) }}, {{ t("alerts.field.dueDay").toLowerCase() }} {{ definition.dueDay }}
+              {{ itemLabel(definition) }} · {{ t(`alerts.period.${definition.period}`) }}, {{ t("alerts.field.dueDay").toLowerCase() }} {{ definition.dueDay }}
             </p>
             <p v-if="alertStatus(definition).text" class="status-line" :class="`status-${alertStatus(definition).kind}`">
               {{ alertStatus(definition).text }}
@@ -503,7 +507,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
               </button>
             </p>
             <div v-if="confirmDelete?.rowNumber === definition.rowNumber" role="alertdialog" :aria-label="t('alerts.delete')">
-              <p>{{ t("alerts.confirmDelete", { tenant: definition.counterparty, type: definition.itemSubtype }) }}</p>
+              <p>{{ t("alerts.confirmDelete", { tenant: definition.counterparty, type: itemLabel(definition) }) }}</p>
               <p class="actions">
                 <button type="button" class="danger" :disabled="busy" @click="remove(definition)">{{ t("alerts.delete") }}</button>
                 <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
@@ -523,7 +527,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
               <label class="choice">
                 <input v-model="item.selected" type="checkbox" />
                 <span
-                  ><strong>{{ item.proposal.counterparty }}</strong> · {{ item.proposal.itemSubtype }}</span
+                  ><strong>{{ item.proposal.counterparty }}</strong> · {{ itemLabel(item.proposal) }}</span
                 >
                 <span v-if="item.proposal.templateRowNumber !== null" class="badge ok">{{ t("alerts.fromTemplate") }}</span>
                 <span v-else class="badge" :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">{{
@@ -538,7 +542,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
                   type="button"
                   class="link"
                   :disabled="busy || saved.missingHeaders.length > 0"
-                  :aria-label="t('alerts.rejectLabel', { tenant: item.proposal.counterparty, type: item.proposal.itemSubtype })"
+                  :aria-label="t('alerts.rejectLabel', { tenant: item.proposal.counterparty, type: itemLabel(item.proposal) })"
                   @click="reject(item)"
                 >
                   {{ t("alerts.reject") }}
@@ -601,7 +605,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             <div class="card-head">
               <strong class="card-title">{{ item.counterparty }}</strong>
             </div>
-            <p class="card-meta">{{ item.itemSubtype }}</p>
+            <p class="card-meta">{{ itemLabel(item) }}</p>
             <p class="actions">
               <button type="button" :disabled="busy" @click="restore(item)">{{ t("alerts.restore") }}</button>
             </p>

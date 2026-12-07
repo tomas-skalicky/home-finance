@@ -119,6 +119,7 @@ const sk: typeof cs = {
       itemType: "Pohľadávka / Záväzok",
       itemSubtype: "Typ pohľadávky / záväzku",
       counterparty: "Odberateľ / Dodávateľ",
+      property: "Týkajúce sa týchto nehnuteľností",
       itemKind: "Druh pohľadávky / záväzku",
       amount: "Suma",
       period: "Opakovanie",

@@ -8,6 +8,7 @@ import {
   type AlertDefinition,
   type ExtraColumns,
   ITEM_TYPES,
+  type ItemIdentity,
   type MigrationDifference,
   RECEIVABLES_PAYABLES,
   type RecordedItem,
@@ -24,7 +25,7 @@ import {
   templateFromAlert,
   withAlert,
 } from "@home-finance/rules";
-import { columnNumberToLetter, findColumns, normalizeHeader } from "@home-finance/rules";
+import { columnNumberToLetter, findColumns, findOptionalColumn, normalizeHeader } from "@home-finance/rules";
 import { type SavedTemplates, saveTemplate, updateTemplate } from "../templates/templatesData";
 import {
   SheetsApiError,
@@ -123,31 +124,31 @@ async function createAlertsSheet(withToken: Call, spreadsheetId: string): Promis
 
 // Records a rejected proposal as a row of "Upozornění" with "Stav" = "zamítnuto" (ADR-0012), so it
 // is not proposed again on any device. Creates the sheet if needed (`header` null), and adds the
-// optional column "Stav" at the end of an older sheet's header row.
+// optional columns "Stav" and, for a proposal with properties, "Týkající se těchto nemovitostí"
+// (ADR-0015) at the end of an older sheet's header row.
 export async function rejectProposal(withToken: Call, spreadsheetId: string, header: string[] | null, proposal: AlertDefinition) {
   let columns = header ?? (await createAlertsSheet(withToken, spreadsheetId));
-  if (!columns.map(normalizeHeader).includes(ALERTS.optionalHeaders.state)) {
-    columns = await addMissingHeaders(withToken, spreadsheetId, columns, [ALERTS.optionalHeaders.state]);
-  }
+  const missing = [
+    ...(findOptionalColumn(columns, ALERTS.optionalHeaders.state) === null ? [ALERTS.optionalHeaders.state] : []),
+    ...(proposal.property !== "" && findOptionalColumn(columns, ALERTS.optionalHeaders.property) === null ? [ALERTS.optionalHeaders.property] : []),
+  ];
+  if (missing.length > 0) columns = await addMissingHeaders(withToken, spreadsheetId, columns, missing);
   const row = rejectionToSheetRow(columns, proposal);
   if (!row) throw new Error(`Missing columns in "${ALERTS.sheetName}"`);
   await withToken((t) => appendRow(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber, row, "RAW"));
 }
 
 // Throws unless the row still holds the definition the user saw (rows may have moved meanwhile).
-async function assertSameDefinition(
-  withToken: Call,
-  spreadsheetId: string,
-  header: string[],
-  definition: Pick<AlertDefinition, "counterparty" | "itemSubtype"> & { rowNumber: number },
-) {
+async function assertSameDefinition(withToken: Call, spreadsheetId: string, header: string[], definition: ItemIdentity & { rowNumber: number }) {
   const lookup = findColumns(header, ALERTS.headers);
   if (!lookup.ok) throw new Error(`Missing columns: ${lookup.missingHeaders.join(", ")}`);
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(ALERTS.sheetName, `A${definition.rowNumber}:ZZ${definition.rowNumber}`)));
   const row = values[0] ?? [];
+  const property = findOptionalColumn(header, ALERTS.optionalHeaders.property);
   const same =
     normalizeHeader(row[lookup.columns.counterparty.index]) === definition.counterparty &&
-    normalizeHeader(row[lookup.columns.itemSubtype.index]) === definition.itemSubtype;
+    normalizeHeader(row[lookup.columns.itemSubtype.index]) === definition.itemSubtype &&
+    (property === null ? "" : normalizeHeader(row[property])) === definition.property;
   if (!same) throw new DefinitionMovedError();
   return lookup.columns;
 }
@@ -156,12 +157,7 @@ export class DefinitionMovedError extends Error {}
 
 // Deletes a rejected proposal's row (which brings the proposal back), or a definition's row once
 // "Převést do šablon" moved it onto a template.
-export async function deleteDefinition(
-  withToken: Call,
-  spreadsheetId: string,
-  header: string[],
-  definition: Pick<AlertDefinition, "counterparty" | "itemSubtype"> & { rowNumber: number },
-) {
+export async function deleteDefinition(withToken: Call, spreadsheetId: string, header: string[], definition: ItemIdentity & { rowNumber: number }) {
   await assertSameDefinition(withToken, spreadsheetId, header, definition);
   const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber + 1));
   await withToken((t) => deleteRow(t, spreadsheetId, sheetId, definition.rowNumber));
@@ -198,7 +194,7 @@ export async function setAlertFlag(withToken: Call, spreadsheetId: string, heade
   await updateTemplate(withToken, spreadsheetId, header, template, { ...template, alert });
 }
 
-export type MigrationResult = { counterparty: string; itemSubtype: string; created: boolean; differences: MigrationDifference[] };
+export type MigrationResult = { counterparty: string; itemSubtype: string; property: string; created: boolean; differences: MigrationDifference[] };
 
 // "Převést do šablon" (ADR-0014): moves every definition of the old "Upozornění" onto its item's
 // receivable template, or a new one, then deletes the definition's rows (bottom up, each only if it
@@ -221,7 +217,7 @@ export async function migrateDefinitions(
     // A second definition of the same item (typed by hand) only fills what the first left empty.
     if (existing) known[known.indexOf(existing)] = template;
     else known.push(template);
-    results.push({ counterparty: definition.counterparty, itemSubtype: definition.itemSubtype, created, differences });
+    results.push({ counterparty: definition.counterparty, itemSubtype: definition.itemSubtype, property: definition.property, created, differences });
   }
   for (const definition of [...saved.definitions].sort((a, b) => b.rowNumber - a.rowNumber)) {
     await deleteDefinition(withToken, spreadsheetId, saved.header, definition);

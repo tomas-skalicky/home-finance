@@ -176,7 +176,7 @@ Other sheets ("Další listy") have no "Zopakovat": the app knows nothing about 
 
 ## Recurring items
 
-Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". A receivable's template also carries its overdue alert. See [ADR-0013](adr/0013-templates-for-recurring-items.md) and [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md).
+Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". A receivable's template also carries its overdue alert. See [ADR-0013](adr/0013-templates-for-recurring-items.md), [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md) and [ADR-0015](adr/0015-properties-in-the-item-identity.md).
 
 ```mermaid
 flowchart LR
@@ -187,13 +187,27 @@ flowchart LR
     item -->|Uhrazeno, when the money arrives| pay[Row of Příjmy a výdaje + paid column filled]
 ```
 
+### SCN-ITEM-IDENTITY: Which rows are one item
+
+A recurring item is identified by four values: "Pohledávka / Závazek", "Odběratel / Dodavatel", "Typ pohledávky / závazku" and "Týkající se těchto nemovitostí" ([ADR-0015](adr/0015-properties-in-the-item-identity.md)). So a tenant who rents two flats has two items, with their own templates and alerts. The values are compared exactly, after collapsing spaces. An empty property is a value of its own: a template without properties matches only rows without them.
+
+This one rule decides:
+
+- which template a row of "Pohledávky a závazky" belongs to, and whether a template's period is recorded (SCN-TEMPLATE-ORDER, SCN-TEMPLATE-AUTO),
+- whether "Uložit jako šablonu" or the template form would make a second template of an item (SCN-TEMPLATE-SAVE),
+- which rows an alert checks, which series are proposed and which item a rejection blocks (SCN-OVERDUE-CHECK, SCN-ALERT-PROPOSE, SCN-ALERT-REJECT); an alert has no item type, as it is always a receivable.
+
+"Týkající se těchto nemovitostí" is optional in each of "Pohledávky a závazky", "Opakované položky" and "Upozornění": without it every row has no property, as before. A new "Opakované položky" has it after "Odběratel / Dodavatel", a new "Upozornění" at the end. An older sheet gets it at the end of its header row when a template or rejection with properties is saved. The template and alert forms offer the properties used in "Pohledávky a závazky" and take free text. Messages name the properties after the type: "Šablona pro Nájemce A (Nájemné, Byt B) …", and so do the e-mails of SCN-OVERDUE-NOTIFY.
+
+A template saved before the column existed has no properties. Once the owner fills the column in "Pohledávky a závazky", such a template no longer matches its rows until its properties are filled in too. Code: [`isSameItem`, `itemLabel`](../packages/rules/src/alerts.ts), [`isOccurrence`](../packages/rules/src/templates.ts).
+
 ### SCN-TEMPLATE-SAVE: Save a row as a template
 
 "Uložit jako šablonu" on a row of "Pohledávky a závazky" opens the template form ("Nová šablona") prefilled from the row:
 
 | Field | Prefilled with |
 |---|---|
-| Pohledávka / Závazek, type, counterparty, kind, amount | The row's values |
+| Pohledávka / Závazek, type, counterparty, Týkající se těchto nemovitostí, kind, amount | The row's values |
 | Opakování, Den splatnosti, Měsíc splatnosti | From the item's earlier rows when they repeat monthly, quarterly or yearly (one missing period tolerated, the most frequent due day of the last six); otherwise monthly, on the row's due day |
 | Pevná částka | Ticked when the last three or more occurrences all had this amount |
 | Druh dokladu | "Příjem" for a receivable, "Výdaj" for a liability |
@@ -206,7 +220,7 @@ The form offers the spreadsheet's lists for the chosen type but takes free text.
 - a fixed amount has an amount,
 - the tax category fits the document type.
 
-A second template for the same item (type, counterparty and subtype) is refused. If the item has a template already, the button says so instead of opening the form. The first template creates the sheet "Opakované položky" with its header row. Values go under their headers, wherever the owner moved the columns.
+A second template for the same item ([SCN-ITEM-IDENTITY](#scn-item-identity-which-rows-are-one-item)) is refused. If the item has a template already, the button says so instead of opening the form. The first template creates the sheet "Opakované položky" with its header row. Values go under their headers, wherever the owner moved the columns.
 
 A receivable's template also holds its overdue alert ([SCN-ALERT-TEMPLATE](#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template)); a template saved from a row has none decided yet, so it is proposed on the "Upozornění" page.
 
@@ -249,7 +263,7 @@ The list is short and ordered by relevance, so it is not paged. Code: [`orderTem
 
 | Column | Value |
 |---|---|
-| Pohledávka / Závazek, type, counterparty, kind | The template's |
+| Pohledávka / Závazek, type, counterparty, kind, Týkající se těchto nemovitostí (if the sheet has the column) | The template's |
 | Částka (the amount column the alerts find) | The template's amount, or the one typed next to "Zapsat" when the template has none |
 | Splatnost | The period's due date (due day, in shorter months the last day) |
 | Datum vzniku (a header with "vznik", or the first other "Datum…") | The expected entry date |
@@ -320,9 +334,9 @@ When the owner edits the spreadsheet directly, Apps Script keeps the chain consi
 
 ## Overdue receivables
 
-See [ADR-0006](adr/0006-overdue-receivable-alerts.md), [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md), [ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md), [ADR-0012](adr/0012-rejected-alert-proposals.md) and [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md).
+See [ADR-0006](adr/0006-overdue-receivable-alerts.md), [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md), [ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md), [ADR-0012](adr/0012-rejected-alert-proposals.md), [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md) and [ADR-0015](adr/0015-properties-in-the-item-identity.md).
 
-The overdue alert is a flag on the template of a recurring receivable in "Opakované položky". An item (tenant and receivable type) is in one of these states:
+The overdue alert is a flag on the template of a recurring receivable in "Opakované položky". An item (tenant, receivable type and properties, [SCN-ITEM-IDENTITY](#scn-item-identity-which-rows-are-one-item)) is in one of these states:
 
 | State | What it is | Where it is | Shown under |
 |---|---|---|---|
@@ -357,7 +371,7 @@ stateDiagram-v2
 | Tolerance (dny) | Grace days, 0–60; empty means 5 |
 | Upozorněno za období | The period alerted last, as text ("2026-04", "2026-Q2", "2026") |
 
-The alert's other values are the template's: tenant, receivable type, amount (empty: the alert names no amount), repetition, due day and month, note. The columns are optional: a sheet without them still has templates, and no alerts. A new sheet gets them in its header row; an older one gets the missing ones at the end of its header row as soon as a template with alert values is saved. A template without a decision leaves the alert cells empty.
+The alert's other values are the template's: tenant, receivable type, properties, amount (empty: the alert names no amount), repetition, due day and month, note. The columns are optional: a sheet without them still has templates, and no alerts. A new sheet gets them in its header row; an older one gets the missing ones at the end of its header row as soon as a template with alert values is saved. A template without a decision leaves the alert cells empty.
 
 **Only a receivable is alerted.** The daily check takes a template only when it is a "Pohledávka", "Aktivní" "ano" and "Upozornit" "ano". A liability is never alerted, even with "ano" typed into its cell: it is read and written without alert values. The template form shows the part "Upozornění na platbu po splatnosti" only for a receivable: "Upozornit, když platba nepřijde", and when ticked, "E-mail nájemce", "Tolerance (dny)" and "Upozorněno za období", checked as in SCN-ALERT-ADD. Unticking a saved alert switches it off ("ne"); unticking an undecided one leaves it undecided. The templates page marks a template "upozornění zapnuto" or "upozornění vypnuto". Code: [`alertDefinitions`, `readTemplates`, `templateToSheetRow`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
 
@@ -373,7 +387,7 @@ flowchart TD
     all[Rows of Pohledávky a závazky] --> type{Pohledávka?}
     type -->|Závazek: the owner's liability| none[Never proposed]
     type -->|yes| rows[Receivables with a due date]
-    rows --> group[Group by tenant and type]
+    rows --> group[Group by tenant, type and properties]
     group --> tpl{Item has a template?}
     tpl -->|yes| skip
     tpl -->|no| enough{At least 3 periods?}
@@ -390,7 +404,7 @@ flowchart TD
 The owner edits and confirms proposals; they are checked (due day 1–31, due month 1–12, grace 0–60, amount a number, the e-mail address empty or an address). "Uložit vybrané" then, for each:
 
 - **flags the item's receivable template**: "Upozornit" "ano", the address, the grace days, and the values edited in the proposal (amount, repetition, due day and month, note). A template whose amount is cleared loses "Pevná částka";
-- or, **without a template, creates one**: "Pohledávka", the tenant and type, the kind ("Druh pohledávky / závazku") of the item's latest receivable, the payment side guessed as in SCN-TEMPLATE-SAVE ("Příjem", the first tax category whose list holds the type), and **"Pevná částka" "ne"**, so the daily job does not start writing rows. The sheet "Opakované položky" is created if needed.
+- or, **without a template, creates one**: "Pohledávka", the tenant, type and properties, the kind ("Druh pohledávky / závazku") of the item's latest receivable, the payment side guessed as in SCN-TEMPLATE-SAVE ("Příjem", the first tax category whose list holds the type), and **"Pevná částka" "ne"**, so the daily job does not start writing rows. The sheet "Opakované položky" is created if needed.
 
 Each value goes under its header, wherever the column is. For each saved alert the app shows the tenant's address (or that it is missing) and what the daily check would do today; a switched-off template says the check does not watch it. The saved alerts are paged like every list. The checks are shared with the alert form: [`parseDefinitionInput`](../packages/rules/src/alerts.ts); writing in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts) (`saveAlert`).
 
@@ -408,7 +422,7 @@ Each value goes under its header, wherever the column is. For each saved alert t
 
 ### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
 
-"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto" ([ADR-0012](adr/0012-rejected-alert-proposals.md)), so it stays rejected after a reload and on other devices. "Upozornění" holds only these rows (and definitions waiting for the migration): a rejection is about an item that may have no template, so it does not live on a template ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)). The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row. Without that column every row is a definition waiting for the migration.
+"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto" ([ADR-0012](adr/0012-rejected-alert-proposals.md)), so it stays rejected after a reload and on other devices. "Upozornění" holds only these rows (and definitions waiting for the migration): a rejection is about an item that may have no template, so it does not live on a template ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)). The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row, and so does "Týkající se těchto nemovitostí" when the proposal has properties. Without that column every row is a definition waiting for the migration.
 
 A rejected item is never proposed again, also not from its template, and a tenant with a rejected item gets no starting point; the tenant's other recurring series are still proposed. The rejected proposals are listed under "Zamítnuté návrhy" on the same page, paged; "Obnovit" deletes the row (only if it is still the same item), and the item is proposed again. The form refuses to add a rejected item ("Návrh pro … je zamítnutý. Obnovte ho v části „Zamítnuté návrhy“."). The daily check never checks a rejected row. Code: [`proposeTemplateAlerts`](../packages/rules/src/templates.ts), [`readDefinitions`, `rejectionToSheetRow`](../packages/rules/src/alerts.ts).
 
@@ -418,7 +432,7 @@ A spreadsheet from before [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.m
 
 ```mermaid
 flowchart TD
-    d[Definition in Upozornění] --> t{Receivable template<br/>of the same tenant and type?}
+    d[Definition in Upozornění] --> t{Receivable template<br/>of the same tenant, type and properties?}
     t -->|no| new["New template from the definition<br/>(kind of the latest receivable, payment side guessed,<br/>Pevná částka ne)"]
     t -->|yes| keep["Template keeps its amount, repetition, due day and month;<br/>differences are named"]
     keep --> fill["Undecided alert takes Aktivní as Upozornit (ano / ne) and the grace days;<br/>empty address, alerted period and note are filled in"]
@@ -437,7 +451,7 @@ flowchart TD
     none -->|no| nd[Not due]
     none -->|yes| alerted{Already alerted<br/>for this period?}
     alerted -->|yes| skip[Nothing]
-    alerted -->|no| rec{Tenant's receivable of this type<br/>with a due date in the period}
+    alerted -->|no| rec{Tenant's receivable of this type and properties<br/>with a due date in the period}
     rec -->|all paid| ok[Paid]
     rec -->|unpaid, or none recorded| od[Overdue]
 ```

@@ -4,7 +4,7 @@
 // note are the template's, the rest the alert's.
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
 // The checks are the rules' (parseDefinitionInput), shared with the proposals.
-import { type AlertDefinition, type DefinitionInput, PERIODS, parseDefinitionInput } from "@home-finance/rules";
+import { type AlertDefinition, type DefinitionInput, type ItemIdentity, PERIODS, parseDefinitionInput } from "@home-finance/rules";
 import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { definitionErrorText } from "../alerts/definitionErrors";
@@ -15,9 +15,11 @@ const props = defineProps<{
   initial?: Partial<AlertDefinition> | null;
   tenants: string[];
   types: string[];
-  // Saved definitions and rejected proposals (ADR-0012), to refuse a second one for the same tenant
-  // and type.
-  existing: (Pick<AlertDefinition, "counterparty" | "itemSubtype"> & { rowNumber: number; rejected?: boolean })[];
+  // The properties used in "Pohledávky a závazky", offered for "Týkající se těchto nemovitostí".
+  properties?: string[];
+  // Saved definitions and rejected proposals (ADR-0012), to refuse a second one for the same item
+  // (tenant, type and properties).
+  existing: (ItemIdentity & { rowNumber: number; rejected?: boolean })[];
   busy: boolean;
 }>();
 const emit = defineEmits<{ save: [definition: AlertDefinition]; cancel: [] }>();
@@ -29,6 +31,7 @@ const form = reactive<DefinitionInput>({
   counterparty: start.counterparty ?? "",
   tenantEmail: start.tenantEmail ?? "",
   itemSubtype: start.itemSubtype ?? props.types[0] ?? "",
+  property: start.property ?? "",
   amount: start.amount === null || start.amount === undefined ? "" : String(start.amount),
   period: start.period ?? "monthly",
   dueDay: String(start.dueDay ?? 15),
@@ -82,6 +85,13 @@ function submit() {
           <option v-for="type in types" :key="type" :value="type" />
         </datalist>
         <small v-if="errors.itemSubtype" class="error">{{ errors.itemSubtype }}</small>
+      </label>
+      <label>
+        <span>{{ t("templates.field.property") }}</span>
+        <input v-model="form.property" type="text" :list="`${formId}-properties`" />
+        <datalist :id="`${formId}-properties`">
+          <option v-for="property in properties ?? []" :key="property" :value="property" />
+        </datalist>
       </label>
       <label>
         <span>{{ t("alerts.field.amount") }}</span>

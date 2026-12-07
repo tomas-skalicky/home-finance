@@ -39,6 +39,7 @@ var HomeFinanceRules = (() => {
     LISTS: () => LISTS,
     PAYMENT_MAPPING_RANGES: () => PAYMENT_MAPPING_RANGES,
     PERIODS: () => PERIODS,
+    PROPERTY_HEADER: () => PROPERTY_HEADER,
     RECEIVABLE: () => RECEIVABLE,
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
     REJECTED: () => REJECTED,
@@ -55,6 +56,7 @@ var HomeFinanceRules = (() => {
     canDeleteListItem: () => canDeleteListItem,
     checkOverdue: () => checkOverdue,
     columnNumberToLetter: () => columnNumberToLetter,
+    compareItems: () => compareItems,
     czechDate: () => czechDate,
     daysBetween: () => daysBetween,
     daysInMonth: () => daysInMonth,
@@ -71,6 +73,7 @@ var HomeFinanceRules = (() => {
     finalDependentRanges: () => finalDependentRanges,
     findAlertColumns: () => findAlertColumns,
     findColumns: () => findColumns,
+    findOptionalColumn: () => findOptionalColumn,
     formatAmountCs: () => formatAmountCs,
     formatDateCs: () => formatDateCs,
     fromSheetsSerial: () => fromSheetsSerial,
@@ -84,6 +87,9 @@ var HomeFinanceRules = (() => {
     isPeriodKey: () => isPeriodKey,
     isRecorded: () => isRecorded,
     isRejectedState: () => isRejectedState,
+    isSameItem: () => isSameItem,
+    itemKey: () => itemKey,
+    itemLabel: () => itemLabel,
     itemRowValues: () => itemRowValues,
     latestItemKind: () => latestItemKind,
     legacyDefinitionsProblem: () => legacyDefinitionsProblem,
@@ -106,6 +112,7 @@ var HomeFinanceRules = (() => {
     periodFromText: () => periodFromText,
     periodKey: () => periodKey,
     problemPush: () => problemPush,
+    propertiesOf: () => propertiesOf,
     proposeAlerts: () => proposeAlerts,
     proposeRecurring: () => proposeRecurring,
     proposeTemplateAlerts: () => proposeTemplateAlerts,
@@ -165,6 +172,10 @@ var HomeFinanceRules = (() => {
       columns[key] = { index, number: index + 1, letter: columnNumberToLetter(index + 1) };
     }
     return missingHeaders.length > 0 ? { ok: false, missingHeaders } : { ok: true, columns };
+  }
+  function findOptionalColumn(headerRow, header) {
+    const index = headerRow.map(normalizeHeader).indexOf(normalizeHeader(header));
+    return index === -1 ? null : index;
   }
   var CHECK_WORDS = ["stav", "stavu", "status", "check", "kontrola", "kontroly", "kontrolu", "chyba", "chyby", "ověření", "overenie"];
   function isCheckHeader(header) {
@@ -266,6 +277,11 @@ var HomeFinanceRules = (() => {
       counterparty: "Odběratel / Dodavatel",
       itemKind: "Druh pohledávky / závazku"
     },
+    // Optional: the properties the item concerns. Part of the item's identity (ADR-0015), so a tenant
+    // of two flats has two recurring rents. A sheet without the column has no property on any row.
+    optionalHeaders: {
+      property: "Týkající se těchto nemovitostí"
+    },
     // When the item type changes, each of these columns gets the list for that item type.
     dependentColumns: [
       {
@@ -282,6 +298,7 @@ var HomeFinanceRules = (() => {
       }
     ]
   };
+  var PROPERTY_HEADER = RECEIVABLES_PAYABLES.optionalHeaders.property;
   var LISTS = {
     sheetName: "Seznamy",
     headerRowNumber: 1
@@ -310,7 +327,9 @@ var HomeFinanceRules = (() => {
     // Optional columns (ADR-0012): a sheet without them still works. "Stav" marks a dismissed
     // proposal ("zamítnuto"); empty means a definition the owner approved.
     optionalHeaders: {
-      state: "Stav"
+      state: "Stav",
+      // The properties the item concerns (ADR-0015); part of the item's identity.
+      property: PROPERTY_HEADER
     }
   };
   var REJECTED = "zamítnuto";
@@ -363,6 +382,7 @@ var HomeFinanceRules = (() => {
     if (!lookup2.ok) return lookup2;
     const c = lookup2.columns;
     const at = (row, index) => index === null ? null : row[index];
+    const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
     const rows = [];
     dataRows.forEach((row, i) => {
       if (normalizeHeader(row[c.itemType.index]) !== RECEIVABLE) return;
@@ -370,6 +390,7 @@ var HomeFinanceRules = (() => {
         rowNumber: firstDataRowNumber + i,
         counterparty: normalizeHeader(row[c.counterparty.index]),
         itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
+        property: normalizeHeader(at(row, property)),
         amount: parseAmount(at(row, extra.amount)),
         dueDate: parseDate(at(row, extra.dueDate)),
         paid: parsePaid(at(row, extra.paid))
@@ -387,11 +408,23 @@ var HomeFinanceRules = (() => {
     for (const [value, count] of counts) if (count >= bestCount) [best, bestCount] = [value, count];
     return best;
   }
+  function itemKey(d) {
+    return `${d.counterparty}\0${d.itemSubtype}\0${d.property}`;
+  }
+  function isSameItem(a, b) {
+    return a.counterparty === b.counterparty && a.itemSubtype === b.itemSubtype && a.property === b.property;
+  }
+  function itemLabel(d) {
+    return d.property ? `${d.itemSubtype}, ${d.property}` : d.itemSubtype;
+  }
+  function compareItems(a, b) {
+    return a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs") || a.property.localeCompare(b.property, "cs");
+  }
   function proposeRecurring(rows) {
     const groups = /* @__PURE__ */ new Map();
     for (const row of rows) {
       if (!row.dueDate || !row.counterparty) continue;
-      const key = `${row.counterparty}\0${row.itemSubtype}`;
+      const key = itemKey(row);
       groups.set(key, [...groups.get(key) ?? [], row]);
     }
     const proposals = [];
@@ -417,6 +450,7 @@ var HomeFinanceRules = (() => {
         counterparty: first.counterparty,
         tenantEmail: "",
         itemSubtype: first.itemSubtype,
+        property: first.property,
         amount,
         period,
         dueDay,
@@ -431,12 +465,9 @@ var HomeFinanceRules = (() => {
         confidence: months.length >= 6 && new Set(amounts).size <= 1 && gaps.every((g) => g === MONTHS_PER_PERIOD[period]) ? "high" : "medium"
       });
     }
-    return proposals.sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+    return proposals.sort(compareItems);
   }
   var DEFAULT_DUE_DAY = 15;
-  function itemKey(d) {
-    return `${d.counterparty}\0${d.itemSubtype}`;
-  }
   function proposeAlerts(options) {
     const known = [...options.saved, ...options.rejected ?? []];
     const knownKeys = new Set(known.map(itemKey));
@@ -454,6 +485,7 @@ var HomeFinanceRules = (() => {
         counterparty: tenant,
         tenantEmail: "",
         itemSubtype: subtype,
+        property: latest.property,
         amount: latest.amount,
         period: "monthly",
         dueDay: latest.dueDate ? parts(latest.dueDate).day : DEFAULT_DUE_DAY,
@@ -470,7 +502,7 @@ var HomeFinanceRules = (() => {
     });
     const pending = /* @__PURE__ */ new Map();
     for (const p of [...recurring, ...fallbacks]) if (!knownKeys.has(itemKey(p)) && !pending.has(itemKey(p))) pending.set(itemKey(p), p);
-    return [...pending.values()].map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) })).sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+    return [...pending.values()].map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) })).sort(compareItems);
   }
   function isPeriodKey(period, key) {
     if (period === "monthly") return /^\d{4}-(0[1-9]|1[0-2])$/.test(key);
@@ -511,9 +543,7 @@ var HomeFinanceRules = (() => {
     }
     const key = periodKey(definition.period, periodDate);
     if (definition.lastAlertedPeriod === key) return { status: "already-alerted", periodKey: key, dueDate };
-    const inPeriod = rows.filter(
-      (r) => r.counterparty === definition.counterparty && r.itemSubtype === definition.itemSubtype && r.dueDate !== null && periodKey(definition.period, r.dueDate) === key
-    );
+    const inPeriod = rows.filter((r) => isSameItem(r, definition) && r.dueDate !== null && periodKey(definition.period, r.dueDate) === key);
     const unpaid = inPeriod.find((r) => !r.paid) ?? null;
     if (inPeriod.length > 0 && !unpaid) return { status: "paid", periodKey: key, dueDate, row: inPeriod[0] };
     return { status: "overdue", periodKey: key, dueDate, row: unpaid, daysOverdue: daysBetween(dueDate, today) };
@@ -526,13 +556,15 @@ var HomeFinanceRules = (() => {
     if (!lookup2.ok) return lookup2;
     const c = lookup2.columns;
     const stateIndex = headerRow.map(normalizeHeader).indexOf(ALERTS.optionalHeaders.state);
+    const propertyIndex = findOptionalColumn(headerRow, ALERTS.optionalHeaders.property);
     const definitions = [];
     const rejected = [];
     dataRows.forEach((row, i) => {
       const rowNumber = ALERTS.headerRowNumber + 1 + i;
       const counterparty = normalizeHeader(row[c.counterparty.index]);
+      const property = propertyIndex === null ? "" : normalizeHeader(row[propertyIndex]);
       if (stateIndex !== -1 && isRejectedState(row[stateIndex])) {
-        if (counterparty) rejected.push({ rowNumber, counterparty, itemSubtype: normalizeHeader(row[c.itemSubtype.index]) });
+        if (counterparty) rejected.push({ rowNumber, counterparty, itemSubtype: normalizeHeader(row[c.itemSubtype.index]), property });
         return;
       }
       const period = periodFromText(row[c.period.index]);
@@ -544,6 +576,7 @@ var HomeFinanceRules = (() => {
         counterparty,
         tenantEmail: normalizeHeader(row[c.tenantEmail.index]),
         itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
+        property,
         amount: parseAmount(row[c.amount.index]),
         period,
         dueDay,
@@ -578,13 +611,16 @@ var HomeFinanceRules = (() => {
     };
     return ALERT_COLUMN_ORDER.map((k) => values[k]);
   }
-  var ALERT_HEADER_ROW = [...ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]), ALERTS.optionalHeaders.state];
+  var ALERT_HEADER_ROW = [...ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]), ...Object.values(ALERTS.optionalHeaders)];
   function definitionToSheetRow(headerRow, d) {
     const lookup2 = findColumns(headerRow, ALERTS.headers);
     if (!lookup2.ok) return null;
     const values = definitionToRow(d);
-    const row = Array.from({ length: Math.max(...ALERT_COLUMN_ORDER.map((k) => lookup2.columns[k].number)) }, () => "");
+    const property = findOptionalColumn(headerRow, ALERTS.optionalHeaders.property);
+    const width = Math.max(...ALERT_COLUMN_ORDER.map((k) => lookup2.columns[k].number), property === null ? 0 : property + 1);
+    const row = Array.from({ length: width }, () => "");
     ALERT_COLUMN_ORDER.forEach((key, i) => row[lookup2.columns[key].index] = values[i]);
+    if (property !== null) row[property] = d.property;
     return row;
   }
   function rejectionToSheetRow(headerRow, proposal) {
@@ -607,6 +643,7 @@ var HomeFinanceRules = (() => {
     const counterparty = normalizeHeader(input.counterparty);
     const tenantEmail = normalizeHeader(input.tenantEmail);
     const itemSubtype = normalizeHeader(input.itemSubtype);
+    const property = normalizeHeader(input.property);
     const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
     const dueDay = wholeNumber(input.dueDay, DUE_DAY_RANGE);
     const dueMonth = input.period === "monthly" ? null : wholeNumber(input.dueMonth, DUE_MONTH_RANGE);
@@ -620,9 +657,9 @@ var HomeFinanceRules = (() => {
     if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", ...DUE_MONTH_RANGE };
     if (graceDays === null) errors.graceDays = { code: "number", ...GRACE_DAYS_RANGE };
     if (lastAlertedPeriod && !isPeriodKey(input.period, lastAlertedPeriod)) errors.lastAlertedPeriod = { code: "period-format", period: input.period };
-    const duplicate = existing.find((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== ownRowNumber);
+    const duplicate = existing.find((d) => isSameItem(d, { counterparty, itemSubtype, property }) && d.rowNumber !== ownRowNumber);
     if (counterparty && itemSubtype && duplicate) {
-      errors.counterparty = { code: duplicate.rejected ? "rejected" : "duplicate", tenant: counterparty, type: itemSubtype };
+      errors.counterparty = { code: duplicate.rejected ? "rejected" : "duplicate", tenant: counterparty, type: itemLabel({ itemSubtype, property }) };
     }
     if (Object.keys(errors).length > 0) return { ok: false, errors };
     return {
@@ -632,6 +669,7 @@ var HomeFinanceRules = (() => {
         counterparty,
         tenantEmail,
         itemSubtype,
+        property,
         amount,
         period: input.period,
         dueDay,
@@ -729,6 +767,11 @@ var HomeFinanceRules = (() => {
       transactionType: "Popis transakce",
       note: "Poznámka"
     },
+    // Optional: the properties the item concerns (ADR-0015), part of the item's identity. A sheet
+    // made before it gets the column at the end of its header row when a template needs it.
+    optionalHeaders: {
+      property: PROPERTY_HEADER
+    },
     // The overdue alert of a receivable (ADR-0014). Optional: a sheet without them has templates but
     // no alerts. The app adds them at the end of the header row when they are first needed.
     alertHeaders: {
@@ -744,7 +787,9 @@ var HomeFinanceRules = (() => {
   var TEMPLATE_COLUMN_ORDER = Object.keys(TEMPLATES.headers);
   var TEMPLATE_ALERT_COLUMN_ORDER = Object.keys(TEMPLATES.alertHeaders);
   var TEMPLATE_ALERT_HEADERS = TEMPLATE_ALERT_COLUMN_ORDER.map((k) => TEMPLATES.alertHeaders[k]);
-  var TEMPLATE_HEADER_ROW = [...TEMPLATE_COLUMN_ORDER.map((k) => TEMPLATES.headers[k]), ...TEMPLATE_ALERT_HEADERS];
+  var TEMPLATE_HEADER_ROW = TEMPLATE_COLUMN_ORDER.flatMap(
+    (k) => k === "counterparty" ? [TEMPLATES.headers[k], TEMPLATES.optionalHeaders.property] : [TEMPLATES.headers[k]]
+  ).concat(TEMPLATE_ALERT_HEADERS);
   var ITEM_TYPES = { receivable: "Pohledávka", liability: "Závazek" };
   var DOCUMENT_TYPE_BY_ITEM_TYPE = { Pohledávka: "Příjem", Závazek: "Výdaj" };
   var MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
@@ -777,6 +822,7 @@ var HomeFinanceRules = (() => {
     const c = lookup2.columns;
     const alertColumns = findAlertColumns(headerRow);
     const a = alertColumns.columns;
+    const property = findOptionalColumn(headerRow, TEMPLATES.optionalHeaders.property) ?? void 0;
     const cell = (row, index) => index === void 0 ? "" : row[index];
     const templates = [];
     dataRows.forEach((row, i) => {
@@ -791,6 +837,7 @@ var HomeFinanceRules = (() => {
           itemType: text("itemType"),
           itemSubtype: text("itemSubtype"),
           counterparty: text("counterparty"),
+          property: normalizeHeader(cell(row, property)),
           itemKind: text("itemKind"),
           amount: parseAmount(row[c.amount.index]),
           fixedAmount: parsePaid(row[c.fixedAmount.index]),
@@ -838,10 +885,12 @@ var HomeFinanceRules = (() => {
       lastAlertedPeriod: t.lastAlertedPeriod
     };
     const alertColumns = findAlertColumns(headerRow).columns;
-    const indexes = [...TEMPLATE_COLUMN_ORDER.map((k) => lookup2.columns[k].index), ...Object.values(alertColumns)];
+    const property = findOptionalColumn(headerRow, TEMPLATES.optionalHeaders.property);
+    const indexes = [...TEMPLATE_COLUMN_ORDER.map((k) => lookup2.columns[k].index), ...Object.values(alertColumns), property ?? 0];
     const row = Array.from({ length: Math.max(...indexes) + 1 }, () => "");
     for (const key of TEMPLATE_COLUMN_ORDER) row[lookup2.columns[key].index] = values[key];
     for (const key of TEMPLATE_ALERT_COLUMN_ORDER) if (alertColumns[key] !== void 0) row[alertColumns[key]] = alertValues[key];
+    if (property !== null) row[property] = t.property;
     return row;
   }
   var wholeNumber2 = (text, min, max) => {
@@ -864,10 +913,9 @@ var HomeFinanceRules = (() => {
     if (prefix && text("taxCategoryCode") && !text("taxCategoryCode").startsWith(prefix)) {
       errors.taxCategoryCode = { code: "tax-category", documentType: text("documentType") };
     }
-    const duplicate = existing.some(
-      (t) => t.itemType === text("itemType") && t.counterparty === text("counterparty") && t.itemSubtype === text("itemSubtype") && t.rowNumber !== ownRowNumber
-    );
-    if (text("counterparty") && duplicate) errors.counterparty = { code: "duplicate", counterparty: text("counterparty"), type: text("itemSubtype") };
+    const item = { itemType: text("itemType"), counterparty: text("counterparty"), itemSubtype: text("itemSubtype"), property: text("property") };
+    const duplicate = existing.some((t) => isOccurrence(item, t) && t.rowNumber !== ownRowNumber);
+    if (text("counterparty") && duplicate) errors.counterparty = { code: "duplicate", counterparty: item.counterparty, type: itemLabel(item) };
     const alertable = isAlertable({ itemType: text("itemType") });
     const tenantEmail = normalizeHeader(input.tenantEmail);
     const graceDays = input.graceDays.trim() === "" ? DEFAULT_GRACE_DAYS : wholeNumber2(input.graceDays, GRACE_DAYS_RANGE.min, GRACE_DAYS_RANGE.max);
@@ -885,6 +933,7 @@ var HomeFinanceRules = (() => {
         itemType: text("itemType"),
         itemSubtype: text("itemSubtype"),
         counterparty: text("counterparty"),
+        property: text("property"),
         itemKind: text("itemKind"),
         amount,
         fixedAmount: input.fixedAmount,
@@ -908,6 +957,7 @@ var HomeFinanceRules = (() => {
       itemType: t.itemType ?? "",
       itemSubtype: t.itemSubtype ?? "",
       counterparty: t.counterparty ?? "",
+      property: t.property ?? "",
       itemKind: t.itemKind ?? "",
       amount: t.amount === null || t.amount === void 0 ? "" : String(t.amount),
       fixedAmount: t.fixedAmount ?? false,
@@ -938,6 +988,7 @@ var HomeFinanceRules = (() => {
     const c = lookup2.columns;
     const extra = detectExtraColumns(headerRow);
     const entry = detectEntryDateColumn(headerRow);
+    const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
     const at = (row, index) => index === null ? null : row[index];
     const items = [];
     dataRows.forEach((row, i) => {
@@ -948,6 +999,7 @@ var HomeFinanceRules = (() => {
         itemType,
         itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
         counterparty: normalizeHeader(row[c.counterparty.index]),
+        property: normalizeHeader(at(row, property)),
         itemKind: normalizeHeader(row[c.itemKind.index]),
         amount: parseAmount(at(row, extra.amount)),
         dueDate: parseDate(at(row, extra.dueDate)),
@@ -957,8 +1009,11 @@ var HomeFinanceRules = (() => {
     });
     return { ok: true, items };
   }
+  function propertiesOf(items) {
+    return [...new Set(items.map((i) => i.property).filter(Boolean))].sort((a, b) => a.localeCompare(b, "cs"));
+  }
   function isOccurrence(item, t) {
-    return item.itemType === t.itemType && item.counterparty === t.counterparty && item.itemSubtype === t.itemSubtype;
+    return item.itemType === t.itemType && isSameItem(item, t);
   }
   function templateOf(item, templates) {
     return templates.find((t) => isOccurrence(item, t)) ?? null;
@@ -998,7 +1053,7 @@ var HomeFinanceRules = (() => {
   }
   function orderTemplates(templates, items, today) {
     const schedules = templates.map((t) => scheduleOf(t, items, today));
-    const byName = (a, b) => a.template.counterparty.localeCompare(b.template.counterparty, "cs") || a.template.itemSubtype.localeCompare(b.template.itemSubtype, "cs");
+    const byName = (a, b) => compareItems(a.template, b.template);
     const active = schedules.filter((s) => s.template.active).sort((a, b) => a.next.entryDate.localeCompare(b.next.entryDate) || a.next.dueDate.localeCompare(b.next.dueDate) || byName(a, b));
     return [...active, ...schedules.filter((s) => !s.template.active).sort(byName)];
   }
@@ -1031,6 +1086,8 @@ var HomeFinanceRules = (() => {
     values[c.itemSubtype.index] = t.itemSubtype;
     values[c.counterparty.index] = t.counterparty;
     values[c.itemKind.index] = t.itemKind;
+    const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
+    if (property !== null) values[property] = t.property;
     if (extra.amount !== null && amount !== null) values[extra.amount] = amount;
     values[extra.dueDate] = occurrence.dueDate;
     const dateIndexes = [extra.dueDate];
@@ -1095,6 +1152,7 @@ var HomeFinanceRules = (() => {
       itemType: item.itemType,
       itemSubtype: item.itemSubtype,
       counterparty: item.counterparty,
+      property: item.property,
       itemKind: item.itemKind,
       amount: item.amount,
       fixedAmount,
@@ -1115,6 +1173,7 @@ var HomeFinanceRules = (() => {
       counterparty: t.counterparty,
       tenantEmail: t.tenantEmail,
       itemSubtype: t.itemSubtype,
+      property: t.property,
       amount: t.amount,
       period: t.period,
       dueDay: t.dueDay,
@@ -1131,13 +1190,14 @@ var HomeFinanceRules = (() => {
     return templates.filter((t) => isAlertable(t) && t.alert !== "undecided");
   }
   function templateForAlert(templates, d) {
-    return templates.find((t) => isAlertable(t) && t.counterparty === d.counterparty && t.itemSubtype === d.itemSubtype) ?? null;
+    return templates.find((t) => isAlertable(t) && isSameItem(t, d)) ?? null;
   }
   function withAlert(t, d) {
     return {
       ...t,
       counterparty: d.counterparty,
       itemSubtype: d.itemSubtype,
+      property: d.property,
       amount: d.amount,
       fixedAmount: t.fixedAmount && d.amount !== null,
       period: d.period,
@@ -1156,6 +1216,7 @@ var HomeFinanceRules = (() => {
       itemType: ITEM_TYPES.receivable,
       itemSubtype: d.itemSubtype,
       counterparty: d.counterparty,
+      property: d.property,
       itemKind: context.itemKind,
       amount: d.amount,
       fixedAmount: false,
@@ -1173,7 +1234,7 @@ var HomeFinanceRules = (() => {
     return withAlert(base, d);
   }
   function latestItemKind(items, d) {
-    const own = items.filter((i) => isAlertable(i) && i.counterparty === d.counterparty && i.itemSubtype === d.itemSubtype && i.itemKind);
+    const own = items.filter((i) => isAlertable(i) && isSameItem(i, d) && i.itemKind);
     const dated = [...own].sort((a, b) => (a.dueDate ?? "").localeCompare(b.dueDate ?? ""));
     return dated.at(-1)?.itemKind ?? "";
   }
@@ -1200,15 +1261,14 @@ var HomeFinanceRules = (() => {
       differences
     };
   }
-  var itemKeyOf = (d) => `${d.counterparty}\0${d.itemSubtype}`;
   function proposeTemplateAlerts(options) {
     const receivables = options.templates.filter(isAlertable);
     const legacy = options.legacy ?? [];
-    const blocked = new Set([...legacy, ...options.rejected ?? []].map(itemKeyOf));
+    const blocked = new Set([...legacy, ...options.rejected ?? []].map(itemKey));
     const known = [...receivables, ...legacy];
     const emailOf = (tenant) => known.find((d) => d.counterparty === tenant && d.tenantEmail)?.tenantEmail ?? "";
-    const fromTemplates = receivables.filter((t) => t.active && t.alert === "undecided" && !blocked.has(itemKeyOf(t))).map((t) => {
-      const own = options.rows.filter((r) => r.counterparty === t.counterparty && r.itemSubtype === t.itemSubtype && r.dueDate !== null);
+    const fromTemplates = receivables.filter((t) => t.active && t.alert === "undecided" && !blocked.has(itemKey(t))).map((t) => {
+      const own = options.rows.filter((r) => isSameItem(r, t) && r.dueDate !== null);
       const dates = own.map((r) => r.dueDate).sort();
       return {
         ...alertDefinitionOf(t),
@@ -1225,7 +1285,7 @@ var HomeFinanceRules = (() => {
     const analysed = proposeAlerts({ rows: options.rows, saved: known, rejected: options.rejected, defaultSubtype: options.defaultSubtype }).map(
       (p) => ({ ...p, tenantEmail: p.tenantEmail || emailOf(p.counterparty), templateRowNumber: null })
     );
-    return [...fromTemplates, ...analysed].sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+    return [...fromTemplates, ...analysed].sort(compareItems);
   }
 
   // packages/rules/src/messages.ts
@@ -1240,13 +1300,13 @@ var HomeFinanceRules = (() => {
   }
   function describe(definition) {
     const amount = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
-    return `${definition.itemSubtype} (${PERIODS[definition.period]}${amount})`;
+    return `${itemLabel(definition)} (${PERIODS[definition.period]}${amount})`;
   }
   function ownerAlert(definition, result, context) {
     const recorded = result.row ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a není označená jako uhrazená.` : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
     const draft = context.tenantEmail ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.` : `Koncept e-mailu nájemci připravený není: v listu „${TEMPLATES.sheetName}“ ve sloupci „${TEMPLATES.alertHeaders.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
     return {
-      subject: `Platba po splatnosti: ${definition.counterparty}, ${definition.itemSubtype} ${result.periodKey}`,
+      subject: `Platba po splatnosti: ${definition.counterparty}, ${itemLabel(definition)} ${result.periodKey}`,
       body: [
         `Nájemce: ${definition.counterparty}`,
         `Platba: ${describe(definition)}`,
@@ -1266,11 +1326,11 @@ var HomeFinanceRules = (() => {
   function tenantDraft(definition, result) {
     const amount = definition.amount === null ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
     return {
-      subject: `Připomenutí platby: ${definition.itemSubtype} za ${result.periodKey}`,
+      subject: `Připomenutí platby: ${itemLabel(definition)} za ${result.periodKey}`,
       body: [
         "Dobrý den,",
         "",
-        `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
+        `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")}${definition.property ? ` (${definition.property})` : ""} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
         "",
         "Prosím o její úhradu. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.",
         "",

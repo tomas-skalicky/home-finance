@@ -117,6 +117,7 @@ export default {
       itemType: "Pohledávka / Závazek",
       itemSubtype: "Typ pohledávky / závazku",
       counterparty: "Odběratel / Dodavatel",
+      property: "Týkající se těchto nemovitostí",
       itemKind: "Druh pohledávky / závazku",
       amount: "Částka",
       period: "Opakování",

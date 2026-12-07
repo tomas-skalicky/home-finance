@@ -26,6 +26,8 @@ const props = defineProps<{
   initial?: Partial<Template> | null;
   // The spreadsheet's named ranges by name (TEMPLATE_FORM_RANGES).
   lists: Map<string, string[]>;
+  // The properties used in "Pohledávky a závazky", offered for "Týkající se těchto nemovitostí".
+  properties?: string[];
   // Saved templates, to refuse a second one for the same item.
   existing: SavedTemplate[];
   busy: boolean;
@@ -54,6 +56,7 @@ const datalists = computed(() => ({
   itemSubtype: itemList("itemSubtype"),
   counterparty: itemList("counterparty"),
   itemKind: itemList("itemKind"),
+  property: props.properties ?? [],
   taxCategoryCode: props.lists.get((INCOME_EXPENSES.taxCategoryRangeByDocumentType as Record<string, string>)[form.documentType] ?? "") ?? [],
   transactionType: props.lists.get((INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode as Record<string, string>)[form.taxCategoryCode] ?? "") ?? [],
 }));
@@ -106,7 +109,7 @@ function submit() {
         </select>
         <small v-if="errors.itemType" class="error">{{ errors.itemType }}</small>
       </label>
-      <label v-for="key in ['itemSubtype', 'counterparty', 'itemKind'] as const" :key="key">
+      <label v-for="key in ['itemSubtype', 'counterparty', 'property', 'itemKind'] as const" :key="key">
         <span>{{ t(`templates.field.${key}`) }}</span>
         <input v-model="form[key]" type="text" :list="`${formId}-${key}`" :aria-invalid="errors[key] ? 'true' : undefined" />
         <datalist :id="`${formId}-${key}`">

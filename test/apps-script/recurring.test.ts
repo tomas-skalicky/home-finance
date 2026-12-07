@@ -164,6 +164,32 @@ describe("daily recording of recurring items", () => {
     expect(broken.logs.join("\n")).toContain("lacks columns: Pohledávka / Závazek");
   });
 
+  // covers: SCN-TEMPLATE-AUTO, SCN-ITEM-IDENTITY
+  it("keeps two flats of one tenant apart and writes each row's property", () => {
+    const P = "Týkající se těchto nemovitostí";
+    const itemsHeader = [...ITEMS_HEADER.slice(0, 4), P, ...ITEMS_HEADER.slice(4)];
+    const flatRent = (flat: string, entry: Date, due: Date) => [entry, "Pohledávka", "Nájemné", "Nájemce A", flat, "Krátkodobá", 15000, due, "ano"];
+    const flatTemplate = (flat: string) => [...rentTemplate("Nájemce A", "ano"), flat];
+    const { sheets, run } = setup({
+      // Byt A has December already; Byt B does not.
+      items: [flatRent("Byt A", d(2026, 12, 1), d(2026, 12, 15)), flatRent("Byt B", d(2026, 11, 1), d(2026, 11, 15))],
+      templates: [[...TEMPLATES_HEADER, P], flatTemplate("Byt A"), flatTemplate("Byt B")],
+    });
+    sheets["Pohledávky a závazky"]![5] = itemsHeader;
+    expect(run(d(2026, 12, 7))).toEqual(["Nájemce A / Nájemné, Byt B / 2026-12 => row 9"]);
+    expect(sheets["Pohledávky a závazky"]![8]).toEqual([
+      d(2026, 12, 1),
+      "Pohledávka",
+      "Nájemné",
+      "Nájemce A",
+      "Byt B",
+      "Krátkodobá",
+      15000,
+      d(2026, 12, 15),
+      "",
+    ]);
+  });
+
   // covers: SCN-TEMPLATE-AUTO
   it("installs one daily trigger at 6:00, replacing an older one", () => {
     const { context, triggers } = setup();

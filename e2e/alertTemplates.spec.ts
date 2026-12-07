@@ -1,5 +1,5 @@
 // The overdue alert as a flag on the template of a recurring receivable (ADR-0014).
-import { TEMPLATE_HEADER_ROW } from "@home-finance/rules";
+import { PROPERTY_HEADER, TEMPLATE_HEADER_ROW } from "@home-finance/rules";
 import { expect, test, type Page } from "./fixtures";
 
 // 25 April 2026, as in alerts.spec.ts: tenant A's April rent is unpaid, B's paid.
@@ -7,8 +7,12 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-04-25T10:00:00+02:00"));
 });
 
-// "Opakované položky" as #25 made it, without the alert columns.
-const OLD_TEMPLATES_HEADER = TEMPLATE_HEADER_ROW.slice(0, 14);
+// "Opakované položky" before ADR-0015, without the property column; as #25 made it, also without
+// the alert columns.
+const NO_PROPERTY_HEADER = TEMPLATE_HEADER_ROW.filter((h) => h !== PROPERTY_HEADER);
+const OLD_TEMPLATES_HEADER = NO_PROPERTY_HEADER.slice(0, 14);
+// A row of rentTemplate for a sheet with the property column, without properties.
+const withProperty = <T>(row: T[]): (T | string)[] => [...row.slice(0, 4), "", ...row.slice(4)];
 const rentTemplate = (tenant: string, amount: number, dueDay: number) => [
   "ano",
   "Pohledávka",
@@ -43,6 +47,7 @@ const ALERTS_HEADER = [
 const proposal = (page: Page, tenant: string) => page.locator(".add-row").filter({ hasText: tenant });
 const savedAlerts = (page: Page) => page.locator("section[aria-labelledby=alert-saved] .cards li");
 const cell = (row: unknown[], header: string) => row[(TEMPLATE_HEADER_ROW as readonly string[]).indexOf(header)];
+const oldCell = (row: unknown[], header: string) => row[NO_PROPERTY_HEADER.indexOf(header)];
 const templateField = (page: Page, label: string) =>
   page
     .locator("form.add-row")
@@ -79,10 +84,10 @@ test("moves the definitions of the old Upozornění onto templates, keeping the 
   ]);
   await expect(legacy).toHaveCount(0);
 
-  // The alert columns are added at the end of the older header row.
-  expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(TEMPLATE_HEADER_ROW);
+  // The alert columns are added at the end of the older header row; no property column is needed.
+  expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(NO_PROPERTY_HEADER);
   const b = sheets.row(demoId, "Opakované položky", 2);
-  expect([cell(b, "Částka"), cell(b, "Pevná částka"), cell(b, "Upozornit"), cell(b, "E-mail nájemce"), cell(b, "Tolerance (dny)")]).toEqual([
+  expect([oldCell(b, "Částka"), oldCell(b, "Pevná částka"), oldCell(b, "Upozornit"), oldCell(b, "E-mail nájemce"), oldCell(b, "Tolerance (dny)")]).toEqual([
     12500,
     "ano",
     "ano",
@@ -91,11 +96,11 @@ test("moves the definitions of the old Upozornění onto templates, keeping the 
   ]);
   const a = sheets.row(demoId, "Opakované položky", 3);
   expect([
-    cell(a, "Odběratel / Dodavatel"),
-    cell(a, "Pevná částka"),
-    cell(a, "Upozornit"),
-    cell(a, "Tolerance (dny)"),
-    cell(a, "Upozorněno za období"),
+    oldCell(a, "Odběratel / Dodavatel"),
+    oldCell(a, "Pevná částka"),
+    oldCell(a, "Upozornit"),
+    oldCell(a, "Tolerance (dny)"),
+    oldCell(a, "Upozorněno za období"),
   ]).toEqual(["Nájemce A (demo)", "ne", "ano", 8, "2026-04"]);
   // Only the rejected proposal is left in "Upozornění".
   expect(sheets.row(demoId, "Upozornění", 2).slice(0, 2)).toEqual(["ne", "Nájemce C (demo)"]);
@@ -109,7 +114,7 @@ test("moves the definitions of the old Upozornění onto templates, keeping the 
 
 // covers: SCN-ALERT-TEMPLATE, SCN-ALERT-PROPOSE
 test("turns the alert on in the template form, only for a receivable", async ({ page, app, sheets, demoId }) => {
-  sheets.addSheet(demoId, "Opakované položky", [TEMPLATE_HEADER_ROW, rentTemplate("Nájemce A (demo)", 15000, 15)]);
+  sheets.addSheet(demoId, "Opakované položky", [TEMPLATE_HEADER_ROW, withProperty(rentTemplate("Nájemce A (demo)", 15000, 15))]);
   await open(page, app, "Upozornění");
   // A receivable template without a decision is proposed with its own values, pre-selected.
   const a = proposal(page, "Nájemce A (demo)");

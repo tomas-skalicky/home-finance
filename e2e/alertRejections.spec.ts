@@ -29,8 +29,9 @@ test("rejects a proposal, keeps it rejected after a reload and restores it", asy
   await expect(rejected).toContainText("Nájemce C (demo)");
   await expect(rejected).toContainText("Nájemné");
 
-  // Stored in "Upozornění" (created with the column "Stav"), switched off, so the daily check skips it.
-  expect(sheets.row(demoId, "Upozornění", 1).at(-1)).toBe("Stav");
+  // Stored in "Upozornění" (created with the columns "Stav" and "Týkající se těchto nemovitostí"),
+  // switched off, so the daily check skips it.
+  expect(sheets.row(demoId, "Upozornění", 1).slice(-2)).toEqual(["Stav", "Týkající se těchto nemovitostí"]);
   const row = sheets.row(demoId, "Upozornění", 2);
   expect(row.slice(0, 2)).toEqual(["ne", "Nájemce C (demo)"]);
   expect(row.at(-1)).toBe("zamítnuto");

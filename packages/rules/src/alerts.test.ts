@@ -20,6 +20,7 @@ import {
   readReceivables,
   rejectionToSheetRow,
 } from "./alerts";
+import { PROPERTY_HEADER } from "./sheets";
 
 const HEADER = [
   "Datum vzniku",
@@ -34,7 +35,7 @@ const HEADER = [
 
 let rowNumber = 7;
 function row(counterparty: string, dueDate: string | null, options: Partial<ReceivableRow> = {}): ReceivableRow {
-  return { rowNumber: rowNumber++, counterparty, itemSubtype: "Nájemné", amount: 15000, dueDate, paid: true, ...options };
+  return { rowNumber: rowNumber++, counterparty, itemSubtype: "Nájemné", property: "", amount: 15000, dueDate, paid: true, ...options };
 }
 
 const monthly = (counterparty: string, months: string[], day = 15, amount = 15000) =>
@@ -62,8 +63,8 @@ describe("detectExtraColumns and readReceivables", () => {
     expect(result).toEqual({
       ok: true,
       rows: [
-        { rowNumber: 7, counterparty: "Nájemce A", itemSubtype: "Nájemné", amount: 15000, dueDate: "2026-03-15", paid: true },
-        { rowNumber: 9, counterparty: "Nájemce A", itemSubtype: "Nájemné", amount: 15000, dueDate: "2026-04-14", paid: false },
+        { rowNumber: 7, counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "", amount: 15000, dueDate: "2026-03-15", paid: true },
+        { rowNumber: 9, counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "", amount: 15000, dueDate: "2026-04-14", paid: false },
       ],
     });
   });
@@ -132,6 +133,7 @@ const definition: AlertDefinition = {
   counterparty: "Nájemce A",
   tenantEmail: "a@example.com",
   itemSubtype: "Nájemné",
+  property: "",
   amount: 15000,
   period: "monthly",
   dueDay: 15,
@@ -234,47 +236,59 @@ describe("definitions sheet", () => {
 
 // covers: SCN-ALERT-REJECT
 describe("rejected proposals in the definitions sheet", () => {
-  it("ends a new sheet's header row with the optional column Stav", () => {
-    expect(ALERT_HEADER_ROW.at(-1)).toBe("Stav");
+  // A sheet made before ADR-0015: "Stav" at the end, no property column.
+  const withState = ALERT_HEADER_ROW.filter((h) => h !== PROPERTY_HEADER);
+
+  it("ends a new sheet's header row with the optional columns Stav and Týkající se těchto nemovitostí", () => {
+    expect(ALERT_HEADER_ROW.slice(-2)).toEqual(["Stav", PROPERTY_HEADER]);
   });
 
   it("writes a rejected proposal switched off and marked zamítnuto, under the headers", () => {
-    const moved = ["Stav", ...ALERT_HEADER_ROW.filter((h) => h !== "Stav")];
+    const moved = ["Stav", ...withState.filter((h) => h !== "Stav")];
     const row = rejectionToSheetRow(moved, { ...definition, lastAlertedPeriod: "2026-03" })!;
     expect(row[0]).toBe("zamítnuto");
     expect(row[moved.indexOf("Aktivní")]).toBe("ne");
     expect(row[moved.indexOf("Odběratel")]).toBe("Nájemce A");
     expect(row[moved.indexOf("Upozorněno za období")]).toBe("");
     // At the end of the header row, as the app adds it to an older sheet.
-    const atEnd = rejectionToSheetRow(ALERT_HEADER_ROW, definition)!;
-    expect(atEnd).toHaveLength(ALERT_HEADER_ROW.length);
+    const atEnd = rejectionToSheetRow(withState, definition)!;
+    expect(atEnd).toHaveLength(withState.length);
     expect(atEnd.at(-1)).toBe("zamítnuto");
   });
 
   it("needs the column Stav to write a rejection", () => {
-    expect(rejectionToSheetRow(ALERT_HEADER_ROW.slice(0, -1), definition)).toBeNull();
+    expect(rejectionToSheetRow(withState.slice(0, -1), definition)).toBeNull();
   });
 
   it("reads rejected rows apart from the definitions, and every row as a definition without Stav", () => {
     const approved = definitionToRow(definition);
-    const rejected = rejectionToSheetRow(ALERT_HEADER_ROW, { ...definition, counterparty: "Nájemce C", itemSubtype: "Služby" })!;
+    const rejected = rejectionToSheetRow(withState, { ...definition, counterparty: "Nájemce C", itemSubtype: "Služby" })!;
     // A rejection typed by hand needs only the tenant and type.
     const byHand = ["", "Nájemce D", "", "Nájemné", "", "", "", "", "", "", "", " Zamítnuto "];
-    expect(readDefinitions(ALERT_HEADER_ROW, [approved, rejected, byHand])).toEqual({
+    expect(readDefinitions(withState, [approved, rejected, byHand])).toEqual({
       ok: true,
       definitions: [{ ...definition, rowNumber: 2 }],
       rejected: [
-        { rowNumber: 3, counterparty: "Nájemce C", itemSubtype: "Služby" },
-        { rowNumber: 4, counterparty: "Nájemce D", itemSubtype: "Nájemné" },
+        { rowNumber: 3, counterparty: "Nájemce C", itemSubtype: "Služby", property: "" },
+        { rowNumber: 4, counterparty: "Nájemce D", itemSubtype: "Nájemné", property: "" },
       ],
     });
-    const withoutState = ALERT_HEADER_ROW.slice(0, -1);
+    const withoutState = withState.slice(0, -1);
     const result = readDefinitions(withoutState, [approved, rejected.slice(0, -1)]);
     expect(result.ok && result.definitions.map((d) => [d.counterparty, d.active])).toEqual([
       ["Nájemce A", true],
       ["Nájemce C", false],
     ]);
     expect(result.ok && result.rejected).toEqual([]);
+  });
+
+  // covers: SCN-ITEM-IDENTITY
+  it("writes and reads the properties of a rejected item in their column", () => {
+    const rejected = rejectionToSheetRow(ALERT_HEADER_ROW, { ...definition, property: "Byt B" })!;
+    expect(rejected[ALERT_HEADER_ROW.indexOf(PROPERTY_HEADER)]).toBe("Byt B");
+    expect(readDefinitions(ALERT_HEADER_ROW, [rejected])).toMatchObject({
+      rejected: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "Byt B" }],
+    });
   });
 });
 
@@ -297,8 +311,8 @@ describe("proposeAlerts", () => {
     const proposals = proposeAlerts({
       rows: [...recurringA, ...singleC],
       saved: [
-        { counterparty: "Nájemce A", itemSubtype: "Nájemné", tenantEmail: "" },
-        { counterparty: "Nájemce C", itemSubtype: "Služby", tenantEmail: "" },
+        { counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "", tenantEmail: "" },
+        { counterparty: "Nájemce C", itemSubtype: "Služby", property: "", tenantEmail: "" },
       ],
       defaultSubtype: "Nájemné",
     });
@@ -309,7 +323,7 @@ describe("proposeAlerts", () => {
     const services = monthly("Nájemce A", ["2026-01", "2026-02", "2026-03"]).map((r) => ({ ...r, itemSubtype: "Služby" }));
     const proposals = proposeAlerts({
       rows: [...recurringA, ...services],
-      saved: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", tenantEmail: "a@example.com" }],
+      saved: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "", tenantEmail: "a@example.com" }],
       defaultSubtype: "Nájemné",
     });
     expect(proposals.map((p) => [p.itemSubtype, p.tenantEmail])).toEqual([["Služby", "a@example.com"]]);
@@ -346,8 +360,8 @@ describe("proposeAlerts with approved, pending and rejected items", () => {
       rows: [...recurringA, ...servicesA, ...singleC],
       saved: [],
       rejected: [
-        { counterparty: "Nájemce A", itemSubtype: "Nájemné" },
-        { counterparty: "Nájemce C", itemSubtype: "Nájemné" },
+        { counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "" },
+        { counterparty: "Nájemce C", itemSubtype: "Nájemné", property: "" },
       ],
       defaultSubtype: "Nájemné",
     });
@@ -359,7 +373,7 @@ describe("proposeAlerts with approved, pending and rejected items", () => {
     const proposals = proposeAlerts({
       rows: singleC,
       saved: [],
-      rejected: [{ counterparty: "Nájemce C", itemSubtype: "Služby" }],
+      rejected: [{ counterparty: "Nájemce C", itemSubtype: "Služby", property: "" }],
       defaultSubtype: "Nájemné",
     });
     expect(proposals).toEqual([]);
@@ -374,7 +388,13 @@ describe("proposeAlerts with approved, pending and rejected items", () => {
     const proposals = proposeAlerts({
       rows: [...recurringA, ...servicesA],
       saved: [],
-      rejected: [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", tenantEmail: "a@example.com" } as { counterparty: string; itemSubtype: string }],
+      rejected: [
+        { counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "", tenantEmail: "a@example.com" } as {
+          counterparty: string;
+          itemSubtype: string;
+          property: string;
+        },
+      ],
       defaultSubtype: "Nájemné",
     });
     expect(proposals.map((p) => [p.itemSubtype, p.tenantEmail])).toEqual([["Služby", ""]]);
@@ -388,6 +408,7 @@ describe("parseDefinitionInput", () => {
     counterparty: " Nájemce A ",
     tenantEmail: "a@example.com",
     itemSubtype: "Nájemné",
+    property: "",
     amount: "15 000,50",
     period: "monthly",
     dueDay: "15",
@@ -432,14 +453,14 @@ describe("parseDefinitionInput", () => {
   });
 
   it("refuses a second definition for the same tenant and type, but not the edited one itself", () => {
-    const existing = [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", rowNumber: 2 }];
+    const existing = [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "", rowNumber: 2 }];
     expect(parseDefinitionInput(input, existing)).toEqual({ ok: false, errors: { counterparty: { code: "duplicate", tenant: "Nájemce A", type: "Nájemné" } } });
     expect(parseDefinitionInput(input, existing, 2).ok).toBe(true);
   });
 
   // covers: SCN-ALERT-REJECT
   it("refuses a definition for a rejected item, saying it is rejected", () => {
-    const existing = [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", rowNumber: 3, rejected: true }];
+    const existing = [{ counterparty: "Nájemce A", itemSubtype: "Nájemné", property: "", rowNumber: 3, rejected: true }];
     expect(parseDefinitionInput(input, existing)).toEqual({ ok: false, errors: { counterparty: { code: "rejected", tenant: "Nájemce A", type: "Nájemné" } } });
   });
 

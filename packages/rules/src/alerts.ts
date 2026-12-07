@@ -1,8 +1,8 @@
 // Overdue receivables (ADR-0006): find recurring receivables in "Pohledávky a závazky", let the
 // user confirm them as alert definitions, and decide each day which are overdue.
-import { type Column, findColumns, normalizeHeader } from "./columns";
+import { type Column, findColumns, findOptionalColumn, normalizeHeader } from "./columns";
 import { type IsoDate, addDays, daysBetween, daysInMonth, monthIndex, parseAmount, parseDate, parts, toIso } from "./dates";
-import { RECEIVABLES_PAYABLES } from "./sheets";
+import { PROPERTY_HEADER, RECEIVABLES_PAYABLES } from "./sheets";
 
 export const RECEIVABLE = "Pohledávka";
 
@@ -28,6 +28,8 @@ export const ALERTS = {
   // proposal ("zamítnuto"); empty means a definition the owner approved.
   optionalHeaders: {
     state: "Stav",
+    // The properties the item concerns (ADR-0015); part of the item's identity.
+    property: PROPERTY_HEADER,
   },
 } as const;
 export const REJECTED = "zamítnuto";
@@ -94,6 +96,8 @@ export type ReceivableRow = {
   rowNumber: number;
   counterparty: string;
   itemSubtype: string;
+  // "Týkající se těchto nemovitostí"; empty without the column (ADR-0015).
+  property: string;
   amount: number | null;
   dueDate: IsoDate | null;
   paid: boolean;
@@ -110,6 +114,7 @@ export function readReceivables(
   if (!lookup.ok) return lookup;
   const c: Record<string, Column> = lookup.columns;
   const at = (row: readonly unknown[], index: number | null) => (index === null ? null : row[index]);
+  const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
   const rows: ReceivableRow[] = [];
   dataRows.forEach((row, i) => {
     if (normalizeHeader(row[c.itemType!.index]) !== RECEIVABLE) return;
@@ -117,6 +122,7 @@ export function readReceivables(
       rowNumber: firstDataRowNumber + i,
       counterparty: normalizeHeader(row[c.counterparty!.index]),
       itemSubtype: normalizeHeader(row[c.itemSubtype!.index]),
+      property: normalizeHeader(at(row, property)),
       amount: parseAmount(at(row, extra.amount)),
       dueDate: parseDate(at(row, extra.dueDate)),
       paid: parsePaid(at(row, extra.paid)),
@@ -131,6 +137,8 @@ export type AlertDefinition = {
   // Empty when unknown; then the daily check makes no draft to the tenant.
   tenantEmail: string;
   itemSubtype: string;
+  // The properties the item concerns ("Týkající se těchto nemovitostí", ADR-0015); may be empty.
+  property: string;
   amount: number | null;
   period: Period;
   // 1–31; in shorter months the last day of the month.
@@ -168,13 +176,35 @@ function mode<T>(values: T[]): T | undefined {
   return best;
 }
 
-// Detects receivables that repeat for the same tenant and type: at least 3 with due dates, one per
+// The item an alert, proposal or template is about: one tenant (counterparty), one type and the
+// properties it concerns (ADR-0015). Values are compared exactly.
+export type ItemIdentity = Pick<AlertDefinition, "counterparty" | "itemSubtype" | "property">;
+
+export function itemKey(d: ItemIdentity): string {
+  return `${d.counterparty}\u0000${d.itemSubtype}\u0000${d.property}`;
+}
+
+export function isSameItem(a: ItemIdentity, b: ItemIdentity): boolean {
+  return a.counterparty === b.counterparty && a.itemSubtype === b.itemSubtype && a.property === b.property;
+}
+
+// The type and properties of an item, as messages name it: "Nájemné" or "Nájemné, Byt A".
+export function itemLabel(d: Pick<AlertDefinition, "itemSubtype" | "property">): string {
+  return d.property ? `${d.itemSubtype}, ${d.property}` : d.itemSubtype;
+}
+
+// Orders items by tenant, then type, then properties.
+export function compareItems(a: ItemIdentity, b: ItemIdentity): number {
+  return a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs") || a.property.localeCompare(b.property, "cs");
+}
+
+// Detects receivables that repeat for the same item (tenant, type and properties): at least 3 with due dates, one per
 // month, quarter or year (one missing occurrence is tolerated). Proposals are sorted by tenant.
 export function proposeRecurring(rows: readonly ReceivableRow[]): Proposal[] {
   const groups = new Map<string, ReceivableRow[]>();
   for (const row of rows) {
     if (!row.dueDate || !row.counterparty) continue;
-    const key = `${row.counterparty}\u0000${row.itemSubtype}`;
+    const key = itemKey(row);
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   const proposals: Proposal[] = [];
@@ -201,6 +231,7 @@ export function proposeRecurring(rows: readonly ReceivableRow[]): Proposal[] {
       counterparty: first.counterparty,
       tenantEmail: "",
       itemSubtype: first.itemSubtype,
+      property: first.property,
       amount,
       period,
       dueDay,
@@ -215,15 +246,10 @@ export function proposeRecurring(rows: readonly ReceivableRow[]): Proposal[] {
       confidence: months.length >= 6 && new Set(amounts).size <= 1 && gaps.every((g) => g === MONTHS_PER_PERIOD[period]) ? "high" : "medium",
     });
   }
-  return proposals.sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+  return proposals.sort(compareItems);
 }
 
 export const DEFAULT_DUE_DAY = 15;
-
-// The item an alert or proposal is about: one tenant and one receivable type.
-function itemKey(d: Pick<AlertDefinition, "counterparty" | "itemSubtype">): string {
-  return `${d.counterparty}\u0000${d.itemSubtype}`;
-}
 
 // Proposals for the alerts view, only ever for the owner's receivables ("moje pohledávky"): `rows`
 // are what readReceivables returns, so liabilities (Závazek) never lead to a proposal, not even for
@@ -233,13 +259,13 @@ function itemKey(d: Pick<AlertDefinition, "counterparty" | "itemSubtype">): stri
 // latest receivable; it is marked "low" so the owner checks it. A proposal gets the tenant's e-mail
 // address from a saved definition of the same tenant, if there is one.
 //
-// An item (tenant and receivable type) is proposed at most once, and never when it is already
+// An item (tenant, receivable type and properties) is proposed at most once, and never when it is already
 // approved (`saved`) or rejected (`rejected`, ADR-0012). A tenant with an approved or rejected item
 // gets no starting point either; its other recurring series are still proposed.
 export function proposeAlerts(options: {
   rows: readonly ReceivableRow[];
-  saved: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype" | "tenantEmail">[];
-  rejected?: readonly Pick<AlertDefinition, "counterparty" | "itemSubtype">[];
+  saved: readonly (ItemIdentity & Pick<AlertDefinition, "tenantEmail">)[];
+  rejected?: readonly ItemIdentity[];
   defaultSubtype: string;
 }): Proposal[] {
   const known = [...options.saved, ...(options.rejected ?? [])];
@@ -259,6 +285,7 @@ export function proposeAlerts(options: {
       counterparty: tenant,
       tenantEmail: "",
       itemSubtype: subtype,
+      property: latest.property,
       amount: latest.amount,
       period: "monthly",
       dueDay: latest.dueDate ? parts(latest.dueDate).day : DEFAULT_DUE_DAY,
@@ -276,9 +303,7 @@ export function proposeAlerts(options: {
   // Pending proposals: one per item, none for an approved or rejected item.
   const pending = new Map<string, Proposal>();
   for (const p of [...recurring, ...fallbacks]) if (!knownKeys.has(itemKey(p)) && !pending.has(itemKey(p))) pending.set(itemKey(p), p);
-  return [...pending.values()]
-    .map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) }))
-    .sort((a, b) => a.counterparty.localeCompare(b.counterparty, "cs") || a.itemSubtype.localeCompare(b.itemSubtype, "cs"));
+  return [...pending.values()].map((p) => ({ ...p, tenantEmail: emailOf(p.counterparty) })).sort(compareItems);
 }
 
 // Checks a period key against the definition's repetition: "2026-04", "2026-Q2" or "2026".
@@ -328,8 +353,8 @@ export type OverdueResult =
 // Decides for one definition whether a receivable is overdue on `today`. It looks at the latest
 // period whose deadline (due date + grace days) has passed: the current one, or the previous one
 // when the current deadline is still ahead. So a deadline that falls into the next month is not
-// missed. The receivable of a period is the tenant's row of the same type whose due date falls in
-// that period.
+// missed. The receivable of a period is the row of the same item (tenant, type and properties)
+// whose due date falls in that period.
 export function checkOverdue(definition: AlertDefinition, rows: readonly ReceivableRow[], today: IsoDate): OverdueResult {
   let periodDate = today;
   let dueDate = dueDateInPeriod(definition, periodDate);
@@ -342,21 +367,15 @@ export function checkOverdue(definition: AlertDefinition, rows: readonly Receiva
   }
   const key = periodKey(definition.period, periodDate);
   if (definition.lastAlertedPeriod === key) return { status: "already-alerted", periodKey: key, dueDate };
-  const inPeriod = rows.filter(
-    (r) =>
-      r.counterparty === definition.counterparty &&
-      r.itemSubtype === definition.itemSubtype &&
-      r.dueDate !== null &&
-      periodKey(definition.period, r.dueDate) === key,
-  );
+  const inPeriod = rows.filter((r) => isSameItem(r, definition) && r.dueDate !== null && periodKey(definition.period, r.dueDate) === key);
   const unpaid = inPeriod.find((r) => !r.paid) ?? null;
   if (inPeriod.length > 0 && !unpaid) return { status: "paid", periodKey: key, dueDate, row: inPeriod[0]! };
   return { status: "overdue", periodKey: key, dueDate, row: unpaid, daysOverdue: daysBetween(dueDate, today) };
 }
 
 // A proposal the owner dismissed: a row of "Upozornění" with "Stav" = "zamítnuto" (ADR-0012). It
-// keeps the item (tenant and type) from being proposed again; the daily check never sees it.
-export type RejectedProposal = { rowNumber: number; counterparty: string; itemSubtype: string };
+// keeps the item (tenant, type and properties) from being proposed again; the daily check never sees it.
+export type RejectedProposal = { rowNumber: number; counterparty: string; itemSubtype: string; property: string };
 
 // Whether a "Stav" cell marks a dismissed proposal.
 export function isRejectedState(value: unknown): boolean {
@@ -374,13 +393,15 @@ export function readDefinitions(
   if (!lookup.ok) return lookup;
   const c = lookup.columns;
   const stateIndex = headerRow.map(normalizeHeader).indexOf(ALERTS.optionalHeaders.state);
+  const propertyIndex = findOptionalColumn(headerRow, ALERTS.optionalHeaders.property);
   const definitions: (AlertDefinition & { rowNumber: number })[] = [];
   const rejected: RejectedProposal[] = [];
   dataRows.forEach((row, i) => {
     const rowNumber = ALERTS.headerRowNumber + 1 + i;
     const counterparty = normalizeHeader(row[c.counterparty.index]);
+    const property = propertyIndex === null ? "" : normalizeHeader(row[propertyIndex]);
     if (stateIndex !== -1 && isRejectedState(row[stateIndex])) {
-      if (counterparty) rejected.push({ rowNumber, counterparty, itemSubtype: normalizeHeader(row[c.itemSubtype.index]) });
+      if (counterparty) rejected.push({ rowNumber, counterparty, itemSubtype: normalizeHeader(row[c.itemSubtype.index]), property });
       return;
     }
     const period = periodFromText(row[c.period.index]);
@@ -392,6 +413,7 @@ export function readDefinitions(
       counterparty,
       tenantEmail: normalizeHeader(row[c.tenantEmail.index]),
       itemSubtype: normalizeHeader(row[c.itemSubtype.index]),
+      property,
       amount: parseAmount(row[c.amount.index]),
       period,
       dueDay,
@@ -434,17 +456,21 @@ export function definitionToRow(d: AlertDefinition): (string | number)[] {
 }
 
 // The header row of a new "Upozornění" sheet: the required columns, then the optional ones.
-export const ALERT_HEADER_ROW = [...ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]), ALERTS.optionalHeaders.state];
+export const ALERT_HEADER_ROW: string[] = [...ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]), ...Object.values(ALERTS.optionalHeaders)];
 
 // One definition as a row for an "Upozornění" sheet with the given header row: each value under its
 // own header, so a sheet whose columns the owner moved or added later (e.g. "E-mail nájemce" at the
-// end) gets every value in the right column. Null when the sheet lacks a column.
+// end) gets every value in the right column. The properties go into their column if the sheet has
+// it. Null when the sheet lacks a required column.
 export function definitionToSheetRow(headerRow: readonly unknown[], d: AlertDefinition): (string | number)[] | null {
   const lookup = findColumns(headerRow, ALERTS.headers);
   if (!lookup.ok) return null;
   const values = definitionToRow(d);
-  const row: (string | number)[] = Array.from({ length: Math.max(...ALERT_COLUMN_ORDER.map((k) => lookup.columns[k].number)) }, () => "");
+  const property = findOptionalColumn(headerRow, ALERTS.optionalHeaders.property);
+  const width = Math.max(...ALERT_COLUMN_ORDER.map((k) => lookup.columns[k].number), property === null ? 0 : property + 1);
+  const row: (string | number)[] = Array.from({ length: width }, () => "");
   ALERT_COLUMN_ORDER.forEach((key, i) => (row[lookup.columns[key].index] = values[i]!));
+  if (property !== null) row[property] = d.property;
   return row;
 }
 
@@ -466,6 +492,7 @@ export type DefinitionInput = {
   counterparty: string;
   tenantEmail: string;
   itemSubtype: string;
+  property: string;
   amount: string;
   period: Period;
   dueDay: string;
@@ -495,17 +522,18 @@ function wholeNumber(text: string, range: { min: number; max: number }): number 
 
 // Checks a definition the owner entered, in the app's form or in a proposal: required fields,
 // numbers in range, the e-mail address, the period key matching the repetition, and no second
-// definition for the same tenant and type among `existing` (except the row being edited). An
+// definition for the same item (tenant, type and properties) among `existing` (except the row being edited). An
 // existing entry marked `rejected` is a dismissed proposal (ADR-0012): it blocks the item too.
 export function parseDefinitionInput(
   input: DefinitionInput,
-  existing: readonly (Pick<AlertDefinition, "counterparty" | "itemSubtype"> & { rowNumber: number; rejected?: boolean })[] = [],
+  existing: readonly (ItemIdentity & { rowNumber: number; rejected?: boolean })[] = [],
   ownRowNumber: number | null = null,
 ): { ok: true; definition: AlertDefinition } | { ok: false; errors: Partial<Record<keyof DefinitionInput, DefinitionError>> } {
   const errors: Partial<Record<keyof DefinitionInput, DefinitionError>> = {};
   const counterparty = normalizeHeader(input.counterparty);
   const tenantEmail = normalizeHeader(input.tenantEmail);
   const itemSubtype = normalizeHeader(input.itemSubtype);
+  const property = normalizeHeader(input.property);
   const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
   const dueDay = wholeNumber(input.dueDay, DUE_DAY_RANGE);
   const dueMonth = input.period === "monthly" ? null : wholeNumber(input.dueMonth, DUE_MONTH_RANGE);
@@ -519,9 +547,9 @@ export function parseDefinitionInput(
   if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", ...DUE_MONTH_RANGE };
   if (graceDays === null) errors.graceDays = { code: "number", ...GRACE_DAYS_RANGE };
   if (lastAlertedPeriod && !isPeriodKey(input.period, lastAlertedPeriod)) errors.lastAlertedPeriod = { code: "period-format", period: input.period };
-  const duplicate = existing.find((d) => d.counterparty === counterparty && d.itemSubtype === itemSubtype && d.rowNumber !== ownRowNumber);
+  const duplicate = existing.find((d) => isSameItem(d, { counterparty, itemSubtype, property }) && d.rowNumber !== ownRowNumber);
   if (counterparty && itemSubtype && duplicate) {
-    errors.counterparty = { code: duplicate.rejected ? "rejected" : "duplicate", tenant: counterparty, type: itemSubtype };
+    errors.counterparty = { code: duplicate.rejected ? "rejected" : "duplicate", tenant: counterparty, type: itemLabel({ itemSubtype, property }) };
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return {
@@ -531,6 +559,7 @@ export function parseDefinitionInput(
       counterparty,
       tenantEmail,
       itemSubtype,
+      property,
       amount,
       period: input.period,
       dueDay: dueDay!,

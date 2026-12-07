@@ -15,6 +15,7 @@ import {
   finalDependentRanges,
   findAlertColumns,
   findColumns,
+  findOptionalColumn,
   itemRowValues,
   normalizeHeader,
   readItems,
@@ -90,11 +91,20 @@ export async function loadTemplateLists(withToken: Call, spreadsheetId: string):
 // Whether a template has alert values to store, so the sheet needs the alert columns.
 const hasAlertValues = (t: Template) => t.alert !== "undecided" || t.tenantEmail !== "" || t.lastAlertedPeriod !== "";
 
-// Adds the alert columns a sheet made before ADR-0014 lacks, at the end of its header row, when the
-// template has alert values to store. Returns the header row to write with.
-async function withAlertColumns(withToken: Call, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
-  const { missingHeaders } = findAlertColumns(header);
-  if (header.length === 0 || missingHeaders.length === 0 || !hasAlertValues(template)) return header;
+// The optional columns a sheet made earlier lacks and the template needs: the alert columns
+// (ADR-0014) when it has alert values, the property column (ADR-0015) when it has properties.
+function missingColumnsFor(header: string[], template: Template): string[] {
+  const missing: string[] = [];
+  if (template.property !== "" && findOptionalColumn(header, TEMPLATES.optionalHeaders.property) === null) missing.push(TEMPLATES.optionalHeaders.property);
+  if (hasAlertValues(template)) missing.push(...findAlertColumns(header).missingHeaders);
+  return missing;
+}
+
+// Adds the optional columns the template needs and the sheet lacks at the end of its header row.
+// Returns the header row to write with.
+async function withNeededColumns(withToken: Call, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
+  const missingHeaders = missingColumnsFor(header, template);
+  if (header.length === 0 || missingHeaders.length === 0) return header;
   let width = header.length;
   while (width > 0 && normalizeHeader(header[width - 1]) === "") width--;
   const start = `${columnNumberToLetter(width + 1)}${TEMPLATES.headerRowNumber}`;
@@ -105,7 +115,7 @@ async function withAlertColumns(withToken: Call, spreadsheetId: string, header: 
 // Adds a template, creating the sheet with its header row first if needed (`header` empty). Returns
 // the header row the sheet has afterwards.
 export async function saveTemplate(withToken: Call, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
-  header = await withAlertColumns(withToken, spreadsheetId, header, template);
+  header = await withNeededColumns(withToken, spreadsheetId, header, template);
   if (header.length === 0) {
     await withToken((t) =>
       batchUpdate(t, spreadsheetId, [
@@ -133,21 +143,24 @@ async function assertSameTemplate(withToken: Call, spreadsheetId: string, header
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, range));
   const row = values[0] ?? [];
   const c = lookup.columns;
+  const property = findOptionalColumn(header, TEMPLATES.optionalHeaders.property);
   const same =
     normalizeHeader(row[c.itemType.index]) === template.itemType &&
     normalizeHeader(row[c.counterparty.index]) === template.counterparty &&
-    normalizeHeader(row[c.itemSubtype.index]) === template.itemSubtype;
+    normalizeHeader(row[c.itemSubtype.index]) === template.itemSubtype &&
+    (property === null ? "" : normalizeHeader(row[property])) === template.property;
   if (!same) throw new TemplateMovedError();
   return lookup.columns;
 }
 
 // Rewrites every field of a saved template, column by column (the owner may have reordered them),
-// the alert's columns included. Returns the header row the sheet has afterwards.
+// the alert's and the property columns included. Returns the header row the sheet has afterwards.
 export async function updateTemplate(withToken: Call, spreadsheetId: string, header: string[], original: SavedTemplate, updated: Template): Promise<string[]> {
   const columns = await assertSameTemplate(withToken, spreadsheetId, header, original);
-  header = await withAlertColumns(withToken, spreadsheetId, header, updated);
+  header = await withNeededColumns(withToken, spreadsheetId, header, updated);
   const row = templateToSheetRow(header, updated)!;
-  const indexes = [...Object.values(columns).map((c) => c.index), ...Object.values(findAlertColumns(header).columns)];
+  const property = findOptionalColumn(header, TEMPLATES.optionalHeaders.property);
+  const indexes = [...Object.values(columns).map((c) => c.index), ...Object.values(findAlertColumns(header).columns), ...(property === null ? [] : [property])];
   const cells = indexes.map((index) => ({
     range: a1Range(TEMPLATES.sheetName, `${columnNumberToLetter(index + 1)}${original.rowNumber}`),
     value: row[index]!,

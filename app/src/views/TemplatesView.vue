@@ -13,6 +13,8 @@ import {
   dueThisMonth,
   isAlertable,
   isRecorded,
+  itemLabel,
+  propertiesOf,
   orderTemplates,
   parseAmount,
   parseDate,
@@ -77,8 +79,7 @@ function amountOf(template: SavedTemplate): number | null {
   return template.amount ?? parseAmount(amounts[template.rowNumber] ?? "");
 }
 
-const describe = (template: Template, period: string) =>
-  t("templates.recordedOne", { counterparty: template.counterparty, type: template.itemSubtype, period });
+const describe = (template: Template, period: string) => t("templates.recordedOne", { counterparty: template.counterparty, type: itemLabel(template), period });
 
 // Writes the given schedules' next occurrences, after reading the sheet again: a period recorded
 // meanwhile (in the sheet, or by the daily job) is skipped. `note` is a problem to show afterwards.
@@ -201,19 +202,28 @@ watch(
       </button>
     </div>
 
-    <TemplateForm v-if="adding" :lists="lists" :existing="saved?.templates ?? []" :busy="busy" @save="onSave" @cancel="adding = false" />
+    <TemplateForm
+      v-if="adding"
+      :lists="lists"
+      :properties="propertiesOf(recorded)"
+      :existing="saved?.templates ?? []"
+      :busy="busy"
+      @save="onSave"
+      @cancel="adding = false"
+    />
     <TemplateForm
       v-if="editing"
       :key="editing.rowNumber"
       :template="editing"
       :lists="lists"
+      :properties="propertiesOf(recorded)"
       :existing="saved?.templates ?? []"
       :busy="busy"
       @save="onSave"
       @cancel="editing = null"
     />
     <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
-      <p>{{ t("templates.confirmDelete", { counterparty: confirmDelete.counterparty, type: confirmDelete.itemSubtype }) }}</p>
+      <p>{{ t("templates.confirmDelete", { counterparty: confirmDelete.counterparty, type: itemLabel(confirmDelete) }) }}</p>
       <p class="actions">
         <button type="button" class="danger" :disabled="busy" @click="doDelete">{{ t("list.delete") }}</button>
         <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
@@ -251,7 +261,7 @@ watch(
               <td>
                 <strong>{{ s.template.counterparty }}</strong>
                 <br />
-                <small>{{ s.template.itemType }} · {{ s.template.itemSubtype }} → {{ s.template.transactionType || s.template.documentType }}</small>
+                <small>{{ s.template.itemType }} · {{ itemLabel(s.template) }} → {{ s.template.transactionType || s.template.documentType }}</small>
                 <template v-if="isAlertable(s.template) && s.template.alert !== 'undecided'">
                   <br />
                   <small :class="s.template.alert === 'on' ? 'ok' : 'missing'">{{

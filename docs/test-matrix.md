@@ -23,7 +23,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | — | — | ✅ 1 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
-| [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 2 | — |
+| [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 3 | — |
 | [SCN-PAGINATION](business-logic.md#scn-pagination-pages-of-a-list): Pages of a list | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
@@ -112,6 +112,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [column filters](../app/src/columnFilters.test.ts#L16) (`app/src/columnFilters.test.ts`)
 - End-to-end: [a list of the Seznamy page is filtered by choosing an item](../e2e/columnFilters.spec.ts#L19) (`e2e/columnFilters.spec.ts`)
 - End-to-end: [filters are chips, removed one by one and remembered after a reload](../e2e/columnFilters.spec.ts#L38) (`e2e/columnFilters.spec.ts`)
+- End-to-end: [a due date column is matched exactly by a text or by a range of dates](../e2e/columnFilters.spec.ts#L61) (`e2e/columnFilters.spec.ts`)
 
 ### SCN-PAGINATION: Pages of a list
 
@@ -137,7 +138,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-DUE-EXCEPTION: Approved due dates that are not dates
 
 - Unit: [due date exceptions](../packages/rules/src/validation.test.ts#L96) (`packages/rules/src/validation.test.ts`)
-- End-to-end: [a due date that is not a date can be approved for its document](../e2e/columnFilters.spec.ts#L61) (`e2e/columnFilters.spec.ts`)
+- End-to-end: [a due date that is not a date can be approved for its document](../e2e/columnFilters.spec.ts#L74) (`e2e/columnFilters.spec.ts`)
 
 ### SCN-ADD-ROW: Add a row
 

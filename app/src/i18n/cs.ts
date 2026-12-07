@@ -323,6 +323,7 @@ export default {
     pick: "vyberte sloupec",
     applied: "Použité filtry",
     remove: "Zrušit filtr {column}",
+    textValue: "Nebo textová hodnota",
     chipText: "{column} obsahuje „{text}“",
     clear: "Zrušit filtry",
     enter: "Použije se po stisknutí Enter.",

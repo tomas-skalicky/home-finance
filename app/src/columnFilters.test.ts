@@ -43,6 +43,14 @@ describe("column filters", () => {
     expect(["01.01.2026", "02.01.2026", "31. 1. 2026", "01.02.2026"].map((d) => matchesFilter(d, range))).toEqual([false, true, true, false]);
   });
 
+  it("keeps a due date column with texts a date: exact takes a text, a range only dates", () => {
+    expect(describeColumn("Datum splatnosti", ["02.01.2026", "suma", "-", "suma"])).toMatchObject({ kind: "date", options: ["-", "suma"] });
+    const exact = { kind: "date", exact: true, from: "suma", to: "" } as const;
+    expect(["suma", "-", "02.01.2026"].map((d) => matchesFilter(d, exact))).toEqual([true, false, false]);
+    const range = { kind: "date", exact: false, from: "2026-01-01", to: "" } as const;
+    expect(["suma", "02.01.2026"].map((d) => matchesFilter(d, range))).toEqual([false, true]);
+  });
+
   it("matches a chosen value whole and a typed text anywhere", () => {
     expect(matchesFilter("Nájemné za garáž", { kind: "value", value: "Nájemné" })).toBe(false);
     expect(matchesFilter("Nájemné za garáž", { kind: "text", text: "GARÁŽ" })).toBe(true);

@@ -37,7 +37,10 @@ function draftOf(key: string): Draft {
 }
 
 function applyBounds(key: string, kind: "date" | "number") {
-  const { exact, from, to } = draftOf(key);
+  const draft = draftOf(key);
+  // A range takes dates only: a text chosen for the exact match is dropped.
+  if (kind === "date" && !draft.exact && parseDate(draft.from) === null) draft.from = "";
+  const { exact, from, to } = draft;
   set(key, from.trim() || (!exact && to.trim()) ? { kind, exact, from, to } : null);
 }
 const invalid = (text: string) => text.trim() !== "" && parseNumber(text) === null;
@@ -134,6 +137,16 @@ function clear() {
               :aria-invalid="column.kind === 'number' && invalid(draftOf(column.key).to) ? 'true' : undefined"
               @input="applyBounds(column.key, column.kind)"
             />
+            <select
+              v-if="column.kind === 'date' && draftOf(column.key).exact && column.options.length > 0"
+              v-model="draftOf(column.key).from"
+              :aria-label="t('filters.textValue')"
+              @change="applyBounds(column.key, column.kind)"
+            >
+              <!-- A date picked above selects no text here. -->
+              <option value="">{{ t("filters.textValue") }}</option>
+              <option v-for="option in column.options" :key="option" :value="option">{{ option }}</option>
+            </select>
           </fieldset>
         </div>
       </template>

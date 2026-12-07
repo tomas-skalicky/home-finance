@@ -48,3 +48,15 @@ export function findColumns<K extends string>(headerRow: readonly unknown[], hea
   }
   return missingHeaders.length > 0 ? { ok: false, missingHeaders } : { ok: true, columns };
 }
+
+// Headers of columns that show the result of a check rather than part of the entry, such as
+// "Stav dokladu", "Kontrola" or "Chyba". The row form leaves them out (SCN-ADD-ROW), unless the
+// sheet gives the column a dropdown: then the owner picks the value ("Stav": platná / ukončená).
+const CHECK_WORDS = ["stav", "stavu", "status", "check", "kontrola", "kontroly", "kontrolu", "chyba", "chyby", "ověření", "overenie"];
+
+export function isCheckHeader(header: unknown): boolean {
+  const words = normalizeHeader(header)
+    .toLocaleLowerCase("cs")
+    .split(/[^\p{L}\p{N}]+/u);
+  return words.some((word) => CHECK_WORDS.includes(word));
+}

@@ -25,7 +25,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-PAGINATION](business-logic.md#scn-pagination-pages-of-a-list): Pages of a list | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
-| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 3 | — | ✅ 3 | ✅ |
+| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 5 | ✅ |
 | [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 3 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
@@ -115,12 +115,16 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-ADD-ROW: Add a row
 
+- Unit: [fieldWidth](../app/src/fieldWidths.test.ts#L5) (`app/src/fieldWidths.test.ts`)
+- Unit: [isCheckHeader](../packages/rules/src/columns.test.ts#L57) (`packages/rules/src/columns.test.ts`)
 - Unit: [incomeExpensesChanges](../packages/rules/src/dependentFields.test.ts#L6) (`packages/rules/src/dependentFields.test.ts`)
 - Unit: [receivablesPayablesChanges](../packages/rules/src/dependentFields.test.ts#L46) (`packages/rules/src/dependentFields.test.ts`)
 - Unit: [finalDependentRanges](../packages/rules/src/dependentFields.test.ts#L71) (`packages/rules/src/dependentFields.test.ts`)
 - End-to-end: [adds an expense through the whole dropdown chain](../e2e/addRow.spec.ts#L11) (`e2e/addRow.spec.ts`)
 - End-to-end: [changing the document type resets the dependent choices](../e2e/addRow.spec.ts#L40) (`e2e/addRow.spec.ts`)
 - End-to-end: [refuses to save without the required choices](../e2e/addRow.spec.ts#L54) (`e2e/addRow.spec.ts`)
+- End-to-end: [the row form lists only the columns of the entry](../e2e/rowFormFields.spec.ts#L22) (`e2e/rowFormFields.spec.ts`)
+- End-to-end: [the row form sizes each field by its column](../e2e/rowFormFields.spec.ts#L46) (`e2e/rowFormFields.spec.ts`)
 
 ### SCN-EDIT-ROW: Edit a row
 

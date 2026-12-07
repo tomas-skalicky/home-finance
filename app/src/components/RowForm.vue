@@ -8,10 +8,22 @@
 // rules (`sheet` null) has only such dropdowns and free text. "Zopakovat" (`repeat`) opens the add
 // form prefilled from another row (repeatRowValues), with the dropdown chain built as when editing;
 // `prefill` does the same with values from elsewhere ("Uhrazeno": the payment of a receivable).
-import { DEPENDENT_SHEETS, type DependentChange, type DependentSheet, columnNumberToLetter, finalDependentRanges, findColumns } from "@home-finance/rules";
+// The form shows only the columns of the entry: none without a header, none with the result of a
+// check ("Stav dokladu", isCheckHeader). A new row leaves those empty; editing never writes them.
+// Each field is as wide as the values its column holds (fieldWidth): dates short, notes long.
+import {
+  DEPENDENT_SHEETS,
+  type DependentChange,
+  type DependentSheet,
+  columnNumberToLetter,
+  finalDependentRanges,
+  findColumns,
+  isCheckHeader,
+} from "@home-finance/rules";
 import { computed, onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { a1Range, appendRow, batchUpdate, getRangeLists, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
+import { fieldWidth } from "../fieldWidths";
 import { useSession } from "../session";
 
 export type EditTarget = { rowNumber: number; values: string[]; formulas: boolean[] };
@@ -24,7 +36,10 @@ const props = defineProps<{
   sheet: DependentSheet | null;
   sheetName: string;
   headerRowNumber: number;
+  // The header texts as in the sheet, normalized; "" for a column without a header.
   headers: string[];
+  // The sheet's rows, for the width of each field.
+  samples?: string[][];
   edit?: EditTarget | null;
   repeat?: RepeatSource | null;
   prefill?: Prefill | null;
@@ -61,6 +76,31 @@ const ready = ref(false);
 const conflict = ref<string | null>(null);
 
 const rootIndex = computed(() => columns[rootKey]?.index ?? -1);
+
+// Columns that belong to the entry. A check column with a dropdown of the sheet is the owner's choice.
+function isShown(index: number): boolean {
+  const header = props.headers[index] ?? "";
+  if (header === "") return false;
+  return !isCheckHeader(header) || keyByIndex.has(index) || sheetChoices[index] !== undefined;
+}
+const shown = computed(() => props.headers.map((_, index) => index).filter(isShown));
+
+function choicesOf(index: number): string[] | null {
+  const key = keyByIndex.get(index);
+  const ruleChoices = key === undefined ? undefined : options[key];
+  if (Array.isArray(ruleChoices)) return ruleChoices;
+  if (key !== undefined && ruleChoices === "blocked") return [];
+  return sheetChoices[index] ?? null;
+}
+
+// Width in characters, from the column's values in the sheet, the current value and the choices.
+const widths = computed(() =>
+  props.headers.map((header, index) => {
+    const choices = choicesOf(index);
+    const texts = [...(props.samples ?? []).map((row) => row[index] ?? ""), values[index] ?? "", ...(choices ?? [])];
+    return fieldWidth(texts, header, choices === null || isFormula(index) ? "text" : "select");
+  }),
+);
 
 function valueOf(key: string): string {
   const column = columns[key];
@@ -189,6 +229,8 @@ function save() {
   const edit = props.edit;
   void run(async () => {
     let rowNumber: number;
+    // In a new row, the columns the form does not show stay empty; editing leaves them as they are.
+    const written = values.map((v, index) => (edit || isShown(index) ? v.trim() : ""));
     if (edit) {
       // The row must still hold what the user opened; otherwise it may be another row by now.
       const range = a1Range(sheetName, `A${edit.rowNumber}:ZZ${edit.rowNumber}`);
@@ -204,15 +246,7 @@ function save() {
       await withToken((token) => updateCells(token, id, cells));
       rowNumber = edit.rowNumber;
     } else {
-      rowNumber = await withToken((token) =>
-        appendRow(
-          token,
-          id,
-          sheetName,
-          headerRowNumber,
-          values.map((v) => v.trim()),
-        ),
-      );
+      rowNumber = await withToken((token) => appendRow(token, id, sheetName, headerRowNumber, written));
     }
     const byKey = Object.fromEntries(Object.keys(columns).map((key) => [key, valueOf(key)]));
     const ranges = rules ? finalDependentRanges(changesFor, rootKey, byKey) : {};
@@ -231,11 +265,7 @@ function save() {
         },
       }));
     if (requests.length > 0) await withToken((token) => batchUpdate(token, id, requests));
-    emit(
-      "saved",
-      rowNumber,
-      values.map((v) => v.trim()),
-    );
+    emit("saved", rowNumber, written);
   });
 }
 </script>
@@ -250,9 +280,9 @@ function save() {
     <p v-if="repeat" class="hint">{{ t("form.repeatHint") }}</p>
     <p v-if="prefill" class="hint">{{ prefill.hint }}</p>
     <p v-if="!lookup.ok" class="error" role="alert">{{ t("list.missingHeaders", { sheet: sheetName, headers: lookup.missingHeaders.join(", ") }) }}</p>
-    <div v-else-if="ready" class="fields">
-      <label v-for="(header, index) in headers" :key="index">
-        <span>{{ header }}</span>
+    <div v-else-if="ready" class="fields sized">
+      <label v-for="index in shown" :key="index" :style="{ '--field-ch': widths[index] }">
+        <span>{{ headers[index] }}</span>
         <input v-if="isFormula(index)" :value="values[index]" type="text" disabled :title="t('form.formula')" />
         <template v-else-if="keyByIndex.has(index) && options[keyByIndex.get(index)!] !== 'free'">
           <select

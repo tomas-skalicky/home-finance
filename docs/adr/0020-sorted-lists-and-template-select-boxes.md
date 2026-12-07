@@ -1,4 +1,4 @@
-# ADR-0019: Lists in "Seznamy" are kept sorted; the template form chooses from them
+# ADR-0020: Lists in "Seznamy" are kept sorted; the template form chooses from them
 
 - **Status:** Accepted
 - **Date:** 2026-12-07

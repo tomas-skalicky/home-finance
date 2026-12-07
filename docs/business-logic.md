@@ -201,7 +201,7 @@ This one rule decides:
 - whether "Uložit jako šablonu" or the template form would make a second template of an item (SCN-TEMPLATE-SAVE),
 - which rows an alert checks, which series are proposed and which item a rejection blocks (SCN-OVERDUE-CHECK, SCN-ALERT-PROPOSE, SCN-ALERT-REJECT); an alert has no item type, as it is always a receivable.
 
-"Týkající se těchto nemovitostí" is optional in each of "Pohledávky a závazky", "Opakované položky" and "Upozornění": without it every row has no property, as before. A new "Opakované položky" has it after "Odběratel / Dodavatel", a new "Upozornění" at the end. An older sheet gets it at the end of its header row when a template or rejection with properties is saved. The template form offers the properties used in "Pohledávky a závazky" in a select box ([ADR-0019](adr/0019-sorted-lists-and-template-select-boxes.md)); the alert form offers them and takes free text. Messages name the properties after the type: "Šablona pro Nájemce A (Nájemné, Byt B) …", and so do the e-mails of SCN-OVERDUE-NOTIFY.
+"Týkající se těchto nemovitostí" is optional in each of "Pohledávky a závazky", "Opakované položky" and "Upozornění": without it every row has no property, as before. A new "Opakované položky" has it after "Odběratel / Dodavatel", a new "Upozornění" at the end. An older sheet gets it at the end of its header row when a template or rejection with properties is saved. The template form offers the properties used in "Pohledávky a závazky" in a select box ([ADR-0020](adr/0020-sorted-lists-and-template-select-boxes.md)); the alert form offers them and takes free text. Messages name the properties after the type: "Šablona pro Nájemce A (Nájemné, Byt B) …", and so do the e-mails of SCN-OVERDUE-NOTIFY.
 
 A template saved before the column existed has no properties. Once the owner fills the column in "Pohledávky a závazky", such a template no longer matches its rows until its properties are filled in too. Code: [`isSameItem`, `itemLabel`](../packages/rules/src/alerts.ts), [`isOccurrence`](../packages/rules/src/templates.ts).
 
@@ -217,7 +217,7 @@ A template saved before the column existed has no properties. Once the owner fil
 | Druh dokladu | "Příjem" for a receivable, "Výdaj" for a liability |
 | Daňový / Nedaňový, Popis transakce | The first tax category of that document type whose list of transaction types holds the row's type ("Nájemné" → PD / Nájemné); empty otherwise |
 
-The form chooses from select boxes ([ADR-0019](adr/0019-sorted-lists-and-template-select-boxes.md)):
+The form chooses from select boxes ([ADR-0020](adr/0020-sorted-lists-and-template-select-boxes.md)):
 
 | Field | Choices |
 |---|---|
@@ -348,10 +348,10 @@ The year is picked from the years that have rows, the newest first. Each row cou
 
 The columns are found by header text, as elsewhere: the date is "Datum" or the first header starting with "Datum" (as "Uhrazeno" writes it), the property the first header with "nemovit" or "nehnuteľ" ("Nemovitost", "Týkající se těchto nemovitostí"). Without a property column every row is in one total, and the page says so; rows with an empty property are listed as "Bez nemovitosti". A cell naming several properties is its own group: the app does not split amounts between properties.
 
-The amount is in one of two layouts ([ADR-0017](adr/0017-tax-overview-split-amount-columns.md)):
+The amount is in one of two layouts ([ADR-0017](adr/0017-tax-overview-split-amount-columns.md), [ADR-0019](adr/0019-tax-overview-group-labels-in-any-row-above-the-header.md)):
 
 - **One amount column**: the first header with "částka", "suma" or "Kč" ("Částka" in the demo), for every row.
-- **Income and expense groups**: the row above the header row labels the amount columns "Příjem" and "Výdaj" (merged cells: a label holds up to the next one), each group with "Zdanitelná částka", "Nezdanitelná částka" and "Dohromady". PD and PN rows read the "Příjem" group, VD, VN and VDZ rows the "Výdaj" group. In the group the first non-zero amount counts: "Dohromady", then the amount matching the category ("Nezdanitelná částka" for PN and VN, "Zdanitelná částka" for the others), then the other one. An amount header with "příjem" or "výdaj" in its own text ("Částka příjmu") needs no label above it.
+- **Income and expense groups**: a row above the header row labels the amount columns "Příjem" and "Výdaj" (merged cells: a label holds up to the next non-empty cell), each group with "Zdanitelná částka", "Nezdanitelná částka" and "Dohromady". PD and PN rows read the "Příjem" group, VD, VN and VDZ rows the "Výdaj" group. In the group the first non-zero amount counts: "Dohromady", then the amount matching the category ("Nezdanitelná částka" for PN and VN, "Zdanitelná částka" for the others), then the other one. An amount header with "příjem" or "výdaj" in its own text ("Částka příjmu") needs no label above it. The labels may be in any row above the header, not only the one directly above: on the owner's sheet they are in row 1, and row 2 holds the sums of the groups. A column takes its group from the nearest row upwards that labels it; numbers, empty cells, other texts ("Základ daně", "Kontrola") and a title naming both ("Příjmy a výdaje") label nothing.
 
 Expenses may be written positive or negative: when most expense amounts are negative, all expense amounts are turned around, so an expense (depreciation too) always adds to the expenses and a refund written the other way takes from them. Without the date or "Daňový / Nedaňový" column, without an amount column, or with repeated amount headers but no "Příjem" / "Výdaj" labels, the page names the missing ones.
 
@@ -410,7 +410,7 @@ Only the cells of the chosen range change; the other lists, even in the same row
 
 ### SCN-LISTS-SORTED: Lists in alphabetical order
 
-Every list in "Seznamy" is in ascending alphabetical order, so every dropdown that uses it is too ([ADR-0019](adr/0019-sorted-lists-and-template-select-boxes.md)). The order is Czech: case is ignored, "č" comes after "c" and "ch" after "h", and numbers count by value ("Byt 2" before "Byt 10").
+Every list in "Seznamy" is in ascending alphabetical order, so every dropdown that uses it is too ([ADR-0020](adr/0020-sorted-lists-and-template-select-boxes.md)). The order is Czech: case is ignored, "č" comes after "c" and "ch" after "h", and numbers count by value ("Byt 2" before "Byt 10").
 
 Adding or renaming an item writes the whole list back into its range in that order: the items from the range's first cell, the empty cells after them. So an added "Kauce" lands before "Nájemné", and a list typed unsorted into the sheet is sorted with the next change from the app. The range grows only when no empty cell is left in it. Deleting keeps the order. Edits typed straight into "Seznamy" are not sorted until then. A list whose cells hold formulas (e.g. `=CONCAT(B2; " – "; C2)`, a type and a name joined) is only shown, with "Tento seznam počítají vzorce v listu „Seznamy“…": writing it would replace the formulas with text, so the owner sorts and edits its source columns in the sheet. The demo spreadsheet's lists are sorted. Code: [`sortListItems`](../packages/rules/src/lists.ts), [`views/ListsView.vue`](../app/src/views/ListsView.vue).
 

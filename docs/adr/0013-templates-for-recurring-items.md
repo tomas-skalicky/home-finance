@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-07
 - **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md) and [ADR-0010](0010-tenant-emails-in-alert-definitions.md): a receivable that is entered on time can no longer cause a false overdue alert, and the template is to become the one place that describes a recurring item
-- **Amended by:** [ADR-0014](0014-overdue-alert-as-a-template-flag.md): carries out section 6, the alert columns of the template. [ADR-0019](0019-sorted-lists-and-template-select-boxes.md): the template form chooses the item, due day and tax category from select boxes
+- **Amended by:** [ADR-0014](0014-overdue-alert-as-a-template-flag.md): carries out section 6, the alert columns of the template. [ADR-0020](0020-sorted-lists-and-template-select-boxes.md): the template form chooses the item, due day and tax category from select boxes
 
 ## Context
 

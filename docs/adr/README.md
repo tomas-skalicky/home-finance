@@ -14,10 +14,11 @@
 | [0010](0010-tenant-emails-in-alert-definitions.md) | Tenants' e-mail addresses in the alert definitions | Accepted; amended by 0013 and 0014 (the address is a template column) |
 | [0011](0011-linting-and-formatting.md) | Linting with ESLint, formatting with Prettier | Accepted |
 | [0012](0012-rejected-alert-proposals.md) | Rejected alert proposals in the alert definitions sheet | Accepted; amended by 0014 ("Upozornění" keeps only rejections) |
-| [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014, item identity amended by 0015, template form by 0019 |
+| [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014, item identity amended by 0015, template form by 0020 |
 | [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted; item identity amended by 0015 |
-| [0015](0015-properties-in-the-item-identity.md) | The properties an item concerns are part of its identity | Accepted; template form amended by 0019 (select boxes) |
+| [0015](0015-properties-in-the-item-identity.md) | The properties an item concerns are part of its identity | Accepted; template form amended by 0020 (select boxes) |
 | [0016](0016-annual-tax-overview.md) | The annual tax overview is computed in the app, from "Příjmy a výdaje" | Accepted; amount columns amended by 0017, depreciation from "Zásoby a majetek" added by 0018 |
-| [0017](0017-tax-overview-split-amount-columns.md) | The tax overview reads income and expense amounts from their own column groups | Accepted; depreciation on another sheet amended by 0018 |
+| [0017](0017-tax-overview-split-amount-columns.md) | The tax overview reads income and expense amounts from their own column groups | Accepted; depreciation on another sheet amended by 0018, place of the group labels by 0019 |
 | [0018](0018-tax-overview-depreciation-from-assets.md) | The tax overview also counts the depreciation of "Zásoby a majetek" | Accepted |
-| [0019](0019-sorted-lists-and-template-select-boxes.md) | Lists in "Seznamy" are kept sorted; the template form chooses from them | Accepted |
+| [0019](0019-tax-overview-group-labels-in-any-row-above-the-header.md) | The tax overview finds the group labels in any row above the header row | Accepted |
+| [0020](0020-sorted-lists-and-template-select-boxes.md) | Lists in "Seznamy" are kept sorted; the template form chooses from them | Accepted |

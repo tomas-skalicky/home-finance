@@ -1019,21 +1019,6 @@ table.sheet td.row-num {
   width: 1%;
 }
 
-table.sheet td.issues {
-  white-space: normal;
-}
-
-table.sheet td.issues ul {
-  margin: 0;
-  padding-left: var(--sp-4);
-  min-width: 16rem;
-  color: var(--danger);
-}
-
-table.sheet td.issues .ok {
-  font-weight: 700;
-}
-
 table.sheet th.row-actions,
 table.sheet td.row-actions {
   width: 1%;
@@ -1362,6 +1347,10 @@ form.rename small {
 }
 
 /* ---------- Column filters ---------- */
+
+.issues {
+  color: var(--danger);
+}
 
 .filters {
   margin-bottom: var(--sp-4);

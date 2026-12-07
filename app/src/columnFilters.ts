@@ -5,6 +5,9 @@ import { parseAmount, parseDate } from "@home-finance/rules";
 // Up to this many distinct values a column is filtered by choosing one of them.
 export const MAX_CHOICES = 100;
 
+// Document numbers, symbols and notes are searched as text (applied with Enter), whatever they hold.
+const TEXT_COLUMNS = ["Interní číslo dokladu", "Externí číslo dokladu", "Variabilní symbol", "Poznámka", "Poznámky"];
+
 export type ColumnKind = "date" | "number" | "choice" | "text";
 export type FilterColumn = { key: number; label: string; kind: ColumnKind; options: string[] };
 export type ColumnFilter =
@@ -24,7 +27,8 @@ export function tableWidth(headers: readonly string[], rows: readonly (readonly 
   return end === -1 ? headers.length : end;
 }
 
-export function describeColumn(key: number, label: string, cells: readonly string[]): FilterColumn {
+export function describeColumn(key: number, label: string, cells: readonly string[], header = label): FilterColumn {
+  if (TEXT_COLUMNS.includes(header)) return { key, label, kind: "text", options: [] };
   const filled = cells.map((cell) => cell.trim()).filter((cell) => cell !== "");
   const all = (test: (cell: string) => unknown) => filled.length > 0 && filled.every((cell) => test(cell) !== null);
   if (all(parseDate)) return { key, label, kind: "date", options: [] };

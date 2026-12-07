@@ -35,18 +35,15 @@ const cells = ref<string[]>([]);
 const computedList = ref(false);
 const items = computed<Item[]>(() => cells.value.flatMap((value, i) => (value.trim() === "" ? [] : [{ rowNumber: (chosen.value?.firstRow ?? 0) + i, value }])));
 const columnFilters = ref<Filters>({});
-// The columns "#" (key -1) and "Položka" (key 0).
-const cellOf = (item: Item, key: number) => (key === -1 ? String(item.rowNumber) : item.value);
-const filterColumns = computed(() =>
-  [-1, 0].map((key) =>
-    describeColumn(
-      key,
-      key === -1 ? "#" : t("lists.item"),
-      items.value.map((item) => cellOf(item, key)),
-    ),
+// Only "Položka" (key 0) has a filter.
+const filterColumns = computed(() => [
+  describeColumn(
+    0,
+    t("lists.item"),
+    items.value.map((item) => item.value),
   ),
-);
-const filtered = computed(() => items.value.filter((item) => matchesFilters(columnFilters.value, (key) => cellOf(item, key))));
+]);
+const filtered = computed(() => items.value.filter((item) => matchesFilters(columnFilters.value, () => item.value)));
 const pagination = usePagination(filtered);
 watch(chosenName, () => (columnFilters.value = {}));
 watch(columnFilters, () => pagination.goLast());

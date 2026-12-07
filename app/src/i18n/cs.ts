@@ -70,8 +70,7 @@ export default {
     ok: "všechny řádky odpovídají pravidlům.",
     problems: "žádný řádek s chybou | {n} řádek s chybou | {n} řádky s chybou | {n} řádků s chybou",
     onlyInvalid: "Jen řádky s chybou",
-    column: "Kontrola",
-    rowOk: "v pořádku",
+    rowIssue: "Řádek {row}: {issue}",
     issue: {
       notAllowed: "{header}: „{value}“ není povolená hodnota (povoleno: {allowed}).",
       missing: "{header}: chybí hodnota.",

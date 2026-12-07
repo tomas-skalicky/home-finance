@@ -95,17 +95,16 @@ const invalidCount = computed(() => [...validation.value.values()].filter((issue
 
 // Columns of the table with a value in some row; empty ones are not shown (SCN-LIST-COLUMNS).
 const shownColumns = computed(() => Array.from({ length: width.value }, (_, c) => c).filter((c) => rows.value.some((row) => row.cells[c]!.trim() !== "")));
-// The "#" column is filtered like any other, under the key -1.
-const cellOf = (row: Row, key: number) => (key === -1 ? String(row.rowNumber) : (row.cells[key] ?? ""));
 const filterColumns = computed(() =>
-  [-1, ...shownColumns.value].map((key) => {
-    const header = key === -1 ? "#" : headers.value[key]!;
+  shownColumns.value.map((key) => {
+    const header = headers.value[key]!;
     // Two columns of one name (income and expense amounts) are told apart by their letter.
     const repeated = shownColumns.value.filter((c) => headers.value[c] === header).length > 1;
     return describeColumn(
       key,
       repeated ? `${header} (${columnNumberToLetter(key + 1)})` : header,
-      rows.value.map((row) => cellOf(row, key)),
+      rows.value.map((row) => row.cells[key]!),
+      header,
     );
   }),
 );
@@ -117,7 +116,7 @@ const filtered = computed(() => {
     (row) =>
       (!onlyInvalid.value || (validation.value.get(row.rowNumber)?.length ?? 0) > 0) &&
       (!needle || shownColumns.value.some((c) => row.cells[c]!.toLocaleLowerCase().includes(needle))) &&
-      matchesFilters(columnFilters.value, (key) => cellOf(row, key)),
+      matchesFilters(columnFilters.value, (key) => row.cells[key] ?? ""),
   );
 });
 const pagination = usePagination(filtered);
@@ -503,6 +502,12 @@ watch(
           <label class="choice"><input v-model="onlyInvalid" type="checkbox" /> {{ t("validation.onlyInvalid") }}</label>
         </template>
       </section>
+      <!-- The reasons, under the checkbox that shows the faulty rows. -->
+      <ul v-if="onlyInvalid" class="issues">
+        <template v-for="row in pagination.visible.value" :key="row.rowNumber">
+          <li v-for="(issue, i) in validation.get(row.rowNumber)" :key="i">{{ t("validation.rowIssue", { row: row.rowNumber, issue: issueText(issue) }) }}</li>
+        </template>
+      </ul>
       <ColumnFilters v-if="rows.length > 0" v-model="columnFilters" :columns="filterColumns" />
       <p class="hint list-count">
         <template v-if="filtering">{{ t("list.shown", { shown: filtered.length, total: rows.length }) }}</template>
@@ -516,7 +521,6 @@ watch(
             <tr>
               <th scope="col">#</th>
               <th v-for="i in shownColumns" :key="i" scope="col" :class="{ num: numericColumns.has(i) }">{{ headers[i] }}</th>
-              <th v-if="sheet" scope="col">{{ t("validation.column") }}</th>
               <th scope="col" class="row-actions">{{ t("list.actions") }}</th>
             </tr>
           </thead>
@@ -524,12 +528,6 @@ watch(
             <tr v-for="row in pagination.visible.value" :key="row.rowNumber" :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0 }">
               <td class="row-num">{{ row.rowNumber }}</td>
               <td v-for="c in shownColumns" :key="c" :class="{ num: numericColumns.has(c) }">{{ row.cells[c] }}</td>
-              <td v-if="sheet" class="issues">
-                <span v-if="(validation.get(row.rowNumber)?.length ?? 0) === 0" class="ok" :aria-label="t('validation.rowOk')">✓</span>
-                <ul v-else>
-                  <li v-for="(issue, i) in validation.get(row.rowNumber)" :key="i">{{ issueText(issue) }}</li>
-                </ul>
-              </td>
               <td class="row-actions">
                 <div>
                   <button type="button" :disabled="busy" @click="startEdit(row)">{{ t("list.edit") }}</button>

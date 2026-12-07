@@ -25,11 +25,12 @@ test("shows that the demo data follows the rules, and reports a faulty row", asy
   await expect(summary).toContainText("1 řádek s chybou");
   await expect(row(page, 5)).toHaveClass(/invalid/);
   // Both the tax category and, under PD, the transaction type are now wrong.
-  await expect(row(page, 5).locator("td.issues li")).toHaveText([
-    "Daňový / Nedaňový: „PD“ není povolená hodnota (povoleno: VD, VN).",
-    "Popis transakce: „Opravy a údržba“ není povolená hodnota (povoleno: Nájemné, Smluvní pokuta, Zálohy na služby).",
-  ]);
   await page.getByLabel("Jen řádky s chybou").check();
+  // Both the tax category and, under PD, the transaction type are now wrong.
+  await expect(page.locator("ul.issues li")).toHaveText([
+    "Řádek 5: Daňový / Nedaňový: „PD“ není povolená hodnota (povoleno: VD, VN).",
+    "Řádek 5: Popis transakce: „Opravy a údržba“ není povolená hodnota (povoleno: Nájemné, Smluvní pokuta, Zálohy na služby).",
+  ]);
   await expect(page.locator("table.sheet tbody tr")).toHaveCount(1);
   await expect(page.getByText("Zobrazeno 1 z 6")).toBeVisible();
 });
@@ -44,7 +45,7 @@ test("checks due dates and amounts of receivables", async ({ page, app, sheets, 
   // Row 7 is on the first page; "Jen řádky s chybou" brings it to the only page.
   await expect(row(page, 7)).toHaveCount(0);
   await page.getByLabel("Jen řádky s chybou").check();
-  await expect(row(page, 7).locator("td.issues li")).toHaveText(["Splatnost: „zítra“ není datum."]);
+  await expect(page.locator("ul.issues li")).toHaveText(["Řádek 7: Splatnost: „zítra“ není datum."]);
 });
 
 // covers: SCN-EDIT-ROW

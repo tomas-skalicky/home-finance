@@ -94,12 +94,12 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-SESSION-EXPIRED: Expired sign-in
 
-- End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L83) (`e2e/lists.spec.ts`)
+- End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L82) (`e2e/lists.spec.ts`)
 
 ### SCN-LIST: Browse and search a sheet
 
 - End-to-end: [lists income and expenses with search](../e2e/lists.spec.ts#L4) (`e2e/lists.spec.ts`)
-- End-to-end: [lists receivables and payables, the last page of 10 rows first](../e2e/lists.spec.ts#L32) (`e2e/lists.spec.ts`)
+- End-to-end: [lists receivables and payables, the last page of 10 rows first](../e2e/lists.spec.ts#L31) (`e2e/lists.spec.ts`)
 
 ### SCN-LIST-COLUMNS: Only the columns of the records
 
@@ -114,8 +114,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-PAGINATION: Pages of a list
 
 - Unit: [pagination](../app/src/pagination.test.ts#L8) (`app/src/pagination.test.ts`)
-- End-to-end: [lists receivables and payables, the last page of 10 rows first](../e2e/lists.spec.ts#L32) (`e2e/lists.spec.ts`)
-- End-to-end: [searches across all pages and shows the newest matches first](../e2e/lists.spec.ts#L55) (`e2e/lists.spec.ts`)
+- End-to-end: [lists receivables and payables, the last page of 10 rows first](../e2e/lists.spec.ts#L31) (`e2e/lists.spec.ts`)
+- End-to-end: [searches across all pages and shows the newest matches first](../e2e/lists.spec.ts#L54) (`e2e/lists.spec.ts`)
 - End-to-end: [pages a long list, the last page of 10 items first](../e2e/listsAndOtherSheets.spec.ts#L95) (`e2e/listsAndOtherSheets.spec.ts`)
 
 ### SCN-SHEET-STRUCTURE: Missing sheet or column
@@ -123,14 +123,14 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [columnNumberToLetter](../packages/rules/src/columns.test.ts#L5) (`packages/rules/src/columns.test.ts`)
 - Unit: [normalizeHeader](../packages/rules/src/columns.test.ts#L25) (`packages/rules/src/columns.test.ts`)
 - Unit: [findColumns](../packages/rules/src/columns.test.ts#L37) (`packages/rules/src/columns.test.ts`)
-- End-to-end: [names a missing column](../e2e/lists.spec.ts#L65) (`e2e/lists.spec.ts`)
-- End-to-end: [names a missing sheet](../e2e/lists.spec.ts#L74) (`e2e/lists.spec.ts`)
+- End-to-end: [names a missing column](../e2e/lists.spec.ts#L64) (`e2e/lists.spec.ts`)
+- End-to-end: [names a missing sheet](../e2e/lists.spec.ts#L73) (`e2e/lists.spec.ts`)
 
 ### SCN-VALIDATE-DATA: Validation results
 
 - Unit: [validateRows](../packages/rules/src/validation.test.ts#L17) (`packages/rules/src/validation.test.ts`)
 - End-to-end: [shows that the demo data follows the rules, and reports a faulty row](../e2e/editDelete.spec.ts#L13) (`e2e/editDelete.spec.ts`)
-- End-to-end: [checks due dates and amounts of receivables](../e2e/editDelete.spec.ts#L38) (`e2e/editDelete.spec.ts`)
+- End-to-end: [checks due dates and amounts of receivables](../e2e/editDelete.spec.ts#L39) (`e2e/editDelete.spec.ts`)
 
 ### SCN-ADD-ROW: Add a row
 
@@ -147,9 +147,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-EDIT-ROW: Edit a row
 
-- End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L51) (`e2e/editDelete.spec.ts`)
-- End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L69) (`e2e/editDelete.spec.ts`)
-- End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L84) (`e2e/editDelete.spec.ts`)
+- End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L52) (`e2e/editDelete.spec.ts`)
+- End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L70) (`e2e/editDelete.spec.ts`)
+- End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L85) (`e2e/editDelete.spec.ts`)
 
 ### SCN-REPEAT-ROW: Repeat a row a month later
 
@@ -161,7 +161,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-DELETE-ROW: Delete a row
 
-- End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L100) (`e2e/editDelete.spec.ts`)
+- End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L101) (`e2e/editDelete.spec.ts`)
 
 ### SCN-OTHER-SHEETS: Any other sheet
 
@@ -327,7 +327,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 
 - End-to-end: [switches an alert off and deletes it, keeping the template](../e2e/alertTemplates.spec.ts#L151) (`e2e/alertTemplates.spec.ts`)
-- End-to-end: [switches an alert off and deletes another](../e2e/editDelete.spec.ts#L117) (`e2e/editDelete.spec.ts`)
+- End-to-end: [switches an alert off and deletes another](../e2e/editDelete.spec.ts#L118) (`e2e/editDelete.spec.ts`)
 
 ### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
 

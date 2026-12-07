@@ -16,7 +16,6 @@ test("lists income and expenses with search", async ({ page, app }) => {
     "Nemovitost",
     "Částka",
     "Poznámka",
-    "Kontrola",
     "Akce",
   ]);
   await expect(table.locator("tbody tr").first()).toContainText(["5. 1. 2026"]);

@@ -63,6 +63,7 @@ test("offers no repeat on a sheet without rules of its own", async ({ page, app,
   ]);
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
+  await page.getByLabel("List").selectOption("Nájemní smlouvy");
   await expect(row(page, 2).getByRole("button", { name: "Upravit" })).toBeVisible();
   await expect(row(page, 2).getByRole("button", { name: "Zopakovat" })).toHaveCount(0);
 });

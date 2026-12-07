@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 28
+    "Two or more layers" : 29
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -37,7 +37,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-AUTO](business-logic.md#scn-template-auto-daily-recording-of-fixed-amounts): Daily recording of fixed amounts | ✅ 1 | ✅ 6 | — | ✅ |
 | [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 4 | — | ✅ 4 | ✅ |
-| [SCN-TAX-FLAT-RATE](business-logic.md#scn-tax-flat-rate-actual-expenses-or-the-30--flat-rate): Actual expenses or the 30 % flat rate | ✅ 1 | — | ✅ 3 | ✅ |
+| [SCN-TAX-DEPRECIATION](business-logic.md#scn-tax-depreciation-depreciation-from-zásoby-a-majetek): Depreciation from "Zásoby a majetek" | ✅ 2 | — | ✅ 3 | ✅ |
+| [SCN-TAX-FLAT-RATE](business-logic.md#scn-tax-flat-rate-actual-expenses-or-the-30--flat-rate): Actual expenses or the 30 % flat rate | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-LISTS-EDIT](business-logic.md#scn-lists-edit-edit-the-dropdown-lists): Edit the dropdown lists | ✅ 1 | — | ✅ 4 | ✅ |
 | [SCN-LISTS-SORTED](business-logic.md#scn-lists-sorted-lists-in-alphabetical-order): Lists in alphabetical order | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-ONEDIT](business-logic.md#scn-onedit-dependent-dropdowns-when-editing-the-sheet): Dependent dropdowns when editing the sheet | ✅ 4 | ✅ 3 | — | ✅ |
@@ -80,8 +81,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-DEMO: Create the demo spreadsheet
 
-- Unit: [demo spreadsheet](../app/src/demo/demoSpreadsheet.test.ts#L17) (`app/src/demo/demoSpreadsheet.test.ts`)
-- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L78) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [demo spreadsheet](../app/src/demo/demoSpreadsheet.test.ts#L20) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L90) (`app/src/demo/demoSpreadsheet.test.ts`)
 - End-to-end: [creates the demo spreadsheet and selects it](../e2e/settings.spec.ts#L38) (`e2e/settings.spec.ts`)
 
 ### SCN-LANGUAGE: Switch language
@@ -153,8 +154,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-OTHER-SHEETS: Any other sheet
 
 - End-to-end: [lists, adds, edits and deletes rows of a sheet without a page of its own](../e2e/listsAndOtherSheets.spec.ts#L147) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [reads another sheet from the header row the owner picks](../e2e/listsAndOtherSheets.spec.ts#L197) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [says when there is no other sheet](../e2e/listsAndOtherSheets.spec.ts#L209) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [reads another sheet from the header row the owner picks](../e2e/listsAndOtherSheets.spec.ts#L198) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [says when there is no other sheet](../e2e/listsAndOtherSheets.spec.ts#L211) (`e2e/listsAndOtherSheets.spec.ts`)
 
 ### SCN-ITEM-IDENTITY: Which rows are one item
 
@@ -215,21 +216,30 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-TAX-OVERVIEW: Annual totals per property
 
-- Unit: [readTaxRows](../packages/rules/src/taxOverview.test.ts#L8) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [readTaxRows with income and expense amounts in separate groups](../packages/rules/src/taxOverview.test.ts#L78) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [detectPropertyColumn](../packages/rules/src/taxOverview.test.ts#L166) (`packages/rules/src/taxOverview.test.ts`)
-- Unit: [taxOverview](../packages/rules/src/taxOverview.test.ts#L176) (`packages/rules/src/taxOverview.test.ts`)
-- End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L19) (`e2e/taxOverview.spec.ts`)
-- End-to-end: [switches the year, prefers the flat rate and names rows it cannot count](../e2e/taxOverview.spec.ts#L39) (`e2e/taxOverview.spec.ts`)
-- End-to-end: [names the columns the overview cannot find](../e2e/taxOverview.spec.ts#L73) (`e2e/taxOverview.spec.ts`)
-- End-to-end: [reads income and expenses, depreciation too, from separate amount groups](../e2e/taxOverview.spec.ts#L82) (`e2e/taxOverview.spec.ts`)
+- Unit: [readTaxRows](../packages/rules/src/taxOverview.test.ts#L17) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [readTaxRows with income and expense amounts in separate groups](../packages/rules/src/taxOverview.test.ts#L87) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [detectPropertyColumn](../packages/rules/src/taxOverview.test.ts#L175) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [taxOverview](../packages/rules/src/taxOverview.test.ts#L185) (`packages/rules/src/taxOverview.test.ts`)
+- End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L21) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [switches the year, prefers the flat rate and names rows it cannot count](../e2e/taxOverview.spec.ts#L47) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [names the columns the overview cannot find](../e2e/taxOverview.spec.ts#L81) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [reads income and expenses, depreciation too, from separate amount groups](../e2e/taxOverview.spec.ts#L90) (`e2e/taxOverview.spec.ts`)
+
+### SCN-TAX-DEPRECIATION: Depreciation from "Zásoby a majetek"
+
+- Unit: [readDepreciationRows](../packages/rules/src/taxOverview.test.ts#L259) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [taxOverview with depreciation from Zásoby a majetek](../packages/rules/src/taxOverview.test.ts#L322) (`packages/rules/src/taxOverview.test.ts`)
+- End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L21) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [counts depreciation recorded on both sheets twice and shows both sources](../e2e/taxOverview.spec.ts#L145) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [works from Příjmy a výdaje alone without Zásoby a majetek or its columns](../e2e/taxOverview.spec.ts#L174) (`e2e/taxOverview.spec.ts`)
 
 ### SCN-TAX-FLAT-RATE: Actual expenses or the 30 % flat rate
 
-- Unit: [compareWithFlatRate](../packages/rules/src/taxOverview.test.ts#L246) (`packages/rules/src/taxOverview.test.ts`)
-- End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L19) (`e2e/taxOverview.spec.ts`)
-- End-to-end: [switches the year, prefers the flat rate and names rows it cannot count](../e2e/taxOverview.spec.ts#L39) (`e2e/taxOverview.spec.ts`)
-- End-to-end: [reads income and expenses, depreciation too, from separate amount groups](../e2e/taxOverview.spec.ts#L82) (`e2e/taxOverview.spec.ts`)
+- Unit: [taxOverview with depreciation from Zásoby a majetek](../packages/rules/src/taxOverview.test.ts#L322) (`packages/rules/src/taxOverview.test.ts`)
+- Unit: [compareWithFlatRate](../packages/rules/src/taxOverview.test.ts#L364) (`packages/rules/src/taxOverview.test.ts`)
+- End-to-end: [sums the demo year per property and prefers the actual expenses](../e2e/taxOverview.spec.ts#L21) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [switches the year, prefers the flat rate and names rows it cannot count](../e2e/taxOverview.spec.ts#L47) (`e2e/taxOverview.spec.ts`)
+- End-to-end: [reads income and expenses, depreciation too, from separate amount groups](../e2e/taxOverview.spec.ts#L90) (`e2e/taxOverview.spec.ts`)
 
 ### SCN-LISTS-EDIT: Edit the dropdown lists
 
@@ -241,7 +251,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-LISTS-SORTED: Lists in alphabetical order
 
-- Unit: [has every list in alphabetical order](../app/src/demo/demoSpreadsheet.test.ts#L33) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [has every list in alphabetical order](../app/src/demo/demoSpreadsheet.test.ts#L36) (`app/src/demo/demoSpreadsheet.test.ts`)
 - Unit: [list order](../packages/rules/src/lists.test.ts#L26) (`packages/rules/src/lists.test.ts`)
 - End-to-end: [adds, renames and deletes items of a dropdown list, changing only its named range](../e2e/listsAndOtherSheets.spec.ts#L14) (`e2e/listsAndOtherSheets.spec.ts`)
 - End-to-end: [sorts a list typed unsorted into the sheet when an item is added](../e2e/listsAndOtherSheets.spec.ts#L113) (`e2e/listsAndOtherSheets.spec.ts`)
@@ -266,7 +276,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
-- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L78) (`app/src/demo/demoSpreadsheet.test.ts`)
+- Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L90) (`app/src/demo/demoSpreadsheet.test.ts`)
 - Unit: [detectExtraColumns and readReceivables](../packages/rules/src/alerts.test.ts#L45) (`packages/rules/src/alerts.test.ts`)
 - Unit: [proposeRecurring](../packages/rules/src/alerts.test.ts#L83) (`packages/rules/src/alerts.test.ts`)
 - Unit: [proposeAlerts](../packages/rules/src/alerts.test.ts#L296) (`packages/rules/src/alerts.test.ts`)

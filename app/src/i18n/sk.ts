@@ -264,7 +264,7 @@ const sk: typeof cs = {
   },
   tax: {
     intro:
-      "Súčty riadkov hárka „Příjmy a výdaje“ za jeden rok podľa nehnuteľností a porovnanie skutočných výdavkov s paušálom 30 % z príjmov z prenájmu. Prehľad je orientačný; nenahrádza daňové priznanie ani daňového poradcu.",
+      "Súčty riadkov hárka „Příjmy a výdaje“ a odpisov hárka „Zásoby a majetek“ za jeden rok podľa nehnuteľností a porovnanie skutočných výdavkov s paušálom 30 % z príjmov z prenájmu. Prehľad je orientačný; nenahrádza daňové priznanie ani daňového poradcu.",
     year: "Rok",
     tableLabel: "Súčty za rok {year} podľa nehnuteľností",
     noRows: "Hárok „Příjmy a výdaje“ nemá žiadny riadok s dátumom, údajom „Daňový / Nedaňový“ a sumou.",
@@ -299,6 +299,23 @@ const sk: typeof cs = {
       noDate: "Riadok {row}: chýba dátum.",
       noAmount: "Riadok {row}: chýba suma, alebo to nie je číslo.",
       noCategory: "Riadok {row}: chýba údaj „Daňový / Nedaňový“, alebo je neplatný.",
+    },
+    assets: {
+      title: "Odpisy podľa hárkov",
+      hint: "Závierkové výdavky (VDZ) zahŕňajú riadky VDZ hárka „Příjmy a výdaje“ aj „Odpisy“ hárka „Zásoby a majetek“; započítavajú sa oboje. Ak je rovnaký odpis zapísaný v oboch hárkoch, je tu v oboch stĺpcoch a započíta sa dvakrát; nechajte ho len v jednom hárku. „Odpisy, které není možné uplatnit“ sú medzi nedaňovými výdavkami (VN) a základ dane neznižujú.",
+      tableLabel: "Odpisy za rok {year} podľa hárkov",
+      column: {
+        closingRows: "VDZ z „Příjmy a výdaje“",
+        assets: "Odpisy zo „Zásoby a majetek“",
+        assetsNonDeductible: "Neuplatniteľné odpisy",
+      },
+      missingSheet: "Tabuľka nemá hárok „Zásoby a majetek“; prehľad počíta len z hárka „Příjmy a výdaje“.",
+      missingHeaders: "Hárok „Zásoby a majetek“ nemá tieto stĺpce: {headers}. Odpisy z neho nie sú započítané; prehľad počíta len z hárka „Příjmy a výdaje“.",
+      noPropertyColumn: "Hárok „Zásoby a majetek“ nemá stĺpec s nehnuteľnosťou; jeho odpisy sú v riadku „Bez nehnuteľnosti“.",
+      skipped: {
+        noDate: "Zásoby a majetek, riadok {row}: odpis bez dátumu.",
+        noAmount: "Zásoby a majetek, riadok {row}: chýba peňažná suma, alebo to nie je číslo.",
+      },
     },
   },
   list: {

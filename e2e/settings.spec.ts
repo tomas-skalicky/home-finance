@@ -41,7 +41,7 @@ test("creates the demo spreadsheet and selects it", async ({ page, app, sheets }
   await page.getByRole("button", { name: "Vytvořit demo tabulku" }).click();
   await expect(page.getByText("Vybraná tabulka: Domácí finance – demo (vymyšlená data)")).toBeVisible();
   const created = [...sheets.spreadsheets.values()].at(-1)!;
-  expect(created.sheets.map((s) => s.title)).toEqual(["Příjmy a výdaje", "Pohledávky a závazky", "Seznamy"]);
+  expect(created.sheets.map((s) => s.title)).toEqual(["Příjmy a výdaje", "Pohledávky a závazky", "Zásoby a majetek", "Seznamy"]);
   expect(created.namedRanges.size).toBe(16);
 });
 

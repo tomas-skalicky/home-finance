@@ -262,7 +262,7 @@ export default {
   },
   tax: {
     intro:
-      "Součty řádků listu „Příjmy a výdaje“ za jeden rok podle nemovitostí a porovnání skutečných výdajů s paušálem 30 % z příjmů z nájmu. Přehled je orientační; nenahrazuje daňové přiznání ani daňového poradce.",
+      "Součty řádků listu „Příjmy a výdaje“ a odpisů listu „Zásoby a majetek“ za jeden rok podle nemovitostí a porovnání skutečných výdajů s paušálem 30 % z příjmů z nájmu. Přehled je orientační; nenahrazuje daňové přiznání ani daňového poradce.",
     year: "Rok",
     tableLabel: "Součty za rok {year} podle nemovitostí",
     noRows: "List „Příjmy a výdaje“ nemá žádný řádek s datem, údajem „Daňový / Nedaňový“ a částkou.",
@@ -297,6 +297,23 @@ export default {
       noDate: "Řádek {row}: chybí datum.",
       noAmount: "Řádek {row}: chybí částka, nebo to není číslo.",
       noCategory: "Řádek {row}: chybí údaj „Daňový / Nedaňový“, nebo je neplatný.",
+    },
+    assets: {
+      title: "Odpisy podle listů",
+      hint: "Závěrkové výdaje (VDZ) zahrnují řádky VDZ listu „Příjmy a výdaje“ i „Odpisy“ listu „Zásoby a majetek“; započítávají se obojí. Je-li stejný odpis zapsaný v obou listech, je tu v obou sloupcích a započítá se dvakrát; nechte ho jen v jednom listu. „Odpisy, které není možné uplatnit“ jsou mezi nedaňovými výdaji (VN) a základ daně nesnižují.",
+      tableLabel: "Odpisy za rok {year} podle listů",
+      column: {
+        closingRows: "VDZ z „Příjmy a výdaje“",
+        assets: "Odpisy ze „Zásoby a majetek“",
+        assetsNonDeductible: "Neuplatnitelné odpisy",
+      },
+      missingSheet: "Tabulka nemá list „Zásoby a majetek“; přehled počítá jen z listu „Příjmy a výdaje“.",
+      missingHeaders: "List „Zásoby a majetek“ nemá tyto sloupce: {headers}. Odpisy z něj nejsou započteny; přehled počítá jen z listu „Příjmy a výdaje“.",
+      noPropertyColumn: "List „Zásoby a majetek“ nemá sloupec s nemovitostí; jeho odpisy jsou v řádku „Bez nemovitosti“.",
+      skipped: {
+        noDate: "Zásoby a majetek, řádek {row}: odpis bez data.",
+        noAmount: "Zásoby a majetek, řádek {row}: chybí peněžní suma, nebo to není číslo.",
+      },
     },
   },
   list: {

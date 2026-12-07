@@ -1,9 +1,11 @@
 import { expect, test, type Page } from "./fixtures";
 
 const INCOME = "Příjmy a výdaje";
+const ASSETS = "Zásoby a majetek";
 
 const overviewTable = (page: Page, year: number) => page.getByRole("table", { name: `Součty za rok ${year} podle nemovitostí` });
 const comparisonTable = (page: Page) => page.getByRole("table", { name: "Skutečné výdaje, nebo paušál?" });
+const depreciationTable = (page: Page, year: number) => page.getByRole("table", { name: `Odpisy za rok ${year} podle listů` });
 const cells = (page: Page, table: ReturnType<typeof overviewTable>, first: string) =>
   table
     .getByRole("row")
@@ -15,7 +17,7 @@ async function openOverview(page: Page) {
   await expect(page.getByRole("heading", { name: "Daňový přehled" })).toBeVisible();
 }
 
-// covers: SCN-TAX-OVERVIEW, SCN-TAX-FLAT-RATE
+// covers: SCN-TAX-OVERVIEW, SCN-TAX-FLAT-RATE, SCN-TAX-DEPRECIATION
 test("sums the demo year per property and prefers the actual expenses", async ({ page, app }) => {
   await app.ready();
   await openOverview(page);
@@ -24,14 +26,20 @@ test("sums the demo year per property and prefers the actual expenses", async ({
   const table = overviewTable(page, 2026);
   // Columns: property, PD, PN, VD, VDZ, VN, PD − VD − VDZ.
   await expect(cells(page, table, "Byt A (demo)")).toHaveText(["Byt A (demo)", "30 000,00", "0,00", "2 400,00", "42 000,00", "0,00", "-14 400,00"]);
-  await expect(cells(page, table, "Byt B (demo)")).toHaveText(["Byt B (demo)", "0,00", "30 000,00", "3 600,00", "0,00", "0,00", "-3 600,00"]);
-  await expect(cells(page, table, "Celkem")).toHaveText(["Celkem", "30 000,00", "30 000,00", "6 000,00", "42 000,00", "0,00", "-18 000,00"]);
+  // Byt B's depreciation is on "Zásoby a majetek": 12 000 that counts, 4 000 that cannot be claimed.
+  await expect(cells(page, table, "Byt B (demo)")).toHaveText(["Byt B (demo)", "0,00", "30 000,00", "3 600,00", "12 000,00", "4 000,00", "-15 600,00"]);
+  await expect(cells(page, table, "Celkem")).toHaveText(["Celkem", "30 000,00", "30 000,00", "6 000,00", "54 000,00", "4 000,00", "-30 000,00"]);
 
-  // Depreciation counts only with the actual expenses: 48 000 against 30 % of 30 000.
+  // Where the depreciation comes from. Columns: property, VDZ of "Příjmy a výdaje", "Odpisy", the rest.
+  const depreciation = depreciationTable(page, 2026);
+  await expect(cells(page, depreciation, "Byt A (demo)")).toHaveText(["Byt A (demo)", "42 000,00", "0,00", "0,00"]);
+  await expect(cells(page, depreciation, "Byt B (demo)")).toHaveText(["Byt B (demo)", "0,00", "12 000,00", "4 000,00"]);
+
+  // Depreciation counts only with the actual expenses: 60 000 against 30 % of 30 000.
   const comparison = comparisonTable(page);
-  await expect(cells(page, comparison, "Výdaje")).toHaveText(["Výdaje", "48 000,00", "9 000,00"]);
-  await expect(cells(page, comparison, "Základ daně")).toHaveText(["Základ daně", "-18 000,00", "21 000,00"]);
-  await expect(page.getByText("Výhodnější jsou skutečné výdaje: základ daně je o 39 000,00 Kč nižší.")).toBeVisible();
+  await expect(cells(page, comparison, "Výdaje")).toHaveText(["Výdaje", "60 000,00", "9 000,00"]);
+  await expect(cells(page, comparison, "Základ daně")).toHaveText(["Základ daně", "-30 000,00", "21 000,00"]);
+  await expect(page.getByText("Výhodnější jsou skutečné výdaje: základ daně je o 51 000,00 Kč nižší.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Nezapočtené řádky" })).toHaveCount(0);
 });
 
@@ -127,7 +135,72 @@ test("reads income and expenses, depreciation too, from separate amount groups",
 
   const table = overviewTable(page, 2026);
   await expect(cells(page, table, "Byt A (demo)")).toHaveText(["Byt A (demo)", "30 000,00", "0,00", "2 400,00", "42 000,00", "0,00", "-14 400,00"]);
-  await expect(cells(page, table, "Byt B (demo)")).toHaveText(["Byt B (demo)", "0,00", "30 000,00", "3 600,00", "0,00", "1 000,00", "-3 600,00"]);
-  await expect(cells(page, comparisonTable(page), "Výdaje")).toHaveText(["Výdaje", "48 000,00", "9 000,00"]);
+  // With the demo's depreciation of Byt B from "Zásoby a majetek".
+  await expect(cells(page, table, "Byt B (demo)")).toHaveText(["Byt B (demo)", "0,00", "30 000,00", "3 600,00", "12 000,00", "5 000,00", "-15 600,00"]);
+  await expect(cells(page, comparisonTable(page), "Výdaje")).toHaveText(["Výdaje", "60 000,00", "9 000,00"]);
   await expect(page.getByRole("heading", { name: "Nezapočtené řádky" })).toHaveCount(0);
+});
+
+// covers: SCN-TAX-DEPRECIATION
+test("counts depreciation recorded on both sheets twice and shows both sources", async ({ page, app, sheets, demoId }) => {
+  // Byt A's 42 000 is a VDZ row of "Příjmy a výdaje"; write it to "Zásoby a majetek" too, and a row without a date.
+  sheets.write(
+    sheets.spreadsheets.get(demoId)!,
+    `'${ASSETS}'!A6`,
+    [
+      ["31. 12. 2026", "Kotel (demo)", "Odpisy", "Byt A (demo)", -42000, "zapsáno i v Příjmech a výdajích"],
+      ["", "Kotel (demo)", "Odpisy", "Byt A (demo)", -100, "bez data"],
+    ],
+    true,
+  );
+  await app.ready();
+  await openOverview(page);
+
+  await expect(cells(page, overviewTable(page, 2026), "Byt A (demo)")).toHaveText([
+    "Byt A (demo)",
+    "30 000,00",
+    "0,00",
+    "2 400,00",
+    "84 000,00",
+    "0,00",
+    "-56 400,00",
+  ]);
+  await expect(cells(page, depreciationTable(page, 2026), "Byt A (demo)")).toHaveText(["Byt A (demo)", "42 000,00", "42 000,00", "0,00"]);
+  await expect(cells(page, depreciationTable(page, 2026), "Celkem")).toHaveText(["Celkem", "42 000,00", "54 000,00", "4 000,00"]);
+  await expect(page.getByText("Zásoby a majetek, řádek 7: odpis bez data.")).toBeVisible();
+});
+
+// covers: SCN-TAX-DEPRECIATION
+test("works from Příjmy a výdaje alone without Zásoby a majetek or its columns", async ({ page, app, sheets, demoId }) => {
+  // Rename "Druh": the depreciation cannot be told from other rows.
+  sheets.write(sheets.spreadsheets.get(demoId)!, `'${ASSETS}'!C2`, [["Typ"]], false);
+  await app.ready();
+  await openOverview(page);
+  await expect(
+    page.getByText("List „Zásoby a majetek“ nemá tyto sloupce: Druh. Odpisy z něj nejsou započteny; přehled počítá jen z listu „Příjmy a výdaje“."),
+  ).toBeVisible();
+  await expect(cells(page, overviewTable(page, 2026), "Celkem")).toHaveText([
+    "Celkem",
+    "30 000,00",
+    "30 000,00",
+    "6 000,00",
+    "42 000,00",
+    "0,00",
+    "-18 000,00",
+  ]);
+  await expect(depreciationTable(page, 2026)).toHaveCount(0);
+
+  // Without the sheet.
+  sheets.removeSheet(demoId, ASSETS);
+  await page.getByRole("button", { name: "Načíst znovu" }).click();
+  await expect(page.getByText("Tabulka nemá list „Zásoby a majetek“; přehled počítá jen z listu „Příjmy a výdaje“.")).toBeVisible();
+  await expect(cells(page, overviewTable(page, 2026), "Celkem")).toHaveText([
+    "Celkem",
+    "30 000,00",
+    "30 000,00",
+    "6 000,00",
+    "42 000,00",
+    "0,00",
+    "-18 000,00",
+  ]);
 });

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { FLAT_RATE_RENTAL, compareWithFlatRate, detectAmountColumns, detectPropertyColumn, readTaxRows, taxOverview, taxYears } from "./taxOverview";
+import {
+  FLAT_RATE_RENTAL,
+  compareWithFlatRate,
+  detectAmountColumns,
+  detectPropertyColumn,
+  readDepreciationRows,
+  readTaxRows,
+  taxOverview,
+  taxYears,
+} from "./taxOverview";
 
 const HEADER = ["Datum", "Číslo dokladu", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Nemovitost", "Částka", "Poznámka"];
 const row = (date: unknown, code: string, property: string, amount: unknown) => [date, "X-1", "", code, "", property, amount, ""];
@@ -239,6 +248,115 @@ describe("taxOverview", () => {
     const overview = taxOverview(entries, 2024);
     expect(overview.properties).toEqual([]);
     expect(overview.comparison.better).toBe("equal");
+  });
+});
+
+// "Zásoby a majetek": a title, a blank row, then the header row (its number is not fixed).
+const ASSETS_HEADER = ["Datum pořízení", "Název", "Druh", "Nemovitost", "Peněžní suma"];
+const asset = (date: unknown, kind: string, property: string, amount: unknown) => [date, "Kotel", kind, property, amount];
+
+// covers: SCN-TAX-DEPRECIATION
+describe("readDepreciationRows", () => {
+  it("finds the header row and the columns by text, and turns negative depreciation into expenses", () => {
+    const result = readDepreciationRows([
+      ["Zásoby a majetek"],
+      [],
+      ASSETS_HEADER,
+      asset("31. 12. 2026", "Odpisy", "Byt A", "-12 000,00 Kč"),
+      asset("31. 12. 2026", "Odpisy, které není možné uplatnit", "Byt A", -4000),
+      asset("15. 1. 2026", "Pořízení", "Byt A", -60000),
+      asset("31. 12. 2026", "Zásoby", "Byt A", -500),
+    ]);
+    expect(result).toEqual({
+      ok: true,
+      headerRowNumber: 3,
+      entries: [
+        { rowNumber: 4, year: 2026, property: "Byt A", bucket: "closingExpenses", amount: 12000, source: "assets" },
+        { rowNumber: 5, year: 2026, property: "Byt A", bucket: "nonTaxableExpenses", amount: 4000, source: "assets" },
+      ],
+      skipped: [],
+      hasPropertyColumn: true,
+    });
+  });
+
+  it("takes positive depreciation as written, and a correction written the other way takes from it", () => {
+    const result = readDepreciationRows([ASSETS_HEADER, asset(46387, "Odpisy", "", 3000), asset(46387, "odpisy", "", 1000), asset(46387, "Odpisy", "", -500)]);
+    expect(result.ok && result.entries.map((e) => e.amount)).toEqual([3000, 1000, -500]);
+  });
+
+  it("knows the Slovak kind of depreciation that cannot be claimed", () => {
+    const result = readDepreciationRows([ASSETS_HEADER, asset(46387, "Odpisy, ktoré nie je možné uplatniť", "", -100)]);
+    expect(result.ok && result.entries.map((e) => e.bucket)).toEqual(["nonTaxableExpenses"]);
+  });
+
+  it("works without a property column, and finds another amount header", () => {
+    const result = readDepreciationRows([
+      ["Datum", "Druh", "Částka"],
+      [46387, "Odpisy", -700],
+    ]);
+    expect(result).toMatchObject({ ok: true, hasPropertyColumn: false, entries: [{ property: "", amount: 700 }] });
+  });
+
+  it("lists depreciation rows it cannot count and ignores the others", () => {
+    const result = readDepreciationRows([
+      ASSETS_HEADER,
+      asset("", "Odpisy", "Byt A", -100),
+      asset(46387, "Odpisy", "Byt A", "hodně"),
+      asset("", "Pořízení", "", ""),
+    ]);
+    expect(result.ok && result.skipped).toEqual([
+      { rowNumber: 2, year: null, reason: "no-date" },
+      { rowNumber: 3, year: 2026, reason: "no-amount" },
+    ]);
+  });
+
+  it("names the columns it cannot find", () => {
+    expect(readDepreciationRows([["Název", "Druh"]])).toEqual({ ok: false, missingHeaders: ["Datum", "Peněžní suma"] });
+    expect(readDepreciationRows([["Datum", "Peněžní suma"]])).toEqual({ ok: false, missingHeaders: ["Druh"] });
+    expect(readDepreciationRows([["Název"], ["Kotel"]])).toEqual({ ok: false, missingHeaders: ["Peněžní suma", "Druh"] });
+    expect(readDepreciationRows([])).toEqual({ ok: false, missingHeaders: ["Peněžní suma", "Druh"] });
+  });
+});
+
+// covers: SCN-TAX-DEPRECIATION, SCN-TAX-FLAT-RATE
+describe("taxOverview with depreciation from Zásoby a majetek", () => {
+  const income = readTaxRows(HEADER, [row("2026-01-05", "PD", "Byt A", 100000), row("2026-12-31", "VDZ", "Byt A", 20000)], 4);
+  const assets = readDepreciationRows([
+    ASSETS_HEADER,
+    asset(46387, "Odpisy", "Byt A", -20000),
+    asset(46387, "Odpisy", "Byt B", -5000),
+    asset(46387, "Odpisy, které není možné uplatnit", "Byt B", -3000),
+  ]);
+  const entries = [...(income.ok ? income.entries : []), ...(assets.ok ? assets.entries : [])];
+
+  it("counts both sheets: depreciation recorded on both is counted twice, not merged", () => {
+    const overview = taxOverview(entries, 2026);
+    expect(overview.properties).toEqual([
+      {
+        property: "Byt A",
+        totals: { taxableIncome: 100000, nonTaxableIncome: 0, taxableExpenses: 0, closingExpenses: 40000, nonTaxableExpenses: 0, taxResult: 60000 },
+      },
+      {
+        property: "Byt B",
+        totals: { taxableIncome: 0, nonTaxableIncome: 0, taxableExpenses: 0, closingExpenses: 5000, nonTaxableExpenses: 3000, taxResult: -5000 },
+      },
+    ]);
+    // Depreciation that cannot be claimed is no actual expense: 45 000, not 48 000.
+    expect(overview.comparison.actualExpenses).toBe(45000);
+  });
+
+  it("shows where the depreciation comes from, so a duplicate is easy to see", () => {
+    expect(taxOverview(entries, 2026).depreciation).toEqual({
+      properties: [
+        { property: "Byt A", closingRows: 20000, assets: 20000, assetsNonDeductible: 0 },
+        { property: "Byt B", closingRows: 0, assets: 5000, assetsNonDeductible: 3000 },
+      ],
+      total: { property: "", closingRows: 20000, assets: 25000, assetsNonDeductible: 3000 },
+    });
+  });
+
+  it("has no depreciation breakdown in a year without depreciation from Zásoby a majetek", () => {
+    expect(taxOverview(income.ok ? income.entries : [], 2026).depreciation).toBeNull();
   });
 });
 

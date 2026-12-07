@@ -105,7 +105,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Příjmy a výdaje, Pohledávky a závazky | The records | Rows, with the dependent dropdowns and the rule check; "Zopakovat" repeats a row a month later; on receivables and liabilities "Uhrazeno" writes the payment into "Příjmy a výdaje" and "Uložit jako šablonu" makes a template |
 | Opakované položky | "Opakované položky" | Templates of recurring items, ordered by the next expected entry (not paged); "Zapsat" and "Zapsat vše za tento měsíc" write their rows into "Pohledávky a závazky"; a receivable's template may carry its overdue alert |
 | Upozornění | "Opakované položky" (alert columns), "Upozornění" | The alerts on receivable templates, with proposals and the daily check's status; rejected proposals and the migration of old definitions in "Upozornění" |
-| Daňový přehled | "Příjmy a výdaje" (read only) | Not edited: one year's totals per property and tax category, and the actual expenses compared with the 30 % flat rate |
+| Daňový přehled | "Příjmy a výdaje", "Zásoby a majetek" if present (read only) | Not edited: one year's totals per property and tax category, depreciation from both sheets, and the actual expenses compared with the 30 % flat rate |
 | Seznamy | "Seznamy" | Items of each named range (`bereich__…`), kept in alphabetical order; only that range's cells change |
 | Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |
 
@@ -141,4 +141,5 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | The overdue alert is a flag on a receivable's template | [0014](adr/0014-overdue-alert-as-a-template-flag.md) |
 | Annual tax overview, read only | [0016](adr/0016-annual-tax-overview.md) |
 | Tax overview: income and expense amounts in their own column groups | [0017](adr/0017-tax-overview-split-amount-columns.md) |
+| Tax overview: depreciation from "Zásoby a majetek", both sheets counted | [0018](adr/0018-tax-overview-depreciation-from-assets.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

@@ -1,0 +1,79 @@
+import { expect, test, type Page } from "./fixtures";
+
+const INCOME = "Příjmy a výdaje";
+
+const overviewTable = (page: Page, year: number) => page.getByRole("table", { name: `Součty za rok ${year} podle nemovitostí` });
+const comparisonTable = (page: Page) => page.getByRole("table", { name: "Skutečné výdaje, nebo paušál?" });
+const cells = (page: Page, table: ReturnType<typeof overviewTable>, first: string) =>
+  table
+    .getByRole("row")
+    .filter({ has: page.getByRole("cell", { name: first, exact: true }) })
+    .getByRole("cell");
+
+async function openOverview(page: Page) {
+  await page.getByRole("navigation").getByRole("link", { name: "Daňový přehled" }).click();
+  await expect(page.getByRole("heading", { name: "Daňový přehled" })).toBeVisible();
+}
+
+// covers: SCN-TAX-OVERVIEW, SCN-TAX-FLAT-RATE
+test("sums the demo year per property and prefers the actual expenses", async ({ page, app }) => {
+  await app.ready();
+  await openOverview(page);
+  await expect(page.getByRole("combobox", { name: "Rok" })).toHaveValue("2026");
+
+  const table = overviewTable(page, 2026);
+  // Columns: property, PD, PN, VD, VDZ, VN, PD − VD − VDZ.
+  await expect(cells(page, table, "Byt A (demo)")).toHaveText(["Byt A (demo)", "30 000,00", "0,00", "2 400,00", "42 000,00", "0,00", "-14 400,00"]);
+  await expect(cells(page, table, "Byt B (demo)")).toHaveText(["Byt B (demo)", "0,00", "30 000,00", "3 600,00", "0,00", "0,00", "-3 600,00"]);
+  await expect(cells(page, table, "Celkem")).toHaveText(["Celkem", "30 000,00", "30 000,00", "6 000,00", "42 000,00", "0,00", "-18 000,00"]);
+
+  // Depreciation counts only with the actual expenses: 48 000 against 30 % of 30 000.
+  const comparison = comparisonTable(page);
+  await expect(cells(page, comparison, "Výdaje")).toHaveText(["Výdaje", "48 000,00", "9 000,00"]);
+  await expect(cells(page, comparison, "Základ daně")).toHaveText(["Základ daně", "-18 000,00", "21 000,00"]);
+  await expect(page.getByText("Výhodnější jsou skutečné výdaje: základ daně je o 39 000,00 Kč nižší.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Nezapočtené řádky" })).toHaveCount(0);
+});
+
+// covers: SCN-TAX-OVERVIEW, SCN-TAX-FLAT-RATE
+test("switches the year, prefers the flat rate and names rows it cannot count", async ({ page, app, sheets, demoId }) => {
+  sheets.write(
+    sheets.spreadsheets.get(demoId)!,
+    `'${INCOME}'!A10`,
+    [
+      ["5. 6. 2025", "P-2025-001", "Příjem", "PD", "Nájemné", "Byt A (demo)", 200000, ""],
+      ["1. 7. 2025", "V-2025-001", "Výdaj", "VD", "Opravy a údržba", "Byt A (demo)", 10000, ""],
+      ["", "P-2025-002", "Příjem", "PD", "Nájemné", "Byt B (demo)", 100, "bez data"],
+      ["1. 8. 2025", "V-2025-002", "Výdaj", "", "", "Byt A (demo)", 50, "bez daňového údaje"],
+    ],
+    true,
+  );
+  await app.ready();
+  await openOverview(page);
+  await expect(page.getByText("Řádek 12: chybí datum.")).toBeVisible();
+  await expect(page.getByText("Řádek 13:")).toHaveCount(0);
+
+  await page.getByRole("combobox", { name: "Rok" }).selectOption("2025");
+  await expect(cells(page, overviewTable(page, 2025), "Byt A (demo)")).toHaveText([
+    "Byt A (demo)",
+    "200 000,00",
+    "0,00",
+    "10 000,00",
+    "0,00",
+    "0,00",
+    "190 000,00",
+  ]);
+  await expect(cells(page, comparisonTable(page), "Základ daně")).toHaveText(["Základ daně", "190 000,00", "140 000,00"]);
+  await expect(page.getByText("Výhodnější je paušál 30 %: základ daně je o 50 000,00 Kč nižší.")).toBeVisible();
+  await expect(page.getByText("Řádek 12: chybí datum.")).toBeVisible();
+  await expect(page.getByText("Řádek 13: chybí údaj „Daňový / Nedaňový“, nebo je neplatný.")).toBeVisible();
+});
+
+// covers: SCN-TAX-OVERVIEW
+test("names the columns the overview cannot find", async ({ page, app, sheets, demoId }) => {
+  // Rename the amount column: without it nothing can be summed.
+  sheets.write(sheets.spreadsheets.get(demoId)!, `'${INCOME}'!G3`, [["Poznámka 2"]], false);
+  await app.ready();
+  await openOverview(page);
+  await expect(page.getByRole("alert")).toHaveText("List „Příjmy a výdaje“ nemá tyto sloupce: Částka.");
+});

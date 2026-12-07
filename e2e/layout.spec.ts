@@ -38,7 +38,13 @@ test("no page overflows the screen sideways, also with a form open", async ({ pa
   await expect(page.getByRole("heading", { name: "Nové upozornění" })).toBeVisible();
   await expectNoSidewaysOverflow(page);
 
+  await nav.getByRole("link", { name: "Daňový přehled" }).click();
+  await expect(page.getByRole("table", { name: "Součty za rok 2026 podle nemovitostí" })).toBeVisible();
+  await expectNoSidewaysOverflow(page);
+
   await nav.getByRole("link", { name: "Seznamy" }).click();
+  // The tax overview has two tables: wait until the page has changed before looking for one.
+  await expect(page.getByRole("heading", { name: "Seznamy", level: 2 })).toBeVisible();
   await expect(page.locator("table.sheet")).toBeVisible();
   await expectNoSidewaysOverflow(page);
 

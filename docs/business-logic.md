@@ -15,6 +15,9 @@ flowchart LR
     subgraph recurring[Opakované položky: templates]
         OR[Ordered by next expected entry] --> ZA[Zapsat, Zapsat vše] & AU[Daily: fixed amounts]
     end
+    subgraph tax[Daňový přehled: one year]
+        TY[Pick a year] --> TP[Totals per property] & TF[Actual expenses or 30 % flat rate]
+    end
     subgraph lists[Seznamy: dropdown lists]
         LL[Pick a list] --> LA[Add] & LR[Rename] & LD[Delete item]
     end
@@ -24,8 +27,9 @@ flowchart LR
         SV --> MG[Edit every field, switch off, delete]
         SV --> CK[Daily check] --> NT[E-mail or push + draft to tenant]
     end
-    access --> records & recurring & lists & alerts
+    access --> records & recurring & tax & lists & alerts
     ST --> recurring
+    records --> tax
     ONE[Edits in the sheet itself: dependent dropdowns kept consistent]
 ```
 
@@ -289,6 +293,48 @@ sequenceDiagram
 ```
 
 It runs before the overdue check, so a fixed rent is recorded before its deadline is judged. Without the sheet "Opakované položky" it does nothing; with missing columns it logs them and stops. It only logs what it wrote. Code: [`apps-script/recurring-items.js`](../apps-script/recurring-items.js), [`dueForAutoRecording`](../packages/rules/src/templates.ts).
+
+## Tax overview
+
+The page "Daňový přehled" sums the rows of "Příjmy a výdaje" for one year. It only reads: nothing is written to the spreadsheet and nothing is kept ([ADR-0016](adr/0016-annual-tax-overview.md)). It is a guide for the tax return, not tax advice. Code: [`taxOverview.ts`](../packages/rules/src/taxOverview.ts), [`views/TaxOverviewView.vue`](../app/src/views/TaxOverviewView.vue).
+
+```mermaid
+flowchart LR
+    rows[Rows of Příjmy a výdaje] --> read{Date, Daňový / Nedaňový<br/>and amount readable?}
+    read -->|no| skip[Nezapočtené řádky: row and reason]
+    read -->|yes| year[Year of the date] --> sum[Totals per property and category]
+    sum --> total[Celkem] --> cmp[PD − VD − VDZ against PD − 30 %]
+```
+
+### SCN-TAX-OVERVIEW: Annual totals per property
+
+The year is picked from the years that have rows, the newest first. Each row counts in the year of its date, under its property and its tax category:
+
+| "Daňový / Nedaňový" | Column |
+|---|---|
+| PD | Daňové příjmy |
+| PN | Nedaňové příjmy |
+| VD | Daňové výdaje |
+| VDZ | Závěrkové výdaje (depreciation, accruals: tax expenses that only count with the actual expenses) |
+| VN | Nedaňové výdaje |
+
+"Výsledek" is PD − VD − VDZ, the tax base with the actual expenses. "Celkem" sums every property.
+
+The columns are found by header text, as elsewhere: the date is "Datum" or the first header starting with "Datum" (as "Uhrazeno" writes it), the amount the first header with "částka", "suma" or "Kč", the property the first header with "nemovit" or "nehnuteľ" ("Nemovitost", "Týkající se těchto nemovitostí"). Without a property column every row is in one total, and the page says so; rows with an empty property are listed as "Bez nemovitosti". A cell naming several properties is its own group: the app does not split amounts between properties. Without the date, amount or "Daňový / Nedaňový" column the page names the missing ones.
+
+Empty rows are ignored. A row that cannot be counted is listed under "Nezapočtené řádky" with its number and reason instead of being guessed: no date (listed in every year), no amount or one that is not a number, no or an unknown tax category.
+
+### SCN-TAX-FLAT-RATE: Actual expenses or the 30 % flat rate
+
+Rental income may be reduced by 30 % instead of the actual expenses, at most by 600 000 Kč (§ 9 (4) of the Czech income tax act). The choice applies to all rental income of the year, so the page compares the totals of all properties, not each property:
+
+| | Skutečné výdaje | Paušál 30 % |
+|---|---|---|
+| Daňové příjmy | PD | PD |
+| Výdaje | VD + VDZ | 30 % of PD, at most 600 000 |
+| Základ daně | PD − VD − VDZ | PD − paušál |
+
+The lower tax base wins: "Výhodnější jsou skutečné výdaje…" or "Výhodnější je paušál 30 %…", with the difference in Kč, or "Obě možnosti dávají stejný základ daně." The page says when the cap applied, and that a year without taxable income gives no flat rate. With the flat rate, depreciation and other actual expenses cannot be claimed, which is why VDZ counts only on the actual side.
 
 ## Lists
 

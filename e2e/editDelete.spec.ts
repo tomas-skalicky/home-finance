@@ -1,3 +1,4 @@
+import { TEMPLATE_HEADER_ROW } from "@home-finance/rules";
 import { expect, test, type Page } from "./fixtures";
 
 const field = (page: Page, label: string) =>
@@ -126,13 +127,17 @@ test("switches an alert off and deletes another", async ({ page, app, sheets, de
   const a = page.locator(".cards li").filter({ hasText: "Nájemce A (demo)" });
   await a.getByRole("button", { name: "Vypnout" }).click();
   await expect(page.getByText("Upozornění pro Nájemce A (demo) je vypnuté.")).toBeVisible();
-  await expect(a).toContainText("neaktivní");
-  expect(sheets.row(demoId, "Upozornění", 2)[0]).toBe("ne");
+  await expect(a).toContainText("vypnuto");
+  // The alert is a flag on the receivable's template (ADR-0014).
+  const upozornit = (row: number) => sheets.row(demoId, "Opakované položky", row)[(TEMPLATE_HEADER_ROW as readonly string[]).indexOf("Upozornit")] ?? "";
+  expect(upozornit(2)).toBe("ne");
 
   const b = page.locator(".cards li").filter({ hasText: "Nájemce B (demo)" });
   await b.getByRole("button", { name: "Smazat" }).click();
   await b.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Upozornění pro Nájemce B (demo) bylo smazáno.")).toBeVisible();
   await expect(page.locator(".cards li")).toHaveCount(1);
-  expect(sheets.row(demoId, "Upozornění", 3)).toEqual([]);
+  // The template stays, without an alert decision.
+  expect(sheets.row(demoId, "Opakované položky", 3)[3]).toBe("Nájemce B (demo)");
+  expect(upozornit(3)).toBe("");
 });

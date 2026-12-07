@@ -112,8 +112,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-VALIDATE-DATA: Validation results
 
 - Unit: [validateRows](../packages/rules/src/validation.test.ts#L17) (`packages/rules/src/validation.test.ts`)
-- End-to-end: [shows that the demo data follows the rules, and reports a faulty row](../e2e/editDelete.spec.ts#L12) (`e2e/editDelete.spec.ts`)
-- End-to-end: [checks due dates and amounts of receivables](../e2e/editDelete.spec.ts#L37) (`e2e/editDelete.spec.ts`)
+- End-to-end: [shows that the demo data follows the rules, and reports a faulty row](../e2e/editDelete.spec.ts#L13) (`e2e/editDelete.spec.ts`)
+- End-to-end: [checks due dates and amounts of receivables](../e2e/editDelete.spec.ts#L38) (`e2e/editDelete.spec.ts`)
 
 ### SCN-ADD-ROW: Add a row
 
@@ -130,9 +130,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-EDIT-ROW: Edit a row
 
-- End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L50) (`e2e/editDelete.spec.ts`)
-- End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L68) (`e2e/editDelete.spec.ts`)
-- End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L83) (`e2e/editDelete.spec.ts`)
+- End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L51) (`e2e/editDelete.spec.ts`)
+- End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L69) (`e2e/editDelete.spec.ts`)
+- End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L84) (`e2e/editDelete.spec.ts`)
 
 ### SCN-REPEAT-ROW: Repeat a row a month later
 
@@ -144,7 +144,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-DELETE-ROW: Delete a row
 
-- End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L99) (`e2e/editDelete.spec.ts`)
+- End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L100) (`e2e/editDelete.spec.ts`)
 
 ### SCN-OTHER-SHEETS: Any other sheet
 
@@ -263,7 +263,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 
 - End-to-end: [switches an alert off and deletes it, keeping the template](../e2e/alertTemplates.spec.ts#L146) (`e2e/alertTemplates.spec.ts`)
-- End-to-end: [switches an alert off and deletes another](../e2e/editDelete.spec.ts#L116) (`e2e/editDelete.spec.ts`)
+- End-to-end: [switches an alert off and deletes another](../e2e/editDelete.spec.ts#L117) (`e2e/editDelete.spec.ts`)
 
 ### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
 

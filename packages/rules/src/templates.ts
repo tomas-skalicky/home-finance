@@ -28,7 +28,7 @@ import {
   proposeAlerts,
   readPeriodKey,
 } from "./alerts";
-import { findColumns, findOptionalColumn, normalizeHeader } from "./columns";
+import { findColumns, findOptionalColumn, headerKey, normalizeHeader } from "./columns";
 import { type IsoDate, addDays, daysBetween, monthIndex, parseAmount, parseDate, parts, toIso } from "./dates";
 import { INCOME_EXPENSES, PROPERTY_HEADER, RECEIVABLES_PAYABLES } from "./sheets";
 
@@ -63,7 +63,7 @@ export const TEMPLATES = {
     // "ano": alert on; "ne": switched off; empty: not decided yet (the item may be proposed).
     alert: "Upozornit",
     // The tenant's address for the reminder draft (ADR-0010). Empty: no draft.
-    tenantEmail: "E-mail nájemce",
+    tenantEmail: "E-mail dlužníka",
     graceDays: "Tolerance (dny)",
     // The period alerted last, e.g. "2026-04", "2026-Q2", "2026"; written as text.
     lastAlertedPeriod: "Upozorněno za období",
@@ -138,7 +138,7 @@ function withoutLiabilityAlert<T extends Template>(t: T): T {
 
 // The alert columns a header row has, by key, and the ones it lacks.
 export function findAlertColumns(headerRow: readonly unknown[]): { columns: Partial<Record<TemplateAlertKey, number>>; missingHeaders: string[] } {
-  const headers = headerRow.map(normalizeHeader);
+  const headers = headerRow.map(headerKey);
   const columns: Partial<Record<TemplateAlertKey, number>> = {};
   const missingHeaders: string[] = [];
   for (const key of TEMPLATE_ALERT_COLUMN_ORDER) {

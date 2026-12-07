@@ -1360,3 +1360,70 @@ form.rename small {
     border-top-color: var(--accent);
   }
 }
+
+/* ---------- Column filters ---------- */
+
+.filters {
+  margin-bottom: var(--sp-4);
+}
+
+.filters-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--sp-4);
+  margin-top: var(--sp-2);
+}
+
+.filter-fields label,
+.filter-fields fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filter-fields input,
+.filter-fields select {
+  min-width: 0;
+  width: 100%;
+}
+
+.combobox {
+  position: relative;
+}
+
+.combobox ul {
+  position: absolute;
+  z-index: 5;
+  top: 100%;
+  left: 0;
+  right: 0;
+  max-height: 16rem;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.combobox li {
+  padding: var(--sp-2);
+  cursor: pointer;
+}
+
+.combobox li[aria-selected="true"],
+.combobox li[role="option"]:hover {
+  background: var(--zebra);
+}

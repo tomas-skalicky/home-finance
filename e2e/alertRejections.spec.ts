@@ -81,7 +81,7 @@ test("adds the column Stav to an alerts sheet made before it existed when a prop
   const older = [
     "Aktivní",
     "Odběratel",
-    "E-mail nájemce",
+    "E-mail dlužníka",
     "Typ pohledávky",
     "Částka",
     "Opakování",

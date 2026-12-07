@@ -31,11 +31,20 @@ export function normalizeHeader(value: unknown): string {
     .trim();
 }
 
+// Headers renamed since a sheet may have been made, old text to new: the old one is still found.
+const RENAMED_HEADERS: Readonly<Record<string, string>> = { "E-mail nájemce": "E-mail dlužníka" };
+
+// A header cell as columns are looked up by it.
+export function headerKey(value: unknown): string {
+  const text = normalizeHeader(value);
+  return RENAMED_HEADERS[text] ?? text;
+}
+
 export type ColumnLookup<K extends string> = { ok: true; columns: Record<K, Column> } | { ok: false; missingHeaders: string[] };
 
 // Finds every header of headersByKey in a header row. Reports all missing headers at once.
 export function findColumns<K extends string>(headerRow: readonly unknown[], headersByKey: Readonly<Record<K, string>>): ColumnLookup<K> {
-  const normalized = headerRow.map(normalizeHeader);
+  const normalized = headerRow.map(headerKey);
   const columns = {} as Record<K, Column>;
   const missingHeaders: string[] = [];
   for (const key of Object.keys(headersByKey) as K[]) {
@@ -51,7 +60,7 @@ export function findColumns<K extends string>(headerRow: readonly unknown[], hea
 
 // The index of an optional column, or null when the header row lacks it.
 export function findOptionalColumn(headerRow: readonly unknown[], header: string): number | null {
-  const index = headerRow.map(normalizeHeader).indexOf(normalizeHeader(header));
+  const index = headerRow.map(headerKey).indexOf(normalizeHeader(header));
   return index === -1 ? null : index;
 }
 

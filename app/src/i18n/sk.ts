@@ -166,7 +166,7 @@ const sk: typeof cs = {
     notFound: "nenájdené",
     savedTitle: "Uložené upozornenia",
     savedHint:
-      "Každé upozornenie je v riadku šablóny pohľadávky v hárku „Opakované položky“ (stĺpce „Upozornit“, „E-mail nájemce“, „Tolerance (dny)“ a „Upozorněno za období“).",
+      "Každé upozornenie je v riadku šablóny pohľadávky v hárku „Opakované položky“ (stĺpce „Upozornit“, „E-mail dlužníka“, „Tolerance (dny)“ a „Upozorněno za období“).",
     legacyTitle: "Upozornenia na prevod do šablón",
     legacyHint:
       "Tieto upozornenia sú ešte v hárku „Upozornění“. Denná kontrola ich nestráži, kým ich neprevediete. „Previesť do šablón“ ich zapíše do šablón pohľadávok v „Opakované položky“ (chýbajúce šablóny vytvorí, bez pevnej sumy) a ich riadky z hárku „Upozornění“ zmaže. Zamietnuté návrhy zostanú.",
@@ -199,7 +199,7 @@ const sk: typeof cs = {
       active: "Zapnuté (denná kontrola ho stráži)",
       templateHint: "Upozornenie sa uloží do šablóny pohľadávky v „Opakované položky“. Keď šablóna chýba, vytvorí sa (bez pevnej sumy).",
       counterparty: "Odberateľ (nájomca)",
-      tenantEmail: "E-mail nájomcu",
+      tenantEmail: "E-mail dlžníka",
       tenantEmailHint: "Na túto adresu pripraví denná kontrola koncept pripomenutia. Prázdne: koncept sa nevytvorí.",
       itemSubtype: "Typ pohľadávky",
       lastAlertedPeriod: "Upozornené za obdobie",
@@ -225,8 +225,8 @@ const sk: typeof cs = {
     },
     period: { monthly: "mesačne", quarterly: "štvrťročne", yearly: "ročne" },
     email: {
-      ok: "E-mail nájomcu: {email}",
-      missing: "E-mail nájomcu chýba. Koncept e-mailu nájomcovi sa nevytvorí.",
+      ok: "E-mail dlžníka: {email}",
+      missing: "E-mail dlžníka chýba. Koncept e-mailu dlžníkovi sa nevytvorí.",
     },
     save: "Uložiť vybrané ({n})",
     saved: "Uložené: {n}",
@@ -317,6 +317,19 @@ const sk: typeof cs = {
         noAmount: "Zásoby a majetek, riadok {row}: chýba peňažná suma, alebo to nie je číslo.",
       },
     },
+  },
+  filters: {
+    title: "Filtre stĺpcov",
+    titleActive: "Filtre stĺpcov ({count})",
+    clear: "Zrušiť filtre",
+    enter: "Použije sa po stlačení Enter.",
+    mode: "Spôsob filtrovania",
+    range: "Rozmedzie",
+    exact: "Presne",
+    value: "Hodnota",
+    from: "Od",
+    to: "Do",
+    noOption: "Žiadna hodnota nezodpovedá.",
   },
   list: {
     filter: "Hľadať",

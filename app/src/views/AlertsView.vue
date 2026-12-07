@@ -308,7 +308,7 @@ function toDefinition(item: Editable): AlertDefinition | null {
   return result.ok ? result.definition : null;
 }
 
-// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail nájemce", ADR-0010), so its
+// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail dlužníka", ADR-0010), so its
 // rejected proposals and definitions can be read.
 function fixHeaders() {
   if (!spreadsheet.value) return;

@@ -14,7 +14,7 @@ export const ALERTS = {
     active: "Aktivní",
     counterparty: "Odběratel",
     // The tenant's address for the reminder draft (ADR-0010). May be empty: then no draft is made.
-    tenantEmail: "E-mail nájemce",
+    tenantEmail: "E-mail dlužníka",
     itemSubtype: "Typ pohledávky",
     amount: "Částka",
     period: "Opakování",
@@ -462,7 +462,7 @@ export function definitionToRow(d: AlertDefinition): (string | number)[] {
 export const ALERT_HEADER_ROW: string[] = [...ALERT_COLUMN_ORDER.map((k) => ALERTS.headers[k]), ...Object.values(ALERTS.optionalHeaders)];
 
 // One definition as a row for an "Upozornění" sheet with the given header row: each value under its
-// own header, so a sheet whose columns the owner moved or added later (e.g. "E-mail nájemce" at the
+// own header, so a sheet whose columns the owner moved or added later (e.g. "E-mail dlužníka" at the
 // end) gets every value in the right column. The properties go into their column if the sheet has
 // it. Null when the sheet lacks a required column.
 export function definitionToSheetRow(headerRow: readonly unknown[], d: AlertDefinition): (string | number)[] | null {

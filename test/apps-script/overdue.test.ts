@@ -19,7 +19,7 @@ const RECEIVABLES_HEADER = [
 const ALERTS_HEADER = [
   "Aktivní",
   "Odběratel",
-  "E-mail nájemce",
+  "E-mail dlužníka",
   "Typ pohledávky",
   "Částka",
   "Opakování",
@@ -47,12 +47,12 @@ const TEMPLATES_HEADER = [
   "Popis transakce",
   "Poznámka",
   "Upozornit",
-  "E-mail nájemce",
+  "E-mail dlužníka",
   "Tolerance (dny)",
   "Upozorněno za období",
 ];
 const ALERTED = TEMPLATES_HEADER.indexOf("Upozorněno za období");
-const EMAIL = TEMPLATES_HEADER.indexOf("E-mail nájemce");
+const EMAIL = TEMPLATES_HEADER.indexOf("E-mail dlužníka");
 
 const d = (y: number, m: number, day: number) => new Date(y, m - 1, day);
 const rent = (tenant: string, due: Date, paid: string) => [due, "Pohledávka", "Nájemné", tenant, "Krátkodobá", 15000, due, paid];
@@ -254,10 +254,10 @@ describe("daily overdue check", () => {
     expect(env.mails[1]!.body).toContain("https://mail.google.com/mail/#drafts?compose=msg-1");
     // Tenant C has no e-mail address and no receivable for April.
     expect(env.mails[2]!.body).toContain("chybí, takže úhradu nelze ověřit");
-    expect(env.mails[2]!.body).toContain("v listu „Opakované položky“ ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
+    expect(env.mails[2]!.body).toContain("v listu „Opakované položky“ ve sloupci „E-mail dlužníka“ chybí jeho platná e-mailová adresa");
 
     expect(env.drafts).toHaveLength(1);
-    // From the template's "E-mail nájemce", not from the old column K of "Seznamy".
+    // From the template's "E-mail dlužníka", not from the old column K of "Seznamy".
     expect(env.drafts[0]!.mime).toContain("To: a@example.com");
     expect(env.drafts[0]!.mime).toContain(`Subject: =?UTF-8?B?${Buffer.from("Připomenutí platby: Nájemné za 2026-04").toString("base64")}?=`);
     const body = Buffer.from(env.drafts[0]!.mime.split("\r\n\r\n")[1]!, "base64").toString("utf8");
@@ -297,7 +297,7 @@ describe("daily overdue check", () => {
     typo.run(d(2026, 4, 25));
     expect(typo.drafts).toEqual([]);
     expect(typo.mails.map((m) => m.subject)).toEqual(["Platba po splatnosti: Nájemce A, Nájemné 2026-04", "Platba po splatnosti: Nájemce C, Nájemné 2026-04"]);
-    expect(typo.mails[0]!.body).toContain("ve sloupci „E-mail nájemce“ chybí jeho platná e-mailová adresa");
+    expect(typo.mails[0]!.body).toContain("ve sloupci „E-mail dlužníka“ chybí jeho platná e-mailová adresa");
     expect(typo.logs).toContain('Nájemce A: "a(at)example.com" is not an e-mail address => no draft');
   });
 
@@ -309,7 +309,7 @@ describe("daily overdue check", () => {
     expect(partial.mails).toEqual([
       expect.objectContaining({
         subject: "Kontrola plateb po splatnosti neproběhla",
-        body: expect.stringContaining("List „Opakované položky“ nemá sloupce: E-mail nájemce."),
+        body: expect.stringContaining("List „Opakované položky“ nemá sloupce: E-mail dlužníka."),
       }),
     ]);
   });

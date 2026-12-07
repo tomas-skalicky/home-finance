@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 29
+    "Two or more layers" : 31
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -22,6 +22,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-LANGUAGE](business-logic.md#scn-language-switch-language): Switch language | ✅ 1 | — | ✅ 1 | ✅ |
 | [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | — | — | ✅ 1 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
+| [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
+| [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 1 | — |
 | [SCN-PAGINATION](business-logic.md#scn-pagination-pages-of-a-list): Pages of a list | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
@@ -42,7 +44,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-LISTS-EDIT](business-logic.md#scn-lists-edit-edit-the-dropdown-lists): Edit the dropdown lists | ✅ 1 | — | ✅ 4 | ✅ |
 | [SCN-LISTS-SORTED](business-logic.md#scn-lists-sorted-lists-in-alphabetical-order): Lists in alphabetical order | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-ONEDIT](business-logic.md#scn-onedit-dependent-dropdowns-when-editing-the-sheet): Dependent dropdowns when editing the sheet | ✅ 4 | ✅ 3 | — | ✅ |
-| [SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template): The alert as a flag on a receivable's template | ✅ 2 | ✅ 1 | ✅ 1 | ✅ |
+| [SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template): The alert as a flag on a receivable's template | ✅ 3 | ✅ 1 | ✅ 1 | ✅ |
 | [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 6 | — | ✅ 5 | ✅ |
 | [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alerts): Save alerts | ✅ 3 | — | ✅ 3 | ✅ |
 | [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert): Add an alert | ✅ 2 | — | ✅ 3 | ✅ |
@@ -98,6 +100,16 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - End-to-end: [lists income and expenses with search](../e2e/lists.spec.ts#L4) (`e2e/lists.spec.ts`)
 - End-to-end: [lists receivables and payables, the last page of 10 rows first](../e2e/lists.spec.ts#L32) (`e2e/lists.spec.ts`)
+
+### SCN-LIST-COLUMNS: Only the columns of the records
+
+- Unit: [tableWidth](../app/src/columnFilters.test.ts#L5) (`app/src/columnFilters.test.ts`)
+- End-to-end: [empty columns and what stands right of the table are not shown](../e2e/columnFilters.spec.ts#L4) (`e2e/columnFilters.spec.ts`)
+
+### SCN-COLUMN-FILTER: Filter by columns
+
+- Unit: [column filters](../app/src/columnFilters.test.ts#L16) (`app/src/columnFilters.test.ts`)
+- End-to-end: [a list of the Seznamy page is filtered by choosing an item](../e2e/columnFilters.spec.ts#L19) (`e2e/columnFilters.spec.ts`)
 
 ### SCN-PAGINATION: Pages of a list
 
@@ -271,6 +283,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - Unit: [the alert columns of Opakované položky](../packages/rules/src/alertTemplates.test.ts#L81) (`packages/rules/src/alertTemplates.test.ts`)
 - Unit: [which templates are alerted](../packages/rules/src/alertTemplates.test.ts#L152) (`packages/rules/src/alertTemplates.test.ts`)
+- Unit: [the former header ](../packages/rules/src/alertTemplates.test.ts#L307) (`packages/rules/src/alertTemplates.test.ts`)
 - Apps Script: [never alerts a liability, an undecided or switched-off alert, or a switched-off template](../test/apps-script/overdue.test.ts#L279) (`test/apps-script/overdue.test.ts`)
 - End-to-end: [turns the alert on in the template form, only for a receivable](../e2e/alertTemplates.spec.ts#L116) (`e2e/alertTemplates.spec.ts`)
 

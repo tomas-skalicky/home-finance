@@ -301,6 +301,12 @@ export class FakeSheets {
     return this.read(spreadsheet, `${quote(title)}!A${rowNumber}:ZZ${rowNumber}`, true).values[0] ?? [];
   }
 
+  // Puts one value into a cell, as the owner typing into the sheet.
+  setCell(spreadsheetId: string, title: string, rowNumber: number, columnNumber: number, value: string) {
+    const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
+    this.write(spreadsheet, `${quote(title)}!${columnToLetter(columnNumber)}${rowNumber}`, [[value]], false);
+  }
+
   validation(spreadsheetId: string, title: string, a1: string): string | null {
     const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
     const { sheet, grid } = this.resolve(spreadsheet, `${quote(title)}!${a1}`);

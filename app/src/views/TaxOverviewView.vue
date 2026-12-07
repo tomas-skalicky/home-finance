@@ -1,13 +1,27 @@
 <script setup lang="ts">
 // "Daňový přehled" (SCN-TAX-OVERVIEW, ADR-0016): the rows of "Příjmy a výdaje" summed for one year,
 // per property and per tax category, and the actual expenses compared with the 30 % flat rate for
-// rental income (SCN-TAX-FLAT-RATE). Read only, read fresh each time (ADR-0001); the sums are in
-// @home-finance/rules.
-import { FLAT_RATE_RENTAL, INCOME_EXPENSES, type SkipReason, TAX_BUCKETS, type TaxRows, readTaxRows, taxOverview, taxYears } from "@home-finance/rules";
+// rental income (SCN-TAX-FLAT-RATE). Depreciation on "Zásoby a majetek" counts too, when the sheet and
+// its columns are there (SCN-TAX-DEPRECIATION, ADR-0018). Read only, read fresh each time (ADR-0001);
+// the sums are in @home-finance/rules.
+import {
+  ASSETS,
+  type DepreciationRows,
+  type DepreciationSkipReason,
+  FLAT_RATE_RENTAL,
+  INCOME_EXPENSES,
+  type SkipReason,
+  TAX_BUCKETS,
+  type TaxRows,
+  readDepreciationRows,
+  readTaxRows,
+  taxOverview,
+  taxYears,
+} from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
-import { a1Range, getRawValues } from "../google/sheets";
+import { a1Range, getRawValues, getSheetTitles } from "../google/sheets";
 import { useSession } from "../session";
 
 defineProps<{ title: string }>();
@@ -15,15 +29,21 @@ const { t } = useI18n();
 const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
 
 const data = ref<TaxRows | null>(null);
+// "Zásoby a majetek": "missing" when the spreadsheet has no such sheet.
+const assets = ref<DepreciationRows | "missing" | null>(null);
 const year = ref<number | null>(null);
 
-const entries = computed(() => (data.value?.ok ? data.value.entries : []));
+const assetRows = computed(() => (assets.value !== null && assets.value !== "missing" && assets.value.ok ? assets.value : null));
+const entries = computed(() => (data.value?.ok ? [...data.value.entries, ...(assetRows.value?.entries ?? [])] : []));
 const years = computed(() => taxYears(entries.value));
 const overview = computed(() => (year.value === null ? null : taxOverview(entries.value, year.value)));
 // Rows left out of the chosen year; a row without a date belongs to no year, so it is named in each.
 const skipped = computed(() => (data.value?.ok ? data.value.skipped.filter((s) => s.year === null || s.year === year.value) : []));
+const skippedAssets = computed(() => (assetRows.value?.skipped ?? []).filter((s) => s.year === null || s.year === year.value));
 
 const SKIP_KEYS: Record<SkipReason, string> = { "no-date": "tax.skipped.noDate", "no-amount": "tax.skipped.noAmount", "no-category": "tax.skipped.noCategory" };
+const ASSET_SKIP_KEYS: Record<DepreciationSkipReason, string> = { "no-date": "tax.assets.skipped.noDate", "no-amount": "tax.assets.skipped.noAmount" };
+const DEPRECIATION_COLUMNS = ["closingRows", "assets", "assetsNonDeductible"] as const;
 
 function load() {
   if (!ready.value || !spreadsheet.value) return;
@@ -34,6 +54,11 @@ function load() {
     const { values } = await withToken((accessToken) => getRawValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber - 1}:ZZ`)));
     const [groups = [], header = [], ...rows] = values;
     data.value = readTaxRows(header, rows, headerRowNumber + 1, groups);
+    // Depreciation from "Zásoby a majetek", if the spreadsheet has it; its header row is found by text.
+    const titles = await withToken((accessToken) => getSheetTitles(accessToken, id));
+    assets.value = titles.includes(ASSETS.sheetName)
+      ? readDepreciationRows((await withToken((accessToken) => getRawValues(accessToken, id, a1Range(ASSETS.sheetName, "A1:ZZ")))).values)
+      : "missing";
     if (year.value === null || !years.value.includes(year.value)) year.value = years.value[0] ?? null;
   });
 }
@@ -70,6 +95,9 @@ watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true 
           </label>
         </div>
         <p v-if="!data.hasPropertyColumn" class="hint">{{ t("tax.noPropertyColumn") }}</p>
+        <p v-if="assets === 'missing'" class="hint">{{ t("tax.assets.missingSheet") }}</p>
+        <p v-else-if="assets && !assets.ok" class="hint">{{ t("tax.assets.missingHeaders", { headers: assets.missingHeaders.join(", ") }) }}</p>
+        <p v-else-if="assetRows && !assetRows.hasPropertyColumn" class="hint">{{ t("tax.assets.noPropertyColumn") }}</p>
 
         <div class="table-wrap">
           <table class="sheet tax-overview" :aria-label="t('tax.tableLabel', { year: overview.year })">
@@ -96,6 +124,33 @@ watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true 
             </tfoot>
           </table>
         </div>
+
+        <section v-if="overview.depreciation">
+          <h3>{{ t("tax.assets.title") }}</h3>
+          <p class="hint">{{ t("tax.assets.hint") }}</p>
+          <div class="table-wrap">
+            <table class="sheet tax-depreciation" :aria-label="t('tax.assets.tableLabel', { year: overview.year })">
+              <thead>
+                <tr>
+                  <th scope="col">{{ t("tax.column.property") }}</th>
+                  <th v-for="c in DEPRECIATION_COLUMNS" :key="c" scope="col" class="num">{{ t(`tax.assets.column.${c}`) }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="p in overview.depreciation.properties" :key="p.property">
+                  <td>{{ p.property || t("tax.noProperty") }}</td>
+                  <td v-for="c in DEPRECIATION_COLUMNS" :key="c" class="num">{{ money(p[c]) }}</td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>{{ t("tax.total") }}</td>
+                  <td v-for="c in DEPRECIATION_COLUMNS" :key="c" class="num">{{ money(overview.depreciation.total[c]) }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
 
         <section>
           <h3>{{ t("tax.comparisonTitle") }}</h3>
@@ -139,10 +194,11 @@ watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true 
         </section>
       </template>
 
-      <section v-if="skipped.length > 0">
+      <section v-if="skipped.length > 0 || skippedAssets.length > 0">
         <h3>{{ t("tax.skippedTitle") }}</h3>
         <ul>
           <li v-for="s in skipped" :key="s.rowNumber" class="error">{{ t(SKIP_KEYS[s.reason], { row: s.rowNumber }) }}</li>
+          <li v-for="s in skippedAssets" :key="`assets-${s.rowNumber}`" class="error">{{ t(ASSET_SKIP_KEYS[s.reason], { row: s.rowNumber }) }}</li>
         </ul>
       </section>
     </template>

@@ -4,7 +4,7 @@
 // The sheets "Opakované položky" and "Upozornění" are not part of the demo: the app creates the first
 // when a template or alert is saved (the tenants' e-mail addresses are entered there, ADR-0014), the
 // second when a proposal is rejected (ADR-0012).
-import { INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES } from "@home-finance/rules";
+import { ASSETS, INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES } from "@home-finance/rules";
 
 export const DEMO_TITLE = "Domácí finance – demo (vymyšlená data)";
 export const LISTS_SHEET = LISTS.sheetName;
@@ -44,6 +44,17 @@ export const DEMO_INCOME_ROWS: (string | number)[][] = [
   ["2026-12-31", "Z-2026-001", "Závěrkový", "VDZ", "Odpisy", "Byt A (demo)", 42000, "roční odpis"],
 ];
 
+// "Zásoby a majetek" (ADR-0018): only "Druh" and "Peněžní suma" are known from the owner's sheet, the
+// other columns are assumed. Amounts are negative, as the owner writes them. The depreciation is on
+// Byt B, so it adds to the VDZ row of Byt A in "Příjmy a výdaje" without duplicating it.
+export const DEMO_ASSETS_HEADER_ROW_NUMBER = 2;
+export const DEMO_ASSETS_HEADERS = ["Datum", "Název", ASSETS.headers.kind, "Nemovitost", ASSETS.headers.amount, "Poznámka"];
+export const DEMO_ASSETS_ROWS: (string | number)[][] = [
+  ["2026-01-15", "Kuchyňská linka (demo)", "Pořízení", "Byt B (demo)", -60000, "není výdaj roku"],
+  ["2026-12-31", "Kuchyňská linka (demo)", ASSETS.kinds.depreciation, "Byt B (demo)", -12000, "roční odpis"],
+  ["2026-12-31", "Automobil (demo)", ASSETS.kinds.nonDeductibleDepreciation, "Byt B (demo)", -4000, "soukromé užití"],
+];
+
 export const DEMO_RECEIVABLES_HEADERS = ["Datum vzniku", R.itemType, R.itemSubtype, R.counterparty, R.itemKind, "Částka", "Splatnost", "Uhrazeno"];
 // Monthly rent of two tenants (A due on the 15th, B on the 10th), with the latest of A's unpaid, so
 // the alerts have something to find; plus one-off items.
@@ -77,6 +88,7 @@ export const DEMO_RECEIVABLES_ROWS: (string | number)[][] = [
 const INCOME_ID = 1;
 const RECEIVABLES_ID = 2;
 const LISTS_ID = 3;
+const ASSETS_ID = 4;
 
 type CellValue = string | number;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -141,6 +153,16 @@ export function demoSpreadsheetBody() {
             startRow: 0,
             startColumn: 0,
             rowData: rows(withTitle("Pohledávky a závazky (demo)", RECEIVABLES_PAYABLES.headerRowNumber, DEMO_RECEIVABLES_HEADERS, DEMO_RECEIVABLES_ROWS)),
+          },
+        ],
+      },
+      {
+        properties: { sheetId: ASSETS_ID, title: ASSETS.sheetName, gridProperties: { frozenRowCount: DEMO_ASSETS_HEADER_ROW_NUMBER } },
+        data: [
+          {
+            startRow: 0,
+            startColumn: 0,
+            rowData: rows(withTitle("Zásoby a majetek (demo)", DEMO_ASSETS_HEADER_ROW_NUMBER, DEMO_ASSETS_HEADERS, DEMO_ASSETS_ROWS)),
           },
         ],
       },

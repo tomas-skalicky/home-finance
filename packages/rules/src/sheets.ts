@@ -59,6 +59,22 @@ export const RECEIVABLES_PAYABLES = {
   ],
 } as const;
 
+// "Zásoby a majetek": stock and assets, with their depreciation. Only the tax overview reads it, and
+// only its depreciation rows (ADR-0018). Its header row is not fixed: it is the first row with
+// these headers. The date and property columns are found as on "Příjmy a výdaje".
+export const ASSETS = {
+  sheetName: "Zásoby a majetek",
+  headers: {
+    amount: "Peněžní suma",
+    kind: "Druh",
+  },
+  // Values of "Druh": depreciation that is a tax expense, and depreciation that cannot be claimed.
+  kinds: {
+    depreciation: "Odpisy",
+    nonDeductibleDepreciation: "Odpisy, které není možné uplatnit",
+  },
+} as const;
+
 // The header of the property column, shared by "Pohledávky a závazky", "Opakované položky" and
 // "Upozornění" (ADR-0015).
 export const PROPERTY_HEADER = RECEIVABLES_PAYABLES.optionalHeaders.property;

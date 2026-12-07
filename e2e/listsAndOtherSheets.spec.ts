@@ -121,8 +121,9 @@ test("lists, adds, edits and deletes rows of a sheet without a page of its own",
 
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
-  // The pages with their own rules are not offered here.
-  await expect(page.getByLabel("List").locator("option")).toHaveText(["Nájemní smlouvy"]);
+  // The pages with their own rules are not offered here; "Zásoby a majetek", only read by the tax overview, is.
+  await expect(page.getByLabel("List").locator("option")).toHaveText(["Zásoby a majetek", "Nájemní smlouvy"]);
+  await page.getByLabel("List").selectOption("Nájemní smlouvy");
   await expect(page.getByRole("heading", { name: "Nájemní smlouvy" })).toBeVisible();
   await expect(page.getByText("2 řádky")).toBeVisible();
   await expect(page.locator("table.sheet thead th")).toHaveText(["#", ...OTHER_HEADER, "Akce"]);
@@ -164,6 +165,7 @@ test("reads another sheet from the header row the owner picks", async ({ page, a
   sheets.addSheet(demoId, "Přehled", [["Přehled za rok (demo)"], [], OTHER_HEADER, ["Byt A (demo)", "1. 1. 2025", 15000, "platná"]]);
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
+  await page.getByLabel("List").selectOption("Přehled");
   await page.getByLabel("Řádek záhlaví").fill("0");
   await expect(page.getByText("Zadejte číslo řádku od 1.")).toBeVisible();
   await page.getByLabel("Řádek záhlaví").fill("3");
@@ -172,7 +174,9 @@ test("reads another sheet from the header row the owner picks", async ({ page, a
 });
 
 // covers: SCN-OTHER-SHEETS
-test("says when there is no other sheet", async ({ page, app }) => {
+test("says when there is no other sheet", async ({ page, app, sheets, demoId }) => {
+  // The demo's "Zásoby a majetek" has no page of its own (only the tax overview reads it).
+  sheets.removeSheet(demoId, "Zásoby a majetek");
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
   await expect(page.getByText("Tabulka nemá žádné další listy.")).toBeVisible();

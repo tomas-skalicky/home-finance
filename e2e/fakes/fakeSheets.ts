@@ -209,6 +209,12 @@ export class FakeSheets {
     return sheet;
   }
 
+  // Removes a sheet, for tests of a spreadsheet without one of the demo's sheets.
+  removeSheet(spreadsheetId: string, title: string) {
+    const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
+    spreadsheet.sheets = spreadsheet.sheets.filter((s) => s.title !== title);
+  }
+
   // Sets raw values from a cell on, for tests that need a column the demo lacks.
   setValues(spreadsheetId: string, title: string, a1: string, values: CellValue[][]) {
     this.write(this.spreadsheets.get(spreadsheetId)!, `${quote(title)}!${a1}`, values, false);

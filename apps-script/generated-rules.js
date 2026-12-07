@@ -27,6 +27,8 @@ var HomeFinanceRules = (() => {
     ALERT_COLUMN_ORDER: () => ALERT_COLUMN_ORDER,
     ALERT_HEADER_ROW: () => ALERT_HEADER_ROW,
     AMOUNT_HEADER_PATTERN: () => AMOUNT_HEADER_PATTERN,
+    ASSETS: () => ASSETS,
+    ASSETS_HEADER_SCAN_ROWS: () => ASSETS_HEADER_SCAN_ROWS,
     DEFAULT_DUE_DAY: () => DEFAULT_DUE_DAY,
     DEFAULT_GRACE_DAYS: () => DEFAULT_GRACE_DAYS,
     DEFAULT_HEADER_ROW_NUMBER: () => DEFAULT_HEADER_ROW_NUMBER,
@@ -128,6 +130,7 @@ var HomeFinanceRules = (() => {
     proposeRecurring: () => proposeRecurring,
     proposeTemplateAlerts: () => proposeTemplateAlerts,
     readDefinitions: () => readDefinitions,
+    readDepreciationRows: () => readDepreciationRows,
     readItems: () => readItems,
     readPeriodKey: () => readPeriodKey,
     readReceivables: () => readReceivables,
@@ -311,6 +314,18 @@ var HomeFinanceRules = (() => {
         rangeNameByItemType: { Pohledávka: "bereich__druhy_pohladavok", Závazek: "bereich__druhy_zavazkov" }
       }
     ]
+  };
+  var ASSETS = {
+    sheetName: "Zásoby a majetek",
+    headers: {
+      amount: "Peněžní suma",
+      kind: "Druh"
+    },
+    // Values of "Druh": depreciation that is a tax expense, and depreciation that cannot be claimed.
+    kinds: {
+      depreciation: "Odpisy",
+      nonDeductibleDepreciation: "Odpisy, které není možné uplatnit"
+    }
   };
   var PROPERTY_HEADER = RECEIVABLES_PAYABLES.optionalHeaders.property;
   var LISTS = {
@@ -1564,6 +1579,52 @@ ${escapeHtml(push.message)}`,
       hasPropertyColumn: property !== null
     };
   }
+  var DEPRECIATION_KIND = /^odpisy$/i;
+  var NON_DEDUCTIBLE_KIND = /^odpis.*(nen[ií] možn|nelze|nie je možn|neuplatn)/i;
+  var ASSETS_AMOUNT_PATTERN = /pen[ěe]žn[ií] suma|peňažná suma/i;
+  var KIND_PATTERN = /^druh$/i;
+  var ASSETS_HEADER_SCAN_ROWS = 10;
+  function readDepreciationRows(values) {
+    const isHeaderRow = (row) => row.map(normalizeHeader).some((h) => ASSETS_AMOUNT_PATTERN.test(h) || KIND_PATTERN.test(h));
+    const headerIndex = values.slice(0, ASSETS_HEADER_SCAN_ROWS).findIndex(isHeaderRow);
+    if (headerIndex === -1) return { ok: false, missingHeaders: [ASSETS.headers.amount, ASSETS.headers.kind] };
+    const headerRow = values[headerIndex] ?? [];
+    const headers = headerRow.map(normalizeHeader);
+    const kind = headers.findIndex((h) => KIND_PATTERN.test(h));
+    const named = headers.findIndex((h) => ASSETS_AMOUNT_PATTERN.test(h));
+    const amount = named !== -1 ? named : headers.findIndex((h) => AMOUNT_HEADER_PATTERN.test(h));
+    const date = detectPaymentDateColumn(headerRow);
+    const missingHeaders = [
+      ...date === null ? [TAX_DATE_HEADER] : [],
+      ...amount === -1 ? [ASSETS.headers.amount] : [],
+      ...kind === -1 ? [ASSETS.headers.kind] : []
+    ];
+    if (date === null || amount === -1 || kind === -1) return { ok: false, missingHeaders };
+    const property = detectPropertyColumn(headerRow);
+    const entries = [];
+    const skipped = [];
+    values.slice(headerIndex + 1).forEach((row, i) => {
+      const rowNumber = headerIndex + 2 + i;
+      const kindText = normalizeHeader(row[kind]);
+      const bucket = NON_DEDUCTIBLE_KIND.test(kindText) ? "nonTaxableExpenses" : DEPRECIATION_KIND.test(kindText) ? "closingExpenses" : null;
+      if (bucket === null) return;
+      const iso = parseDate(row[date]);
+      const year = iso === null ? null : parts(iso).year;
+      const value = parseAmount(row[amount]);
+      if (year === null) skipped.push({ rowNumber, year, reason: "no-date" });
+      else if (value === null || value === 0) skipped.push({ rowNumber, year, reason: "no-amount" });
+      else entries.push({ rowNumber, year, property: property === null ? "" : normalizeHeader(row[property]), bucket, amount: value, source: "assets" });
+    });
+    const negative = entries.filter((e) => e.amount < 0).length;
+    const turn = negative > entries.length - negative;
+    return {
+      ok: true,
+      headerRowNumber: headerIndex + 1,
+      entries: turn ? entries.map((e) => ({ ...e, amount: -e.amount })) : entries,
+      skipped,
+      hasPropertyColumn: property !== null
+    };
+  }
   function taxYears(entries) {
     return [...new Set(entries.map((e) => e.year))].sort((a, b) => b - a);
   }
@@ -1591,19 +1652,41 @@ ${escapeHtml(push.message)}`,
       difference: round(Math.abs(actualBase - flatRateBase))
     };
   }
+  var byPropertyName = (a, b) => a.property === "" !== (b.property === "") ? a.property === "" ? 1 : -1 : a.property.localeCompare(b.property, "cs");
+  function depreciationSources(entries) {
+    if (!entries.some((e) => e.source === "assets")) return null;
+    const empty = (property) => ({ property, closingRows: 0, assets: 0, assetsNonDeductible: 0 });
+    const byProperty = /* @__PURE__ */ new Map();
+    const total = empty("");
+    for (const e of entries) {
+      const key = e.source === "assets" ? e.bucket === "closingExpenses" ? "assets" : "assetsNonDeductible" : e.bucket === "closingExpenses" ? "closingRows" : null;
+      if (key === null) continue;
+      const row = byProperty.get(e.property) ?? empty(e.property);
+      row[key] = round(row[key] + e.amount);
+      total[key] = round(total[key] + e.amount);
+      byProperty.set(e.property, row);
+    }
+    return { properties: [...byProperty.values()].sort(byPropertyName), total };
+  }
   function taxOverview(entries, year) {
+    const inYear = entries.filter((e) => e.year === year);
     const byProperty = /* @__PURE__ */ new Map();
     const total = emptyTotals();
-    for (const e of entries) {
-      if (e.year !== year) continue;
+    for (const e of inYear) {
       const totals = byProperty.get(e.property) ?? emptyTotals();
       totals[e.bucket] = round(totals[e.bucket] + e.amount);
       total[e.bucket] = round(total[e.bucket] + e.amount);
       byProperty.set(e.property, totals);
     }
-    const properties = [...byProperty.entries()].map(([property, totals]) => ({ property, totals: withResult(totals) })).sort((a, b) => a.property === "" !== (b.property === "") ? a.property === "" ? 1 : -1 : a.property.localeCompare(b.property, "cs"));
+    const properties = [...byProperty.entries()].map(([property, totals]) => ({ property, totals: withResult(totals) })).sort(byPropertyName);
     const sum = withResult(total);
-    return { year, properties, total: sum, comparison: compareWithFlatRate(sum.taxableIncome, round(sum.taxableExpenses + sum.closingExpenses)) };
+    return {
+      year,
+      properties,
+      total: sum,
+      comparison: compareWithFlatRate(sum.taxableIncome, round(sum.taxableExpenses + sum.closingExpenses)),
+      depreciation: depreciationSources(inYear)
+    };
   }
 
   // packages/rules/src/validation.ts

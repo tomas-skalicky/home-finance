@@ -74,7 +74,7 @@ Code: [`appLink.ts`](../app/src/appLink.ts), [`google/pickerNative.ts`](../app/s
 
 ### SCN-DEMO: Create the demo spreadsheet
 
-"Vytvořit demo tabulku" creates a spreadsheet with made-up data in the owner's Drive and selects it ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). It has every sheet, header and named range the rules use, "Seznamy" with every list as a named range, monthly rents (one unpaid) for trying the alerts, and a liability to a former tenant, which the alerts must not propose. It has no "Upozornění"; the app creates it with the first alert. Code: [`demo/demoSpreadsheet.ts`](../app/src/demo/demoSpreadsheet.ts).
+"Vytvořit demo tabulku" creates a spreadsheet with made-up data in the owner's Drive and selects it ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). It has every sheet, header and named range the rules use, "Seznamy" with every list as a named range, monthly rents (one unpaid) for trying the alerts, and a liability to a former tenant, which the alerts must not propose. It has no "Upozornění"; the app creates it with the first alert. "Zásoby a majetek" has its header in row 2 and depreciation of "Byt B (demo)", one that counts and one that cannot be claimed, for the tax overview. Code: [`demo/demoSpreadsheet.ts`](../app/src/demo/demoSpreadsheet.ts).
 
 ### SCN-LANGUAGE: Switch language
 
@@ -310,13 +310,16 @@ It runs before the overdue check, so a fixed rent is recorded before its deadlin
 
 ## Tax overview
 
-The page "Daňový přehled" sums the rows of "Příjmy a výdaje" for one year. It only reads: nothing is written to the spreadsheet and nothing is kept ([ADR-0016](adr/0016-annual-tax-overview.md)). It is a guide for the tax return, not tax advice. Code: [`taxOverview.ts`](../packages/rules/src/taxOverview.ts), [`views/TaxOverviewView.vue`](../app/src/views/TaxOverviewView.vue).
+The page "Daňový přehled" sums the rows of "Příjmy a výdaje", and the depreciation of "Zásoby a majetek" (SCN-TAX-DEPRECIATION), for one year. It only reads: nothing is written to the spreadsheet and nothing is kept ([ADR-0016](adr/0016-annual-tax-overview.md)). It is a guide for the tax return, not tax advice. Code: [`taxOverview.ts`](../packages/rules/src/taxOverview.ts), [`views/TaxOverviewView.vue`](../app/src/views/TaxOverviewView.vue).
 
 ```mermaid
 flowchart LR
     rows[Rows of Příjmy a výdaje] --> read{Date, Daňový / Nedaňový<br/>and amount readable?}
+    assets[Odpisy rows of Zásoby a majetek] --> readA{Date and Peněžní suma readable?}
     read -->|no| skip[Nezapočtené řádky: row and reason]
+    readA -->|no| skip
     read -->|yes| year[Year of the date] --> sum[Totals per property and category]
+    readA -->|yes, Odpisy as VDZ,<br/>not claimable as VN| year
     sum --> total[Celkem] --> cmp[PD − VD − VDZ against PD − 30 %]
 ```
 
@@ -344,6 +347,21 @@ The amount is in one of two layouts ([ADR-0017](adr/0017-tax-overview-split-amou
 Expenses may be written positive or negative: when most expense amounts are negative, all expense amounts are turned around, so an expense (depreciation too) always adds to the expenses and a refund written the other way takes from them. Without the date or "Daňový / Nedaňový" column, without an amount column, or with repeated amount headers but no "Příjem" / "Výdaj" labels, the page names the missing ones.
 
 Empty rows are ignored, also rows where formulas show only zeros. A row that cannot be counted is listed under "Nezapočtené řádky" with its number and reason instead of being guessed: no date (listed in every year), no amount or one that is not a number, no or an unknown tax category.
+
+### SCN-TAX-DEPRECIATION: Depreciation from "Zásoby a majetek"
+
+The owner keeps depreciation on the sheet "Zásoby a majetek", which the overview reads too ([ADR-0018](adr/0018-tax-overview-depreciation-from-assets.md)). Its header row is the first of the top 10 rows with "Peněžní suma" or "Druh"; in it the columns are found by text: "Druh", the amount "Peněžní suma" (or another amount header), the date and the property as on "Příjmy a výdaje". Only two values of "Druh" count, in the year of the row's date:
+
+| "Druh" | Column | Lowers the tax base |
+|---|---|---|
+| Odpisy | Závěrkové výdaje (VDZ) | yes, with the actual expenses |
+| Odpisy, které není možné uplatnit | Nedaňové výdaje (VN) | no |
+
+Other kinds ("Pořízení", stock) are no expense of the year and are left out without a note. The amounts are written negative; when most of them are, all are turned around, as for expenses on "Příjmy a výdaje". A depreciation row without a date or amount is listed under "Nezapočtené řádky" as "Zásoby a majetek, řádek …".
+
+**Both sheets count, nothing is deduplicated.** VDZ rows of "Příjmy a výdaje" and "Odpisy" of "Zásoby a majetek" are added together; the app does not try to match them, because a match by amount, date and property would be a guess that could drop a real expense. The owner keeps each depreciation in one place. To make a duplicate easy to see, the page shows a table "Odpisy podle listů" whenever the year has depreciation from "Zásoby a majetek": per property, VDZ from "Příjmy a výdaje", "Odpisy" from "Zásoby a majetek", and the depreciation that cannot be claimed. The same amount in the first two columns is a depreciation recorded twice.
+
+Without the sheet "Zásoby a majetek", or without its date, amount or "Druh" column, the overview works from "Příjmy a výdaje" alone and says so ("Tabulka nemá list „Zásoby a majetek“…", "List „Zásoby a majetek“ nemá tyto sloupce: …"). Without its property column its depreciation is under "Bez nemovitosti", and the page says so.
 
 ### SCN-TAX-FLAT-RATE: Actual expenses or the 30 % flat rate
 

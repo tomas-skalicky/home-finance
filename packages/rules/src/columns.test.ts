@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { columnNumberToLetter, findColumns, normalizeHeader } from "./columns";
+import { columnNumberToLetter, findColumns, isCheckHeader, normalizeHeader } from "./columns";
 
 // covers: SCN-ONEDIT, SCN-SHEET-STRUCTURE
 describe("columnNumberToLetter", () => {
@@ -50,5 +50,16 @@ describe("findColumns", () => {
 
   it("reports every missing header", () => {
     expect(findColumns(["Datum"], headers)).toEqual({ ok: false, missingHeaders: ["Druh dokladu", "Částka"] });
+  });
+});
+
+// covers: SCN-ADD-ROW
+describe("isCheckHeader", () => {
+  it("recognises headers of check results", () => {
+    for (const header of ["Stav dokladu", "Kontrola", "Stav", "Chyba v řádku", "STATUS", "Ověření (vzorec)"]) expect(isCheckHeader(header)).toBe(true);
+  });
+
+  it("leaves headers of entry values alone", () => {
+    for (const header of ["Datum", "Číslo dokladu", "Druh dokladu", "Stavební úpravy", "Poznámka", "Částka", ""]) expect(isCheckHeader(header)).toBe(false);
   });
 });

@@ -9,7 +9,17 @@ test.beforeEach(async ({ page }) => {
 
 // "Opakované položky" before ADR-0015, without the property column; as #25 made it, also without
 // the alert columns.
-const NO_PROPERTY_HEADER = TEMPLATE_HEADER_ROW.filter((h) => h !== PROPERTY_HEADER);
+// Without the columns of ADR-0023 either ("Interní číslo dokladu" and the others).
+const EXTRA = [
+  "Den splatnosti je dnem",
+  "Interní číslo dokladu",
+  "Vystavil",
+  "Externí číslo dokladu",
+  "Variabilní symbol",
+  "Banka / Interní doklad / Pokladna",
+  "Název",
+];
+const NO_PROPERTY_HEADER = TEMPLATE_HEADER_ROW.filter((h) => h !== PROPERTY_HEADER && !EXTRA.includes(h));
 const OLD_TEMPLATES_HEADER = NO_PROPERTY_HEADER.slice(0, 14);
 // A row of rentTemplate for a sheet with the property column, without properties.
 const withProperty = <T>(row: T[]): (T | string)[] => [...row.slice(0, 4), "", ...row.slice(4)];

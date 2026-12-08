@@ -57,6 +57,17 @@ export const TEMPLATES = {
   optionalHeaders: {
     property: PROPERTY_HEADER,
   },
+  // Optional too (ADR-0023), added when a template needs them: the template's own name, how the due
+  // day relates to the month paid for, and the values its rows get.
+  extraHeaders: {
+    name: "Název",
+    dueIn: "Den splatnosti je dnem",
+    documentNumber: "Interní číslo dokladu",
+    issuer: "Vystavil",
+    externalNumber: "Externí číslo dokladu",
+    variableSymbol: "Variabilní symbol",
+    account: "Banka / Interní doklad / Pokladna",
+  },
   // The overdue alert of a receivable (ADR-0014). Optional: a sheet without them has templates but
   // no alerts. The app adds them at the end of the header row when they are first needed.
   alertHeaders: {
@@ -74,11 +85,53 @@ export type TemplateAlertKey = keyof typeof TEMPLATES.alertHeaders;
 export const TEMPLATE_COLUMN_ORDER = Object.keys(TEMPLATES.headers) as TemplateKey[];
 export const TEMPLATE_ALERT_COLUMN_ORDER = Object.keys(TEMPLATES.alertHeaders) as TemplateAlertKey[];
 export const TEMPLATE_ALERT_HEADERS = TEMPLATE_ALERT_COLUMN_ORDER.map((k) => TEMPLATES.alertHeaders[k]);
+export type TemplateExtraKey = keyof typeof TEMPLATES.extraHeaders;
+const EXTRA_KEYS = Object.keys(TEMPLATES.extraHeaders) as TemplateExtraKey[];
+const TEXT_EXTRA_KEYS = ["name", "documentNumber", "issuer", "externalNumber", "variableSymbol", "account"] as const;
+
+// Whether the due day is a day of the month paid for, or of the month before it (paid in advance).
+export type DueIn = "same" | "previous";
+export const DUE_IN_TEXT: Record<DueIn, string> = {
+  same: "měsíce, za nějž se platí",
+  previous: "měsíce předcházejícího měsíci, za nějž se platí",
+};
+type TemplateExtras = Partial<Record<(typeof TEXT_EXTRA_KEYS)[number], string>> & { dueIn?: DueIn };
+
+// Only the values that say something, so a template without them has no such properties.
+function extrasOf(values: Partial<Record<TemplateExtraKey, unknown>>): TemplateExtras {
+  const extras: TemplateExtras = {};
+  for (const key of TEXT_EXTRA_KEYS) if (normalizeHeader(values[key])) extras[key] = normalizeHeader(values[key]);
+  if (/předch|previous/i.test(String(values.dueIn ?? ""))) extras.dueIn = "previous";
+  return extras;
+}
+
+// The extra columns a header row lacks and the template has a value for.
+export function missingExtraHeaders(headerRow: readonly unknown[], t: Template): string[] {
+  return EXTRA_KEYS.filter((k) => t[k] && !(k === "dueIn" && t.dueIn === "same"))
+    .map((k) => TEMPLATES.extraHeaders[k])
+    .filter((h) => findOptionalColumn(headerRow, h) === null);
+}
+
+// Where the extra columns of a header row are.
+export function extraColumnIndexes(headerRow: readonly unknown[]): number[] {
+  return EXTRA_KEYS.map((k) => findOptionalColumn(headerRow, TEMPLATES.extraHeaders[k])).filter((i): i is number => i !== null);
+}
+
+// The template's name; without one, the counterparty and the kind.
+export function templateTitle(t: Pick<Template, "counterparty" | "itemKind" | "name">): string {
+  return t.name || [t.counterparty, t.itemKind].filter(Boolean).join(" || ");
+}
 // The header row of a new sheet: the template's columns (the properties after the counterparty),
 // then the alert's.
-export const TEMPLATE_HEADER_ROW: string[] = TEMPLATE_COLUMN_ORDER.flatMap((k): string[] =>
-  k === "counterparty" ? [TEMPLATES.headers[k], TEMPLATES.optionalHeaders.property] : [TEMPLATES.headers[k]],
-).concat(TEMPLATE_ALERT_HEADERS);
+export const TEMPLATE_HEADER_ROW: string[] = TEMPLATE_COLUMN_ORDER.flatMap((k): string[] => {
+  const header = TEMPLATES.headers[k];
+  if (k === "counterparty") return [header, TEMPLATES.optionalHeaders.property];
+  if (k === "dueDay") return [header, TEMPLATES.extraHeaders.dueIn];
+  return [header];
+}).concat(
+  EXTRA_KEYS.filter((k) => k !== "dueIn").map((k) => TEMPLATES.extraHeaders[k]),
+  TEMPLATE_ALERT_HEADERS,
+);
 
 export const ITEM_TYPES = { receivable: "Pohledávka", liability: "Závazek" } as const;
 // The document type of the payment: money in for a receivable, money out for a liability.
@@ -128,7 +181,7 @@ export type Template = {
   tenantEmail: string;
   graceDays: number;
   lastAlertedPeriod: string;
-};
+} & TemplateExtras;
 export type SavedTemplate = Template & { rowNumber: number };
 
 // A liability carries no alert, whatever its cells say.
@@ -192,6 +245,7 @@ export function readTemplates(
         tenantEmail: normalizeHeader(cell(row, a.tenantEmail)),
         graceDays: parseAmount(cell(row, a.graceDays)) ?? DEFAULT_GRACE_DAYS,
         lastAlertedPeriod: readPeriodKey(period, cell(row, a.lastAlertedPeriod)),
+        ...extrasOf(Object.fromEntries(EXTRA_KEYS.map((k) => [k, cell(row, findOptionalColumn(headerRow, TEMPLATES.extraHeaders[k]) ?? undefined)]))),
       }),
     );
   });
@@ -230,11 +284,20 @@ export function templateToSheetRow(headerRow: readonly unknown[], template: Temp
   };
   const alertColumns = findAlertColumns(headerRow).columns;
   const property = findOptionalColumn(headerRow, TEMPLATES.optionalHeaders.property);
-  const indexes = [...TEMPLATE_COLUMN_ORDER.map((k) => lookup.columns[k].index), ...Object.values(alertColumns), property ?? 0];
+  const indexes = [
+    ...TEMPLATE_COLUMN_ORDER.map((k) => lookup.columns[k].index),
+    ...Object.values(alertColumns),
+    ...extraColumnIndexes(headerRow),
+    property ?? 0,
+  ];
   const row: (string | number)[] = Array.from({ length: Math.max(...indexes) + 1 }, () => "");
   for (const key of TEMPLATE_COLUMN_ORDER) row[lookup.columns[key].index] = values[key];
   for (const key of TEMPLATE_ALERT_COLUMN_ORDER) if (alertColumns[key] !== undefined) row[alertColumns[key]] = alertValues[key];
   if (property !== null) row[property] = t.property;
+  for (const key of EXTRA_KEYS) {
+    const index = findOptionalColumn(headerRow, TEMPLATES.extraHeaders[key]);
+    if (index !== null) row[index] = key === "dueIn" ? DUE_IN_TEXT[t.dueIn ?? "same"] : (t[key] ?? "");
+  }
   return row;
 }
 
@@ -259,7 +322,7 @@ export type TemplateInput = {
   tenantEmail: string;
   graceDays: string;
   lastAlertedPeriod: string;
-};
+} & Required<TemplateExtras>;
 
 export type TemplateError =
   | { code: "required" }
@@ -340,6 +403,7 @@ export function parseTemplateInput(
       tenantEmail,
       graceDays: graceDays ?? DEFAULT_GRACE_DAYS,
       lastAlertedPeriod,
+      ...extrasOf(input),
     }),
   };
 }
@@ -366,6 +430,13 @@ export function templateToInput(t: Partial<Template>): TemplateInput {
     tenantEmail: t.tenantEmail ?? "",
     graceDays: String(t.graceDays ?? DEFAULT_GRACE_DAYS),
     lastAlertedPeriod: t.lastAlertedPeriod ?? "",
+    name: t.name ?? "",
+    dueIn: t.dueIn ?? "same",
+    documentNumber: t.documentNumber ?? "",
+    issuer: t.issuer ?? "",
+    externalNumber: t.externalNumber ?? "",
+    variableSymbol: t.variableSymbol ?? "",
+    account: t.account ?? "",
   };
 }
 
@@ -395,7 +466,14 @@ export type RecordedItem = {
   dueDate: IsoDate | null;
   entryDate: IsoDate | null;
   paid: boolean;
+} & Partial<Record<"documentNumber" | "issuer" | "externalNumber" | "variableSymbol" | "note", string>>;
+
+// The note column of a sheet ("Poznámka").
+const noteColumn = (headerRow: readonly unknown[]) => {
+  const index = headerRow.map(normalizeHeader).findIndex((h) => /^poznámk/i.test(h));
+  return index === -1 ? null : index;
 };
+const ITEM_TEXT_KEYS = ["documentNumber", "issuer", "externalNumber", "variableSymbol"] as const;
 
 // Reads every receivable and liability below the header row of "Pohledávky a závazky".
 export function readItems(
@@ -411,6 +489,10 @@ export function readItems(
   const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
   const at = (row: readonly unknown[], index: number | null) => (index === null ? null : row[index]);
   const items: RecordedItem[] = [];
+  const texts = [
+    ...ITEM_TEXT_KEYS.map((key) => [key, findOptionalColumn(headerRow, TEMPLATES.extraHeaders[key])] as const),
+    ["note", noteColumn(headerRow)] as const,
+  ];
   dataRows.forEach((row, i) => {
     const itemType = normalizeHeader(row[c.itemType.index]);
     if (!itemType) return;
@@ -425,6 +507,7 @@ export function readItems(
       dueDate: parseDate(at(row, extra.dueDate)),
       entryDate: parseDate(at(row, entry)),
       paid: parsePaid(at(row, extra.paid)),
+      ...Object.fromEntries(texts.map(([key, index]) => [key, String(at(row, index) ?? "").trim()]).filter(([, value]) => value !== "")),
     });
   });
   return { ok: true, items };
@@ -569,9 +652,35 @@ export function dueForAutoRecording<T extends Template>(
 // ---------------------------------------------------------------------------------------------
 // Writing rows
 
+const YEAR = /(?<![A-Za-z])(?:YYYY|RRRR)(?![A-Za-z])/g;
+const MONTH = /(?<![A-Za-z])MM(?![A-Za-z])/g;
+
+// The note of a template for one occurrence: YYYY (or RRRR) and MM become the year and month paid for.
+export function fillPlaceholders(text: string, dueDate: IsoDate, dueIn: DueIn = "same"): string {
+  const index = monthIndex(dueDate) + (dueIn === "previous" ? 1 : 0);
+  return text.replace(YEAR, String(Math.floor(index / 12))).replace(MONTH, String((index % 12) + 1).padStart(2, "0"));
+}
+
+// A document number from a pattern such as "CIO-SPR-RRRR-NNN": RRRR (or YYYY) is the year of the due
+// date, the N's the highest number used with the same rest plus one.
+export function nextDocumentNumber(pattern: string, used: readonly string[], dueDate: IsoDate): string {
+  const text = pattern.replace(YEAR, String(parts(dueDate).year));
+  const run = /N{2,}(?!.*N{2,})/.exec(text);
+  if (!run) return text;
+  const before = text.slice(0, run.index);
+  const after = text.slice(run.index + run[0].length);
+  const numbers = used
+    .filter((u) => u.startsWith(before) && u.endsWith(after))
+    .map((u) => u.slice(before.length, u.length - after.length))
+    .filter((n) => /^\d+$/.test(n))
+    .map(Number);
+  return `${before}${String(Math.max(0, ...numbers) + 1).padStart(run[0].length, "0")}${after}`;
+}
+
 // The cells of a new row of "Pohledávky a závazky" for one occurrence of a template: type,
 // subtype, counterparty, properties (if the sheet has the column), kind, amount, due date and the
-// date it arose, each under its header.
+// date it arose, each under its header; also the template's document number (the next free one, given
+// the numbers `used`), issuer, external number, variable symbol and note, if the sheet has them.
 // Dates are ISO text ("2026-12-15"), which Sheets reads as a date in any locale; `dateIndexes`
 // says which cells they are (Apps Script writes them as Date objects). Null when a required column
 // or the due date column is missing.
@@ -580,7 +689,8 @@ export function itemRowValues(
   t: Template,
   occurrence: Occurrence,
   amount: number | null,
-): { values: (string | number)[]; dateIndexes: number[] } | { missingHeaders: string[] } {
+  used: readonly string[] = [],
+): { values: (string | number)[]; dateIndexes: number[]; documentNumber: string } | { missingHeaders: string[] } {
   const lookup = findColumns(headerRow, RECEIVABLES_PAYABLES.headers);
   if (!lookup.ok) return { missingHeaders: lookup.missingHeaders };
   const extra = detectExtraColumns(headerRow);
@@ -596,13 +706,21 @@ export function itemRowValues(
   const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
   if (property !== null) values[property] = t.property;
   if (extra.amount !== null && amount !== null) values[extra.amount] = amount;
+  const documentNumber = t.documentNumber ? nextDocumentNumber(t.documentNumber, used, occurrence.dueDate) : "";
+  const texts = { documentNumber, issuer: t.issuer, externalNumber: t.externalNumber, variableSymbol: t.variableSymbol };
+  for (const key of ITEM_TEXT_KEYS) {
+    const index = findOptionalColumn(headerRow, TEMPLATES.extraHeaders[key]);
+    if (index !== null && texts[key]) values[index] = texts[key];
+  }
+  const note = noteColumn(headerRow);
+  if (note !== null && t.note) values[note] = fillPlaceholders(t.note, occurrence.dueDate, t.dueIn);
   values[extra.dueDate] = occurrence.dueDate;
   const dateIndexes = [extra.dueDate];
   if (entry !== null) {
     values[entry] = occurrence.entryDate;
     dateIndexes.push(entry);
   }
-  return { values, dateIndexes };
+  return { values, dateIndexes, documentNumber };
 }
 
 // A date as the Czech sheets show it: "7. 12. 2026".
@@ -621,15 +739,40 @@ export function detectPaymentDateColumn(headerRow: readonly unknown[]): number |
   return dated === -1 ? null : dated;
 }
 
+// The amount columns of "Příjmy a výdaje": income and expense each have a taxable, a non-taxable and
+// a total column, told apart by their order. Null for a sheet without them.
+export function splitAmountColumns(headerRow: readonly unknown[]) {
+  const headers = headerRow.map(normalizeHeader);
+  const indexesOf = (name: string) => headers.flatMap((h, i) => (h === name ? [i] : []));
+  const taxable = indexesOf("Zdanitelná částka");
+  const other = indexesOf("Nezdanitelná částka");
+  const total = indexesOf("Dohromady");
+  return taxable.length === 2 && other.length === 2 ? { taxable, other, total, all: [...taxable, ...other, ...total] } : null;
+}
+
+// The amount and total column a tax category code books into; null without a known code.
+export function paymentAmountColumns(headerRow: readonly unknown[], code: string): { amount: number; total: number | null } | null {
+  const columns = splitAmountColumns(headerRow);
+  const side = code.startsWith("P") ? 0 : code.startsWith("V") ? 1 : null;
+  if (!columns || side === null) return null;
+  const list = code === "PN" || code === "VN" ? columns.other : columns.taxable;
+  return { amount: list[side]!, total: columns.total[side] ?? null };
+}
+
+// An amount as the add form shows it.
+export const amountText = (amount: number | null) => (amount === null ? "" : String(amount).replace(".", ","));
+
 // "Uhrazeno": the prefilled cells of the "Příjmy a výdaje" row for the payment of a receivable or
-// liability. The payment date and amount, the document type, tax category and transaction type from
-// the item's template (or, without one, the document type that fits the item and `guess`), and the
-// counterparty in a note column if the sheet has one ("Poznámka"). As text, as the add form shows it.
+// liability. The payment date; the amount in the column of its tax category, and its total; the
+// document type, tax category and transaction type from the item's template (or, without one, the
+// document type that fits the item and `guess`); the item's document number, note and properties;
+// and `account` ("Banka / Interní doklad / Pokladna"). As text, as the add form shows it.
 export function paymentRowValues(
   incomeHeaderRow: readonly unknown[],
   item: RecordedItem,
   t: Pick<Template, "documentType" | "taxCategoryCode" | "transactionType"> | null,
   paymentDate: IsoDate,
+  account = "",
 ): string[] {
   const values = incomeHeaderRow.map(() => "");
   const lookup = findColumns(incomeHeaderRow, INCOME_EXPENSES.headers);
@@ -640,11 +783,40 @@ export function paymentRowValues(
   }
   const date = detectPaymentDateColumn(incomeHeaderRow);
   if (date !== null) values[date] = czechDate(paymentDate);
-  const { amount } = detectExtraColumns(incomeHeaderRow);
-  if (amount !== null && item.amount !== null) values[amount] = String(item.amount).replace(".", ",");
-  const note = incomeHeaderRow.map(normalizeHeader).findIndex((h) => /^poznámk/i.test(h));
-  if (note !== -1) values[note] = item.counterparty;
+  if (splitAmountColumns(incomeHeaderRow)) {
+    const columns = paymentAmountColumns(incomeHeaderRow, t?.taxCategoryCode ?? "");
+    if (columns) {
+      values[columns.amount] = amountText(item.amount);
+      if (columns.total !== null) values[columns.total] = amountText(item.amount);
+    }
+  } else {
+    const { amount } = detectExtraColumns(incomeHeaderRow);
+    if (amount !== null) values[amount] = amountText(item.amount);
+  }
+  const put = (index: number | null, value: string | undefined) => {
+    if (index !== null && value) values[index] = value;
+  };
+  put(findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.documentNumber), item.documentNumber);
+  put(findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.account), account);
+  put(findOptionalColumn(incomeHeaderRow, PROPERTY_HEADER), item.property);
+  put(noteColumn(incomeHeaderRow), item.note);
   return values;
+}
+
+// "Banka / Interní doklad / Pokladna" of the last payment of an item: the lowest row of "Příjmy a
+// výdaje" with the document number of one of the item's rows.
+export function lastPaymentAccount(
+  incomeHeaderRow: readonly unknown[],
+  incomeRows: readonly (readonly unknown[])[],
+  items: readonly RecordedItem[],
+  identity: Pick<Template, "itemType" | "counterparty" | "itemSubtype" | "property">,
+): string {
+  const number = findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.documentNumber);
+  const account = findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.account);
+  if (number === null || account === null) return "";
+  const own = new Set(items.filter((i) => i.documentNumber && isOccurrence(i, identity)).map((i) => i.documentNumber));
+  const row = [...incomeRows].reverse().find((r) => own.has(String(r[number] ?? "").trim()) && normalizeHeader(r[account]));
+  return row ? normalizeHeader(row[account]) : "";
 }
 
 // The payment mapping for an item without a template: the document type that fits the item type,
@@ -688,7 +860,15 @@ export function templateFromItem(
   const amounts = recent.map((i) => i.amount);
   const fixedAmount = item.amount !== null && amounts.length >= 3 && amounts.every((a) => a === item.amount);
   const chosen = period ?? "monthly";
+  // "CIO-SPR-2026-004" repeats as "CIO-SPR-RRRR-NNN"; only a placeholder external number repeats.
+  const numbered = /^(.*-)\d{4}-(\d+)$/.exec(item.documentNumber ?? "");
   return {
+    ...extrasOf({
+      documentNumber: numbered ? `${numbered[1]}RRRR-${"N".repeat(Math.max(2, numbered[2]!.length))}` : "",
+      issuer: item.issuer,
+      externalNumber: /^(neznámé|nepřiřazeno)$/.test(item.externalNumber ?? "") ? item.externalNumber : "",
+      variableSymbol: item.variableSymbol,
+    }),
     active: true,
     itemType: item.itemType,
     itemSubtype: item.itemSubtype,

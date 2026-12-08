@@ -118,6 +118,13 @@ const sk: typeof cs = {
     moved: "Riadok šablóny sa medzitým zmenil. Nič nebolo zmenené; zoznam je načítaný znova.",
     column: { item: "Položka", next: "Nabudúce", state: "Toto obdobie" },
     field: {
+      name: "Názov šablóny",
+      dueIn: "Deň splatnosti je dňom",
+      documentNumber: "Interní číslo dokladu",
+      issuer: "Vystavil",
+      externalNumber: "Externí číslo dokladu",
+      variableSymbol: "Variabilní symbol",
+      account: "Banka / Interní doklad / Pokladna",
       itemType: "Pohľadávka / Záväzok",
       itemSubtype: "Typ pohľadávky / záväzku",
       counterparty: "Odberateľ / Dodávateľ",
@@ -133,6 +140,9 @@ const sk: typeof cs = {
       note: "Poznámka",
     },
     form: {
+      nameHint: "Prázdny: ukáže sa odberateľ / dodávateľ a druh.",
+      documentNumberHint: "Napr. CIO-SPR-RRRR-NNN: RRRR je rok splatnosti, NNN ďalšie neobsadené číslo.",
+      noteHint: "YYYY a MM sa pri zápise nahradia rokom a mesiacom, za ktorý sa platí.",
       title: "Nová šablóna",
       editTitle: "Úprava šablóny: {counterparty}",
       active: "Aktívna",

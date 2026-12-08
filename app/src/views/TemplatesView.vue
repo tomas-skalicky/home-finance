@@ -14,6 +14,8 @@ import {
   isAlertable,
   isRecorded,
   itemLabel,
+  lastPaymentAccount,
+  templateTitle,
   propertiesOf,
   orderTemplates,
   parseAmount,
@@ -31,6 +33,7 @@ import {
   TemplateMovedError,
   deleteTemplate,
   loadItems,
+  loadPayments,
   loadTemplateLists,
   loadTemplates,
   recordOccurrences,
@@ -45,6 +48,7 @@ const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withTok
 const saved = ref<SavedTemplates | null>(null);
 const items = ref<Items | null>(null);
 const lists = ref(new Map<string, string[]>());
+const payments = ref<{ header: string[]; rows: string[][] }>({ header: [], rows: [] });
 const status = ref<string | null>(null);
 const problem = ref<string | null>(null);
 const adding = ref(false);
@@ -52,6 +56,21 @@ const editing = ref<SavedTemplate | null>(null);
 const confirmDelete = ref<SavedTemplate | null>(null);
 // Amounts typed for templates without one (energy), by template row.
 const amounts = reactive<Record<number, string>>({});
+
+// The values already used, offered as suggestions in the template form.
+const suggestions = computed(() => {
+  const account = payments.value.header.indexOf("Banka / Interní doklad / Pokladna");
+  return {
+    issuer: [...new Set(recorded.value.flatMap((i) => i.issuer ?? []))],
+    account: account === -1 ? [] : [...new Set(payments.value.rows.map((r) => (r[account] ?? "").trim()).filter(Boolean))],
+  };
+});
+// A template being edited without an account is offered the one of its last payment.
+const edited = computed(() => {
+  const template = editing.value;
+  if (!template || template.account) return template;
+  return { ...template, account: lastPaymentAccount(payments.value.header, payments.value.rows, recorded.value, template) };
+});
 
 const today = () => parseDate(new Date())!;
 const recorded = computed(() => (items.value && "items" in items.value ? items.value.items : []));
@@ -66,6 +85,7 @@ function load() {
     saved.value = await loadTemplates(withToken, id);
     items.value = await loadItems(withToken, id);
     lists.value = await loadTemplateLists(withToken, id);
+    payments.value = await loadPayments(withToken, id).catch(() => ({ header: [], rows: [] }));
   });
 }
 
@@ -98,7 +118,7 @@ function record(schedules: TemplateSchedule<SavedTemplate>[], note: string | nul
     const recordings: Recording[] = schedules
       .filter((s) => !isRecorded(s.template, fresh.items, s.next.periodKey))
       .map((s) => ({ template: s.template, occurrence: s.next, amount: amountOf(s.template) }));
-    const rows = await recordOccurrences(withToken, id, fresh.header, recordings);
+    const rows = await recordOccurrences(withToken, id, fresh.header, recordings, fresh.items);
     for (const s of schedules) delete amounts[s.template.rowNumber];
     await load();
     status.value =
@@ -205,6 +225,7 @@ watch(
     <TemplateForm
       v-if="adding"
       :lists="lists"
+      :suggestions="suggestions"
       :properties="propertiesOf(recorded)"
       :existing="saved?.templates ?? []"
       :busy="busy"
@@ -214,8 +235,9 @@ watch(
     <TemplateForm
       v-if="editing"
       :key="editing.rowNumber"
-      :template="editing"
+      :template="edited"
       :lists="lists"
+      :suggestions="suggestions"
       :properties="propertiesOf(recorded)"
       :existing="saved?.templates ?? []"
       :busy="busy"
@@ -259,7 +281,7 @@ watch(
           <tbody>
             <tr v-for="s in ordered" :key="s.template.rowNumber" :class="{ inactive: !s.template.active }">
               <td>
-                <strong>{{ s.template.counterparty }}</strong>
+                <strong>{{ templateTitle(s.template) }}</strong>
                 <br />
                 <small>{{ s.template.itemType }} · {{ itemLabel(s.template) }} → {{ s.template.transactionType || s.template.documentType }}</small>
                 <template v-if="isAlertable(s.template) && s.template.alert !== 'undecided'">

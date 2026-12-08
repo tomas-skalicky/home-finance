@@ -15,6 +15,10 @@ import {
   readTemplates,
   scheduleOf,
   templateFromItem,
+  fillPlaceholders,
+  lastPaymentAccount,
+  nextDocumentNumber,
+  templateTitle,
   templateOf,
   templateToInput,
   templateToSheetRow,
@@ -261,6 +265,7 @@ describe("writing rows", () => {
     expect(itemRowValues(RECEIVABLES_HEADER, template(), occurrence, 15000)).toEqual({
       values: ["2026-12-01", "Pohledávka", "Nájemné", "Nájemce A", "Krátkodobá", 15000, "2026-12-15", ""],
       dateIndexes: [6, 0],
+      documentNumber: "",
     });
     expect(itemRowValues(RECEIVABLES_HEADER, template(), occurrence, null)).toMatchObject({ values: expect.arrayContaining([""]) });
     expect(itemRowValues(RECEIVABLES_HEADER.slice(1, 5), template(), occurrence, 1)).toEqual({ missingHeaders: ["Splatnost"] });
@@ -270,7 +275,7 @@ describe("writing rows", () => {
   // covers: SCN-TEMPLATE-PAID
   it("prefills the income row of a payment from the template", () => {
     const paid = item({ amount: 15000.5 });
-    expect(paymentRowValues(INCOME_HEADER, paid, template(), "2026-12-07")).toEqual(["7. 12. 2026", "", "Příjem", "PD", "Nájemné", "", "15000,5", "Nájemce A"]);
+    expect(paymentRowValues(INCOME_HEADER, paid, template(), "2026-12-07")).toEqual(["7. 12. 2026", "", "Příjem", "PD", "Nájemné", "", "15000,5", ""]);
     // Without a template: the document type that fits a liability, the rest chosen in the form.
     expect(paymentRowValues(INCOME_HEADER, item({ itemType: "Závazek", amount: null }), null, "2026-12-07")).toEqual([
       "7. 12. 2026",
@@ -280,7 +285,7 @@ describe("writing rows", () => {
       "",
       "",
       "",
-      "Nájemce A",
+      "",
     ]);
   });
 
@@ -307,5 +312,57 @@ describe("writing rows", () => {
     expect(templateFromItem(quarterly[2]!, quarterly, mapping)).toMatchObject({ period: "quarterly", dueDay: 20, dueMonth: 8, fixedAmount: true });
     const single = item({ counterparty: "Nájemce C", dueDate: "2026-04-05", amount: 9000 });
     expect(templateFromItem(single, [single], mapping)).toMatchObject({ period: "monthly", dueDay: 5, dueMonth: null, amount: 9000, fixedAmount: false });
+  });
+});
+
+// covers: SCN-TEMPLATE-VALUES
+describe("values a template gives its rows", () => {
+  it("numbers the document after the highest used one and fills the month paid for", () => {
+    const used = ["ABC-SPR-2026-001", "ABC-SPR-2026-003", "ABC-SPR-2025-009", "XYZ-SPR-2026-007"];
+    expect(nextDocumentNumber("ABC-SPR-RRRR-NNN", used, "2026-12-15")).toBe("ABC-SPR-2026-004");
+    expect(nextDocumentNumber("ABC-SPR-RRRR-NNN", used, "2027-01-15")).toBe("ABC-SPR-2027-001");
+    expect(fillPlaceholders("Za YYYY-MM", "2026-12-15")).toBe("Za 2026-12");
+    expect(fillPlaceholders("Za MM/YYYY", "2026-12-15", "previous")).toBe("Za 01/2027");
+  });
+
+  it("names a template without a name after its counterparty and kind", () => {
+    expect(templateTitle({ counterparty: "Nájemce A", itemKind: "Nájemné" })).toBe("Nájemce A || Nájemné");
+    expect(templateTitle({ counterparty: "Nájemce A", itemKind: "Nájemné", name: "Byt A" })).toBe("Byt A");
+  });
+});
+
+// covers: SCN-PAY-FORM
+describe("the payment of an item", () => {
+  const header = [
+    "Datum",
+    "Interní číslo dokladu",
+    "Druh dokladu",
+    "Daňový / Nedaňový",
+    "Banka / Interní doklad / Pokladna",
+    "Popis transakce",
+    "Poznámka",
+    "Týkající se těchto nemovitostí",
+    "Zdanitelná částka",
+    "Nezdanitelná částka",
+    "Dohromady",
+    "Zdanitelná částka",
+    "Nezdanitelná částka",
+    "Dohromady",
+  ];
+  const paid = item({ amount: 500, documentNumber: "ABC-SPR-2026-001", note: "Za 2026-12", property: "Byt A" });
+  const mapping = { documentType: "Výdaj", taxCategoryCode: "VN", transactionType: "VN – Jiné" };
+
+  it("books the amount and total of the tax category and copies the item's values", () => {
+    expect(paymentRowValues(header, paid, mapping, "2026-12-07", "Pokladna")).toEqual(
+      ["7. 12. 2026", "ABC-SPR-2026-001", "Výdaj", "VN", "Pokladna", "VN – Jiné", "Za 2026-12", "Byt A"].concat(["", "", "", "", "500", "500"]),
+    );
+  });
+
+  it("finds the account of the item's last payment", () => {
+    const rows = [
+      ["", "ABC-SPR-2026-001", "", "", "Banka A"],
+      ["", "OTHER", "", "", "Banka B"],
+    ];
+    expect(lastPaymentAccount(header, rows, [paid], paid)).toBe("Banka A");
   });
 });

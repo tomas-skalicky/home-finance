@@ -53,12 +53,14 @@ const RecurringItems = (() => {
     const columns = R.findColumns(header, R.RECEIVABLES_PAYABLES.headers).columns;
 
     const written = [];
+    const used = items.items.flatMap((i) => i.documentNumber || []);
     for (const { template, occurrence } of R.dueForAutoRecording(templates.templates, items.items, R.parseDate(now))) {
-      const row = R.itemRowValues(header, template, occurrence, template.amount);
+      const row = R.itemRowValues(header, template, occurrence, template.amount, used);
       if (row.missingHeaders) {
         Logger.log(`Sheet "${R.RECEIVABLES_PAYABLES.sheetName}" lacks columns: ${row.missingHeaders.join(", ")} => Abort ❌`);
         return written;
       }
+      used.push(row.documentNumber);
       // Dates as Date objects, so the sheet stores dates, not text.
       const cells = row.values.map((value, index) => (row.dateIndexes.includes(index) ? toDate(R.parts(value)) : value));
       itemsSheet.appendRow(cells);

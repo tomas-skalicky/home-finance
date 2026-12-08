@@ -116,6 +116,13 @@ export default {
     moved: "Řádek šablony se mezitím změnil. Nic nebylo změněno; seznam je načtený znovu.",
     column: { item: "Položka", next: "Příště", state: "Toto období" },
     field: {
+      name: "Název šablony",
+      dueIn: "Den splatnosti je dnem",
+      documentNumber: "Interní číslo dokladu",
+      issuer: "Vystavil",
+      externalNumber: "Externí číslo dokladu",
+      variableSymbol: "Variabilní symbol",
+      account: "Banka / Interní doklad / Pokladna",
       itemType: "Pohledávka / Závazek",
       itemSubtype: "Typ pohledávky / závazku",
       counterparty: "Odběratel / Dodavatel",
@@ -131,6 +138,9 @@ export default {
       note: "Poznámka",
     },
     form: {
+      nameHint: "Prázdný: ukáže se odběratel / dodavatel a druh.",
+      documentNumberHint: "Např. CIO-SPR-RRRR-NNN: RRRR je rok splatnosti, NNN další neobsazené číslo.",
+      noteHint: "YYYY a MM se při zápisu nahradí rokem a měsícem, za který se platí.",
       title: "Nová šablona",
       editTitle: "Úprava šablony: {counterparty}",
       active: "Aktivní",

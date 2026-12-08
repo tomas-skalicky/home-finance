@@ -261,6 +261,21 @@ A receivable's template also holds its overdue alert ([SCN-ALERT-TEMPLATE](#scn-
 
 "Přidat šablonu", "Upravit" and "Smazat" on the templates page use the same form and checks. Editing and deleting happen only if the template's row still holds the same item. Code: [`templates.ts`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
 
+### SCN-TEMPLATE-VALUES: A template's name and the values of its rows
+
+The template form also has ([ADR-0023](adr/0023-template-values-and-payment-form.md)):
+
+| Field (column of "Opakované položky") | Use |
+|---|---|
+| Název šablony ("Název") | Shown in the list; without one, "Odběratel / Dodavatel \|\| Druh pohledávky / závazku" |
+| Den splatnosti je dnem | "měsíce, za nějž se platí" (default) or "měsíce předcházejícího měsíci, za nějž se platí" |
+| Interní číslo dokladu | A pattern such as `ABC-SPR-RRRR-NNN`: RRRR (or YYYY) is the year of the due date, NNN the highest number used in "Pohledávky a závazky" with the same rest, plus one |
+| Vystavil, Externí číslo dokladu, Variabilní symbol | Written as they are |
+| Poznámka | YYYY (or RRRR) and MM become the year and month paid for |
+| Banka / Interní doklad / Pokladna | The account of the payment; empty, the form offers the one of the item's last payment, and each "Uhrazeno" saves the one used |
+
+"Zapsat" and the daily recording write these into the columns of the same name, if the sheet has them. A new "Opakované položky" has all the columns; an older one gets them at the end of its header row when a template needs them. "Uložit jako šablonu" takes the pattern from a number like `ABC-SPR-2026-004`, "Vystavil", "Variabilní symbol" and an external number "neznámé" or "nepřiřazeno".
+
 ### SCN-TEMPLATE-ORDER: Templates in the order they are entered
 
 "Opakované položky" lists the templates **most likely to be entered next first**:
@@ -310,12 +325,16 @@ The new row gets the dependent dropdowns, as an added row does. The sheet is rea
 
 ### SCN-TEMPLATE-PAID: Mark a receivable or liability as paid
 
-"Uhrazeno" is offered on every row of "Pohledávky a závazky" whose paid column is empty or says no. It opens the add form of "Příjmy a výdaje" ("Úhrada řádku …") prefilled with:
+"Uhrazeno" is offered on every row of "Pohledávky a závazky" whose paid column is empty or says no. It opens the add form of "Příjmy a výdaje" ("Úhrada řádku …") as in SCN-PAY-FORM.
+
+### SCN-PAY-FORM: What the payment form holds
 
 - today's date in "Datum",
-- the item's amount in "Částka",
 - the document type, tax category and transaction type from the item's template, or guessed as in SCN-TEMPLATE-SAVE without one,
-- the counterparty in "Poznámka".
+- the item's "Poznámka" and "Týkající se těchto nemovitostí",
+- "Banka / Interní doklad / Pokladna" from the template, or from the item's last payment (found by its document numbers),
+- the item's amount in the one amount field of the tax category: "Zdanitelná částka" or "Nezdanitelná částka" of the income (PD, PN) or expense (VD, VN; VDZ is taxable) columns. It moves when the category changes. The other amount fields and both "Dohromady" are not shown; the "Dohromady" of that side gets the same amount. A sheet with a single "Částka" column gets it there,
+- the item's "Interní číslo dokladu", written without a field.
 
 The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", the item's paid column gets the date from the form's "Datum". This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to mark the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
 

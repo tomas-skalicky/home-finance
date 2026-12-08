@@ -2,6 +2,7 @@
 // overdue alert as a flag on a receivable's template (ADR-0014), and the rows "Zapsat" adds to
 // "Pohledávky a závazky". All parsing and decisions are in @home-finance/rules.
 import {
+  INCOME_EXPENSES,
   PAYMENT_MAPPING_RANGES,
   RECEIVABLES_PAYABLES,
   type DependentChange,
@@ -12,11 +13,13 @@ import {
   TEMPLATE_HEADER_ROW,
   type Template,
   columnNumberToLetter,
+  extraColumnIndexes,
   finalDependentRanges,
   findAlertColumns,
   findColumns,
   findOptionalColumn,
   itemRowValues,
+  missingExtraHeaders,
   normalizeHeader,
   readItems,
   readTemplates,
@@ -33,6 +36,7 @@ import {
   getRawValues,
   getSheetInfo,
   getSheetTitles,
+  getValues,
   setValues,
   updateCells,
 } from "../google/sheets";
@@ -96,6 +100,7 @@ const hasAlertValues = (t: Template) => t.alert !== "undecided" || t.tenantEmail
 function missingColumnsFor(header: string[], template: Template): string[] {
   const missing: string[] = [];
   if (template.property !== "" && findOptionalColumn(header, TEMPLATES.optionalHeaders.property) === null) missing.push(TEMPLATES.optionalHeaders.property);
+  missing.push(...missingExtraHeaders(header, template));
   if (hasAlertValues(template)) missing.push(...findAlertColumns(header).missingHeaders);
   return missing;
 }
@@ -160,7 +165,12 @@ export async function updateTemplate(withToken: Call, spreadsheetId: string, hea
   header = await withNeededColumns(withToken, spreadsheetId, header, updated);
   const row = templateToSheetRow(header, updated)!;
   const property = findOptionalColumn(header, TEMPLATES.optionalHeaders.property);
-  const indexes = [...Object.values(columns).map((c) => c.index), ...Object.values(findAlertColumns(header).columns), ...(property === null ? [] : [property])];
+  const indexes = [
+    ...Object.values(columns).map((c) => c.index),
+    ...Object.values(findAlertColumns(header).columns),
+    ...(property === null ? [] : [property]),
+    ...extraColumnIndexes(header),
+  ];
   const cells = indexes.map((index) => ({
     range: a1Range(TEMPLATES.sheetName, `${columnNumberToLetter(index + 1)}${original.rowNumber}`),
     value: row[index]!,
@@ -175,20 +185,35 @@ export async function deleteTemplate(withToken: Call, spreadsheetId: string, hea
   await withToken((t) => deleteRow(t, spreadsheetId, sheetId, template.rowNumber));
 }
 
+// The header row and data of "Příjmy a výdaje", for the account of earlier payments.
+export async function loadPayments(withToken: Call, spreadsheetId: string): Promise<{ header: string[]; rows: string[][] }> {
+  const { sheetName, headerRowNumber } = INCOME_EXPENSES;
+  const [header = [], ...rows] = await withToken((t) => getValues(t, spreadsheetId, a1Range(sheetName, `A${headerRowNumber}:ZZ`)));
+  return { header: header.map((h) => normalizeHeader(h)), rows };
+}
+
 export type Recording = { template: Template; occurrence: Occurrence; amount: number | null };
 
 // "Zapsat": appends one row per occurrence to "Pohledávky a závazky", as if typed (dates are ISO
 // text, which Sheets reads as dates), and gives each new row the dependent dropdowns, as the add
 // form does. Returns the row numbers written.
-export async function recordOccurrences(withToken: Call, spreadsheetId: string, header: string[], recordings: Recording[]): Promise<number[]> {
+export async function recordOccurrences(
+  withToken: Call,
+  spreadsheetId: string,
+  header: string[],
+  recordings: Recording[],
+  items: readonly RecordedItem[],
+): Promise<number[]> {
+  const used = items.flatMap((i) => i.documentNumber ?? []);
   const { sheetName, headerRowNumber } = RECEIVABLES_PAYABLES;
   const lookup = findColumns(header, RECEIVABLES_PAYABLES.headers);
   if (!lookup.ok) throw new Error(`Missing columns: ${lookup.missingHeaders.join(", ")}`);
   const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, sheetName, headerRowNumber + 1));
   const written: number[] = [];
   for (const { template, occurrence, amount } of recordings) {
-    const row = itemRowValues(header, template, occurrence, amount);
+    const row = itemRowValues(header, template, occurrence, amount, used);
     if ("missingHeaders" in row) throw new Error(`Missing columns: ${row.missingHeaders.join(", ")}`);
+    used.push(row.documentNumber);
     const rowNumber = await withToken((t) => appendRow(t, spreadsheetId, sheetName, headerRowNumber, row.values));
     const changesFor = receivablesPayablesChanges as (key: string, value: unknown) => DependentChange<string>[];
     const ranges = finalDependentRanges(changesFor, "itemType", {

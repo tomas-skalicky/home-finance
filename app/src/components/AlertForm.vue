@@ -5,7 +5,7 @@
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
 // The checks are the rules' (parseDefinitionInput), shared with the proposals.
 import { type AlertDefinition, type DefinitionInput, type ItemIdentity, PERIODS, parseDefinitionInput } from "@home-finance/rules";
-import { reactive, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { definitionErrorText } from "../alerts/definitionErrors";
 
@@ -43,6 +43,14 @@ const form = reactive<DefinitionInput>({
 const errors = reactive<Record<string, string>>({});
 const listId = `alert-form-${Math.random().toString(36).slice(2)}`;
 const formId = ref(listId);
+const formElement = ref<HTMLFormElement | null>(null);
+
+// The form opens above the lists, often off screen when "Upravit" or "Otevřít ve formuláři" was
+// clicked further down: bring it into view and put the cursor in its first text field.
+onMounted(() => {
+  formElement.value?.scrollIntoView({ block: "start" });
+  formElement.value?.querySelector<HTMLInputElement>("input:not([type=checkbox])")?.focus({ preventScroll: true });
+});
 
 function submit() {
   for (const key of Object.keys(errors)) delete errors[key];
@@ -56,7 +64,7 @@ function submit() {
 </script>
 
 <template>
-  <form class="add-row" novalidate @submit.prevent="submit">
+  <form ref="formElement" class="add-row" novalidate @submit.prevent="submit">
     <h3>{{ definition ? t("alerts.form.editTitle", { tenant: definition.counterparty }) : t("alerts.form.addTitle") }}</h3>
     <p class="hint">{{ t("alerts.form.templateHint") }}</p>
     <div class="fields">

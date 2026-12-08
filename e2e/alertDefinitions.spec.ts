@@ -113,8 +113,12 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
   const card = page.locator(".cards li").filter({ hasText: "Nájemce A (demo)" });
   await expect(card).toContainText("2026-04: 10 dní po splatnosti");
 
+  // The form opens above the lists, so the page scrolls up to it and the cursor goes to its first text field.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await card.getByRole("button", { name: "Upravit" }).click();
   await expect(form(page).getByRole("heading")).toHaveText("Úprava upozornění: Nájemce A (demo)");
+  await expect(form(page).getByRole("heading")).toBeInViewport();
+  await expect(field(page, "Odběratel (nájemce)")).toBeFocused();
   await expect(field(page, "Den splatnosti")).toHaveValue("15");
   await field(page, "Částka").fill("16000");
   await field(page, "E-mail dlužníka").fill("novy.najemce@example.com");

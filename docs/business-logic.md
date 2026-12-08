@@ -541,7 +541,7 @@ Each value goes under its header, wherever the column is. For each saved alert t
 
 ### SCN-ALERT-EDIT: Edit an alert
 
-"Upravit" on a saved alert opens the same form, prefilled; every field can be changed, including "Upozorněno za období" (clear it to be alerted again for that period). The template's row is rewritten column by column, so the owner may reorder the sheet's columns, and only if it still holds the same item. The template's amount, repetition, due day and note change with it: they are one description of the item.
+"Upravit" on a saved alert opens the same form, prefilled, above the lists; the page scrolls to it and puts the cursor in its first text field (so does "Otevřít ve formuláři" on a proposal). Every field can be changed, including "Upozorněno za období" (clear it to be alerted again for that period). The template's row is rewritten column by column, so the owner may reorder the sheet's columns, and only if it still holds the same item. The template's amount, repetition, due day and note change with it: they are one description of the item.
 
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 

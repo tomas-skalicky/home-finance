@@ -75,12 +75,19 @@ test("saves a receivable as a template, with the repetition and the income side 
   await expect(field(page, form, "Druh dokladu")).toHaveValue("Příjem");
   await expect(field(page, form, "Daňový / Nedaňový")).toHaveValue("PD");
   await expect(field(page, form, "Popis transakce")).toHaveValue("Nájemné");
+  await expect(field(page, form, "Název šablony")).toHaveValue("Nájemce A (demo) || Krátkodobá");
 
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Šablona pro Nájemce A (demo) byla uložena do listu „Opakované položky“.")).toBeVisible();
   expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(TEMPLATE_HEADER_ROW);
   const rent = rentTemplate("Nájemce A (demo)", 15000, 15);
-  expect(sheets.row(demoId, "Opakované položky", 2)).toEqual([...rent.slice(0, 10), "měsíce, za nějž se platí", ...rent.slice(10)]);
+  expect(sheets.row(demoId, "Opakované položky", 2)).toEqual([
+    ...rent.slice(0, 10),
+    "měsíce, za nějž se platí",
+    ...rent.slice(10),
+    "",
+    "Nájemce A (demo) || Krátkodobá",
+  ]);
 
   // The same item again: no second template.
   await sheetRow(page, 9).getByRole("button", { name: "Uložit jako šablonu" }).click();
@@ -96,6 +103,45 @@ test("saves a receivable as a template, with the repetition and the income side 
   await page.getByRole("checkbox", { name: "Pevná částka (denní úloha ji zapíše sama)" }).check();
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Pevná částka potřebuje částku.")).toBeVisible();
+});
+
+// covers: SCN-TEMPLATE-SAVE
+test("takes the note from the row and the payment side and account from its payment", async ({ page, app, sheets, demoId }) => {
+  await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
+  for (const title of ["Pohledávky a závazky", "Příjmy a výdaje"]) sheets.removeSheet(demoId, title);
+  sheets.addSheet(demoId, "Pohledávky a závazky", [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      "Interní číslo dokladu",
+      "Pohledávka / Závazek",
+      "Typ pohledávky / závazku",
+      "Odběratel / Dodavatel",
+      "Druh pohledávky / závazku",
+      "Částka",
+      "Splatnost",
+      "Poznámka",
+    ],
+    ["ABC-2026-004", "Pohledávka", "Nájemné", "Nájemce A (demo)", "Krátkodobá", 500, dateSerial("2026-04-15"), "garáž"],
+  ]);
+  sheets.addSheet(demoId, "Příjmy a výdaje", [
+    [],
+    [],
+    ["Datum", "Interní číslo dokladu", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Banka / Interní doklad / Pokladna"],
+    [dateSerial("2026-04-15"), "ABC-2026-004", "Příjem", "PN", "Nájemné", "Banka Demo"],
+  ]);
+  await open(page, app, "Pohledávky a závazky");
+  await sheetRow(page, 7).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  const form = "Nová šablona";
+  await expect(field(page, form, "Název šablony")).toHaveValue("Nájemce A (demo) || Krátkodobá");
+  await expect(field(page, form, "Poznámka")).toHaveValue("garáž");
+  await expect(field(page, form, "Druh dokladu")).toHaveValue("Příjem");
+  await expect(field(page, form, "Daňový / Nedaňový")).toHaveValue("PN");
+  await expect(field(page, form, "Popis transakce")).toHaveValue("Nájemné");
+  await expect(field(page, form, "Banka / Interní doklad / Pokladna")).toHaveValue("Banka Demo");
 });
 
 // covers: SCN-TEMPLATE-SAVE, SCN-ITEM-IDENTITY

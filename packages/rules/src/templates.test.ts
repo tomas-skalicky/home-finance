@@ -11,6 +11,7 @@ import {
   orderTemplates,
   parseTemplateInput,
   paymentRowValues,
+  paymentValuesOf,
   readItems,
   readTemplates,
   scheduleOf,
@@ -306,12 +307,39 @@ describe("writing rows", () => {
   it("makes a template from a row and the item's earlier rows", () => {
     const mapping = { documentType: "Příjem", taxCategoryCode: "PD", transactionType: "Nájemné" };
     const series = ["2026-01-15", "2026-02-15", "2026-03-15", "2026-04-15"].map((dueDate) => item({ dueDate }));
-    expect(templateFromItem(series[3]!, series, mapping)).toEqual(template());
+    expect(templateFromItem(series[3]!, series, mapping)).toEqual(template({ name: "Nájemce A || Krátkodobá" }));
     // A quarterly series keeps its due month; one row alone is monthly and not fixed.
     const quarterly = ["2026-02-20", "2026-05-20", "2026-08-20"].map((dueDate) => item({ dueDate, amount: 3000 }));
     expect(templateFromItem(quarterly[2]!, quarterly, mapping)).toMatchObject({ period: "quarterly", dueDay: 20, dueMonth: 8, fixedAmount: true });
     const single = item({ counterparty: "Nájemce C", dueDate: "2026-04-05", amount: 9000 });
     expect(templateFromItem(single, [single], mapping)).toMatchObject({ period: "monthly", dueDay: 5, dueMonth: null, amount: 9000, fixedAmount: false });
+  });
+
+  // covers: SCN-TEMPLATE-SAVE
+  it("names the template after the counterparty and the kind, and takes the row's note and the account", () => {
+    const mapping = { documentType: "Příjem", taxCategoryCode: "PN", transactionType: "Ostatní", account: "Banka A" };
+    const noted = item({ note: "byt A, 2. patro" });
+    expect(templateFromItem(noted, [noted], mapping)).toMatchObject({ ...mapping, name: "Nájemce A || Krátkodobá", note: "byt A, 2. patro" });
+    const unnamed = item({ itemKind: "" });
+    const plain = templateFromItem(unnamed, [unnamed], { documentType: "Příjem", taxCategoryCode: "", transactionType: "" });
+    expect(plain.name).toBe("Nájemce A");
+    expect(plain).not.toHaveProperty("account");
+  });
+
+  // covers: SCN-TEMPLATE-SAVE
+  it("takes the payment side and the account from the payment with the same document number", () => {
+    const header = ["Datum", "Interní číslo dokladu", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Banka / Interní doklad / Pokladna"];
+    const rows = [
+      ["1. 4. 2026", "ABC-2026-004", "Příjem", "PD", "Nájemné", "Banka A"],
+      ["2. 4. 2026", "OTHER", "Výdaj", "VD", "Opravy", "Banka B"],
+      ["3. 4. 2026", " ABC-2026-004 ", "Příjem", "PN", "Zálohy na služby", ""],
+    ];
+    // The lowest such row decides; an empty cell is left to the guess.
+    expect(paymentValuesOf(header, rows, "ABC-2026-004")).toEqual({ documentType: "Příjem", taxCategoryCode: "PN", transactionType: "Zálohy na služby" });
+    expect(paymentValuesOf(header, rows, "OTHER")).toEqual({ documentType: "Výdaj", taxCategoryCode: "VD", transactionType: "Opravy", account: "Banka B" });
+    expect(paymentValuesOf(header, rows, "MISSING")).toEqual({});
+    expect(paymentValuesOf(header, rows, undefined)).toEqual({});
+    expect(paymentValuesOf(["Datum", "Číslo dokladu", "Druh dokladu"], [["", "OTHER", "Výdaj"]], "OTHER")).toEqual({});
   });
 });
 

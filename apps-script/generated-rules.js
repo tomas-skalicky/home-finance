@@ -133,6 +133,7 @@ var HomeFinanceRules = (() => {
     parts: () => parts,
     paymentAmountColumns: () => paymentAmountColumns,
     paymentRowValues: () => paymentRowValues,
+    paymentValuesOf: () => paymentValuesOf,
     periodFromText: () => periodFromText,
     periodKey: () => periodKey,
     problemPush: () => problemPush,
@@ -1315,6 +1316,21 @@ var HomeFinanceRules = (() => {
     const row = [...incomeRows].reverse().find((r) => own.has(String(r[number] ?? "").trim()) && normalizeHeader(r[account]));
     return row ? normalizeHeader(row[account]) : "";
   }
+  function paymentValuesOf(incomeHeaderRow, incomeRows, documentNumber) {
+    const number = findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.documentNumber);
+    const wanted = (documentNumber ?? "").trim();
+    if (number === null || !wanted) return {};
+    const row = [...incomeRows].reverse().find((r) => String(r[number] ?? "").trim() === wanted);
+    if (!row) return {};
+    const headers = { ...INCOME_EXPENSES.headers, account: TEMPLATES.extraHeaders.account };
+    const values = {};
+    for (const key of Object.keys(headers)) {
+      const index = findOptionalColumn(incomeHeaderRow, headers[key]);
+      const value = index === null ? "" : normalizeHeader(row[index]);
+      if (value) values[key] = value;
+    }
+    return values;
+  }
   function guessPaymentMapping(itemType, itemSubtype, lists) {
     const documentType = DOCUMENT_TYPE_BY_ITEM_TYPE[itemType] ?? "";
     const codeRange = INCOME_EXPENSES.taxCategoryRangeByDocumentType[documentType];
@@ -1328,6 +1344,7 @@ var HomeFinanceRules = (() => {
     ...Object.values(INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode)
   ];
   function templateFromItem(item, items, mapping) {
+    const { account, ...payment } = mapping;
     const series = items.filter((i) => isOccurrence(i, item) && i.dueDate !== null).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
     const months = [...new Set(series.map((i) => monthIndex(i.dueDate)))];
     const gaps = months.slice(1).map((m, i) => m - months[i]);
@@ -1341,10 +1358,12 @@ var HomeFinanceRules = (() => {
     const numbered = /^(.*-)\d{4}-(\d+)$/.exec(item.documentNumber ?? "");
     return {
       ...extrasOf({
+        name: [item.counterparty, item.itemKind].filter(Boolean).join(" || "),
         documentNumber: numbered ? `${numbered[1]}RRRR-${"N".repeat(Math.max(2, numbered[2].length))}` : "",
         issuer: item.issuer,
         externalNumber: /^(neznámé|nepřiřazeno)$/.test(item.externalNumber ?? "") ? item.externalNumber : "",
-        variableSymbol: item.variableSymbol
+        variableSymbol: item.variableSymbol,
+        account
       }),
       active: true,
       itemType: item.itemType,
@@ -1357,8 +1376,8 @@ var HomeFinanceRules = (() => {
       period: chosen,
       dueDay: item.dueDate && !period ? parts(item.dueDate).day : dueDay,
       dueMonth: chosen === "monthly" || !dueDate ? null : parts(dueDate).month,
-      ...mapping,
-      note: "",
+      ...payment,
+      note: item.note ?? "",
       alert: "undecided",
       tenantEmail: "",
       graceDays: DEFAULT_GRACE_DAYS,

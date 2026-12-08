@@ -236,8 +236,11 @@ A template saved before the column existed has no properties. Once the owner fil
 | Pohledávka / Závazek, type, counterparty, Týkající se těchto nemovitostí, kind, amount | The row's values |
 | Opakování, Den splatnosti, Měsíc splatnosti | From the item's earlier rows when they repeat monthly, quarterly or yearly (one missing period tolerated, the most frequent due day of the last six); otherwise monthly, on the row's due day |
 | Pevná částka | Ticked when the last three or more occurrences all had this amount |
-| Druh dokladu | "Příjem" for a receivable, "Výdaj" for a liability |
-| Daňový / Nedaňový, Popis transakce | The first tax category of that document type whose list of transaction types holds the row's type ("Nájemné" → PD / Nájemné); empty otherwise |
+| Název šablony | "Odběratel / Dodavatel \|\| Druh pohledávky / závazku" of the row, e.g. "Nájemce A \|\| Krátkodobá" |
+| Poznámka | The row's "Poznámka" |
+| Druh dokladu, Daňový / Nedaňový, Popis transakce, Banka / Interní doklad / Pokladna | The row of "Příjmy a výdaje" with the same "Interní číslo dokladu" (the lowest one, if several), each where that row fills it in |
+| Druh dokladu, otherwise | "Příjem" for a receivable, "Výdaj" for a liability |
+| Daňový / Nedaňový, Popis transakce, otherwise | The first tax category of that document type whose list of transaction types holds the row's type ("Nájemné" → PD / Nájemné); empty otherwise |
 
 The form chooses from select boxes ([ADR-0020](adr/0020-sorted-lists-and-template-select-boxes.md)):
 

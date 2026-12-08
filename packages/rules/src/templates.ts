@@ -819,6 +819,30 @@ export function lastPaymentAccount(
   return row ? normalizeHeader(row[account]) : "";
 }
 
+// "Uložit jako šablonu": the payment values of the row's item from the lowest row of "Příjmy a
+// výdaje" with the same "Interní číslo dokladu": its "Druh dokladu", "Daňový / Nedaňový", "Popis
+// transakce" and "Banka / Interní doklad / Pokladna", only those it fills in. Empty without such a
+// row, or without the columns.
+export function paymentValuesOf(
+  incomeHeaderRow: readonly unknown[],
+  incomeRows: readonly (readonly unknown[])[],
+  documentNumber: string | undefined,
+): Partial<Pick<Template, "documentType" | "taxCategoryCode" | "transactionType" | "account">> {
+  const number = findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.documentNumber);
+  const wanted = (documentNumber ?? "").trim();
+  if (number === null || !wanted) return {};
+  const row = [...incomeRows].reverse().find((r) => String(r[number] ?? "").trim() === wanted);
+  if (!row) return {};
+  const headers = { ...INCOME_EXPENSES.headers, account: TEMPLATES.extraHeaders.account };
+  const values: Partial<Pick<Template, keyof typeof headers>> = {};
+  for (const key of Object.keys(headers) as (keyof typeof headers)[]) {
+    const index = findOptionalColumn(incomeHeaderRow, headers[key]);
+    const value = index === null ? "" : normalizeHeader(row[index]);
+    if (value) values[key] = value;
+  }
+  return values;
+}
+
 // The payment mapping for an item without a template: the document type that fits the item type,
 // and the first tax category whose list of transaction types holds the item's subtype ("Nájemné"
 // is in the list of PD). `lists` are the spreadsheet's named ranges by name.
@@ -844,12 +868,14 @@ export const PAYMENT_MAPPING_RANGES = [
 // "Uložit jako šablonu" on a row: a template for that row's item. Repetition, due day and month
 // come from the item's earlier rows when they repeat regularly (the last occurrences decide, as in
 // the alert proposals); otherwise monthly, on the row's due day. The amount is fixed when the last
-// three or more occurrences all had it.
+// three or more occurrences all had it. The name is "Odběratel / Dodavatel || Druh pohledávky /
+// závazku" and the note the row's; `mapping` gives the payment side and may give the account.
 export function templateFromItem(
   item: RecordedItem,
   items: readonly RecordedItem[],
-  mapping: Pick<Template, "documentType" | "taxCategoryCode" | "transactionType">,
+  mapping: Pick<Template, "documentType" | "taxCategoryCode" | "transactionType"> & { account?: string },
 ): Template {
+  const { account, ...payment } = mapping;
   const series = items.filter((i) => isOccurrence(i, item) && i.dueDate !== null).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!));
   const months = [...new Set(series.map((i) => monthIndex(i.dueDate!)))];
   const gaps = months.slice(1).map((m, i) => m - months[i]!);
@@ -864,10 +890,12 @@ export function templateFromItem(
   const numbered = /^(.*-)\d{4}-(\d+)$/.exec(item.documentNumber ?? "");
   return {
     ...extrasOf({
+      name: [item.counterparty, item.itemKind].filter(Boolean).join(" || "),
       documentNumber: numbered ? `${numbered[1]}RRRR-${"N".repeat(Math.max(2, numbered[2]!.length))}` : "",
       issuer: item.issuer,
       externalNumber: /^(neznámé|nepřiřazeno)$/.test(item.externalNumber ?? "") ? item.externalNumber : "",
       variableSymbol: item.variableSymbol,
+      account,
     }),
     active: true,
     itemType: item.itemType,
@@ -880,8 +908,8 @@ export function templateFromItem(
     period: chosen,
     dueDay: item.dueDate && !period ? parts(item.dueDate).day : dueDay,
     dueMonth: chosen === "monthly" || !dueDate ? null : parts(dueDate).month,
-    ...mapping,
-    note: "",
+    ...payment,
+    note: item.note ?? "",
     alert: "undecided",
     tenantEmail: "",
     graceDays: DEFAULT_GRACE_DAYS,

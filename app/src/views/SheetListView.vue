@@ -30,6 +30,7 @@ import {
   paymentRowValues,
   readItems,
   repeatRowValues,
+  paymentValuesOf,
   templateFromItem,
   itemLabel,
   propertiesOf,
@@ -325,7 +326,9 @@ function onPaid(incomeRowNumber: number, values: string[]) {
 }
 
 // "Uložit jako šablonu": a template from this row and the item's earlier rows (templateFromItem),
-// opened in the template form; saved into "Opakované položky".
+// opened in the template form; saved into "Opakované položky". The payment side and the account
+// come from the row of "Příjmy a výdaje" with the same document number (paymentValuesOf), the rest
+// of the payment side is guessed from the lists.
 function startTemplate(row: Row) {
   const item = itemOf(row);
   if (!spreadsheet.value || !item) return;
@@ -346,8 +349,10 @@ function startTemplate(row: Row) {
     const lists = await loadTemplateLists(withToken, id);
     const all = await loadItems(withToken, id);
     const items = "items" in all ? all.items : [item];
+    const payments = await loadPayments(withToken, id);
+    const mapping = { ...guessPaymentMapping(item.itemType, item.itemSubtype, lists), ...paymentValuesOf(payments.header, payments.rows, item.documentNumber) };
     templating.value = {
-      initial: templateFromItem(item, items, guessPaymentMapping(item.itemType, item.itemSubtype, lists)),
+      initial: templateFromItem(item, items, mapping),
       saved,
       lists,
       properties: propertiesOf(items),

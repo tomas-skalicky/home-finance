@@ -7,6 +7,7 @@ import {
   definitionToRow,
   definitionToSheetRow,
   detectExtraColumns,
+  detectPaymentColumns,
   dueDateInPeriod,
   isPeriodKey,
   parsePaid,
@@ -47,6 +48,14 @@ describe("detectExtraColumns and readReceivables", () => {
     expect(detectExtraColumns(HEADER)).toEqual({ dueDate: 6, amount: 5, paid: 7 });
     expect(detectExtraColumns(["Datum splatnosti", "Suma Kč", "Datum úhrady"])).toEqual({ dueDate: 0, amount: 1, paid: 2 });
     expect(detectExtraColumns(["A", "B"])).toEqual({ dueDate: null, amount: null, paid: null });
+  });
+
+  // covers: SCN-PAY-FORM
+  it("tells the amount paid and the shortfall apart from the amount and paid columns", () => {
+    const header = ["Částka inkasa / úhrady", "Nedoplatek pohledávky / závazku", "Částka", "Splatnost", "Uhrazeno"];
+    expect(detectExtraColumns(header)).toEqual({ dueDate: 3, amount: 2, paid: 4 });
+    expect(detectPaymentColumns(header)).toEqual({ paidAmount: 0, shortfall: 1 });
+    expect(detectPaymentColumns(HEADER)).toEqual({ paidAmount: null, shortfall: null });
   });
 
   it("reads only receivables, with parsed values", () => {

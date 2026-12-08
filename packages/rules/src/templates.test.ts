@@ -9,6 +9,8 @@ import {
   guessPaymentMapping,
   itemRowValues,
   orderTemplates,
+  paidRowCells,
+  paymentAmountOf,
   parseTemplateInput,
   paymentRowValues,
   paymentValuesOf,
@@ -288,6 +290,41 @@ describe("writing rows", () => {
       "",
       "",
     ]);
+  });
+
+  // covers: SCN-PAY-FORM
+  it("reads the amount of a saved payment row", () => {
+    expect(paymentAmountOf(INCOME_HEADER, ["7. 12. 2026", "", "Příjem", "PD", "Nájemné", "", "15000,5", ""])).toBe(15000.5);
+    expect(paymentAmountOf(INCOME_HEADER, ["7. 12. 2026", "", "Příjem", "PD", "Nájemné", "", "", ""])).toBeNull();
+    const amounts = ["Zdanitelná částka", "Nezdanitelná částka", "Dohromady"];
+    const split = ["Datum", "Popis transakce", ...amounts, ...amounts];
+    // Only the amount fields count, not "Dohromady".
+    expect(paymentAmountOf(split, ["7. 12. 2026", "Nájemné", "", "500", "500", "", "", ""])).toBe(500);
+  });
+
+  // covers: SCN-PAY-FORM
+  it("writes the date, the amount paid and the shortfall to the paid item", () => {
+    const header = ["Datum vzniku", "Pohledávka / Závazek", "Částka", "Splatnost", "Datum úhrady", "Částka inkasa / úhrady", "Nedoplatek pohledávky / závazku"];
+    const row = ["1. 4. 2026", "Pohledávka", "15 000,00 Kč", "15. 4. 2026", "", "", ""];
+    expect(paidRowCells(header, row, "2. 5. 2026", 15000)).toEqual([
+      { index: 4, value: "2. 5. 2026" },
+      { index: 5, value: "15000" },
+      { index: 6, value: "0" },
+    ]);
+    // Paid in parts: the earlier part is added; a smaller payment leaves a shortfall.
+    expect(paidRowCells(header, [...row.slice(0, 5), "5000", "10000"], "2. 5. 2026", 4000.25)).toEqual([
+      { index: 4, value: "2. 5. 2026" },
+      { index: 5, value: "9000,25" },
+      { index: 6, value: "5999,75" },
+    ]);
+    // A formula cell is left alone; without an amount only the date is written.
+    expect(paidRowCells(header, row, "2. 5. 2026", 15000, [false, false, false, false, false, false, true])).toEqual([
+      { index: 4, value: "2. 5. 2026" },
+      { index: 5, value: "15000" },
+    ]);
+    expect(paidRowCells(header, row, "2. 5. 2026", null)).toEqual([{ index: 4, value: "2. 5. 2026" }]);
+    // A sheet without the two columns gets the date only, as before.
+    expect(paidRowCells(header.slice(0, 5), row, "2. 5. 2026", 15000)).toEqual([{ index: 4, value: "2. 5. 2026" }]);
   });
 
   // covers: SCN-TEMPLATE-SAVE

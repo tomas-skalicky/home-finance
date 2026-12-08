@@ -15,6 +15,7 @@ import {
   type Proposal,
   type ReceivableRow,
   detectExtraColumns,
+  detectPaymentColumns,
   dueDateInPeriod,
   compareItems,
   isEmailAddress,
@@ -801,6 +802,47 @@ export function paymentRowValues(
   put(findOptionalColumn(incomeHeaderRow, PROPERTY_HEADER), item.property);
   put(noteColumn(incomeHeaderRow), item.note);
   return values;
+}
+
+// The amount a saved payment row of "Příjmy a výdaje" holds: the sum of its amount fields (the
+// taxable and non-taxable columns of both sides, not "Dohromady"), or of its single amount column.
+// Null when none holds an amount.
+export function paymentAmountOf(incomeHeaderRow: readonly unknown[], values: readonly unknown[]): number | null {
+  const split = splitAmountColumns(incomeHeaderRow);
+  const { amount } = detectExtraColumns(incomeHeaderRow);
+  const indexes = split ? [...split.taxable, ...split.other] : amount === null ? [] : [amount];
+  const amounts = indexes.map((i) => parseAmount(values[i])).filter((a): a is number => a !== null);
+  return amounts.length === 0 ? null : roundAmount(amounts.reduce((sum, a) => sum + a, 0));
+}
+
+const roundAmount = (amount: number) => Math.round(amount * 100) / 100;
+
+// The cells of a row of "Pohledávky a závazky" that "Uhrazeno" writes once its payment is saved
+// (SCN-PAY-FORM): the paid column gets the payment date, "Částka inkasa / úhrady" the amount paid
+// (added to what it already holds, for an item paid in parts) and "Nedoplatek pohledávky / závazku"
+// the item's amount less the amount paid. Formula cells are left alone, as are the amount cells when
+// the payment holds no amount.
+export function paidRowCells(
+  headerRow: readonly unknown[],
+  rowValues: readonly unknown[],
+  paidOn: string,
+  paymentAmount: number | null,
+  formulas: readonly boolean[] = [],
+): { index: number; value: string }[] {
+  const { amount, paid } = detectExtraColumns(headerRow);
+  const { paidAmount, shortfall } = detectPaymentColumns(headerRow);
+  const cells: { index: number; value: string }[] = [];
+  const put = (index: number | null, value: string) => {
+    if (index !== null && formulas[index] !== true) cells.push({ index, value });
+  };
+  if (paid !== null) put(paid, paidOn);
+  if (paymentAmount === null) return cells;
+  const earlier = paidAmount === null || formulas[paidAmount] === true ? null : parseAmount(rowValues[paidAmount]);
+  const total = roundAmount((earlier ?? 0) + paymentAmount);
+  put(paidAmount, amountText(total));
+  const itemAmount = amount === null ? null : parseAmount(rowValues[amount]);
+  if (itemAmount !== null) put(shortfall, amountText(roundAmount(itemAmount - total)));
+  return cells;
 }
 
 // "Banka / Interní doklad / Pokladna" of the last payment of an item: the lowest row of "Příjmy a

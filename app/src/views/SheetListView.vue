@@ -24,7 +24,9 @@ import {
   namedRangesFor,
   normalizeHeader,
   parseDate,
+  paidRowCells,
   parsePaid,
+  paymentAmountOf,
   amountText,
   lastPaymentAccount,
   paymentRowValues,
@@ -301,7 +303,6 @@ function onPaid(incomeRowNumber: number, values: string[]) {
   const target = paying.value;
   if (!target || !spreadsheet.value || paidColumn.value === null) return;
   const id = spreadsheet.value.id;
-  const column = paidColumn.value;
   const dateIndex = detectPaymentDateColumn(target.headers);
   const paidOn = (dateIndex === null ? "" : values[dateIndex]) || czechDate(parseDate(new Date())!);
   closeForms();
@@ -314,8 +315,13 @@ function onPaid(incomeRowNumber: number, values: string[]) {
       await load();
       return;
     }
-    const cell = a1Range(definition.value.sheetName, `${columnNumberToLetter(column + 1)}${target.row.rowNumber}`);
-    await withToken((accessToken) => updateCells(accessToken, id, [{ range: cell, value: paidOn }]));
+    const formulas = await withToken((accessToken) => getRowFormulas(accessToken, id, definition.value.sheetName, target.row.rowNumber));
+    const isFormula = headers.value.map((_, i) => (formulas[i] ?? "").startsWith("="));
+    const cells = paidRowCells(headers.value, target.row.cells, paidOn, paymentAmountOf(target.headers, values), isFormula).map(({ index, value }) => ({
+      range: a1Range(definition.value.sheetName, `${columnNumberToLetter(index + 1)}${target.row.rowNumber}`),
+      value,
+    }));
+    await withToken((accessToken) => updateCells(accessToken, id, cells));
     // The template remembers the account used, for the next payment.
     const account = values[target.headers.indexOf("Banka / Interní doklad / Pokladna")] ?? "";
     const { template, saved } = target;

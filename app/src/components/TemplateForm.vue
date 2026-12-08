@@ -9,6 +9,7 @@
 // The checks are the rules' (parseTemplateInput).
 import {
   type AlertFlag,
+  DUE_IN_TEXT,
   INCOME_EXPENSES,
   ITEM_TYPES,
   PERIODS,
@@ -18,6 +19,7 @@ import {
   type TemplateError,
   isAlertable,
   parseTemplateInput,
+  templateTitle,
   templateToInput,
 } from "@home-finance/rules";
 import { computed, reactive } from "vue";
@@ -31,6 +33,8 @@ const props = defineProps<{
   lists: Map<string, string[]>;
   // The properties used in "Pohledávky a závazky", offered for "Týkající se těchto nemovitostí".
   properties?: string[];
+  // Values used before, suggested for "Vystavil" and "Banka / Interní doklad / Pokladna".
+  suggestions?: { issuer: string[]; account: string[] };
   // Saved templates, to refuse a second one for the same item.
   existing: SavedTemplate[];
   busy: boolean;
@@ -105,8 +109,13 @@ function submit() {
 
 <template>
   <form class="add-row" novalidate :aria-label="t('templates.form.title')" @submit.prevent="submit">
-    <h3>{{ template ? t("templates.form.editTitle", { counterparty: template.counterparty }) : t("templates.form.title") }}</h3>
+    <h3>{{ template ? t("templates.form.editTitle", { counterparty: templateTitle(template) }) : t("templates.form.title") }}</h3>
     <div class="fields">
+      <label>
+        <span>{{ t("templates.field.name") }}</span>
+        <input v-model="form.name" type="text" />
+        <small class="hint">{{ t("templates.form.nameHint") }}</small>
+      </label>
       <label class="choice">
         <input v-model="form.active" type="checkbox" />
         {{ t("templates.form.active") }}
@@ -152,10 +161,37 @@ function submit() {
         </select>
         <small v-if="errors.dueDay" class="error">{{ errors.dueDay }}</small>
       </label>
+      <label>
+        <span>{{ t("templates.field.dueIn") }}</span>
+        <select v-model="form.dueIn">
+          <option v-for="(text, value) in DUE_IN_TEXT" :key="value" :value="value">{{ text }}</option>
+        </select>
+      </label>
       <label v-if="form.period !== 'monthly'">
         <span>{{ t("templates.field.dueMonth") }}</span>
         <input v-model="form.dueMonth" type="text" inputmode="numeric" :aria-invalid="errors.dueMonth ? 'true' : undefined" />
         <small v-if="errors.dueMonth" class="error">{{ errors.dueMonth }}</small>
+      </label>
+      <label>
+        <span>{{ t("templates.field.documentNumber") }}</span>
+        <input v-model="form.documentNumber" type="text" />
+        <small class="hint">{{ t("templates.form.documentNumberHint") }}</small>
+      </label>
+      <label>
+        <span>{{ t("templates.field.issuer") }}</span>
+        <input v-model="form.issuer" type="text" :list="`${formId}-issuer`" />
+        <datalist :id="`${formId}-issuer`">
+          <option v-for="choice in suggestions?.issuer ?? []" :key="choice" :value="choice" />
+        </datalist>
+      </label>
+      <label v-for="key in ['externalNumber', 'variableSymbol'] as const" :key="key">
+        <span>{{ t(`templates.field.${key}`) }}</span>
+        <input v-model="form[key]" type="text" />
+      </label>
+      <label>
+        <span>{{ t("templates.field.note") }}</span>
+        <input v-model="form.note" type="text" />
+        <small class="hint">{{ t("templates.form.noteHint") }}</small>
       </label>
     </div>
     <h4>{{ t("templates.form.payment") }}</h4>
@@ -187,8 +223,11 @@ function submit() {
         <small v-if="errors.transactionType" class="error">{{ errors.transactionType }}</small>
       </label>
       <label>
-        <span>{{ t("templates.field.note") }}</span>
-        <input v-model="form.note" type="text" />
+        <span>{{ t("templates.field.account") }}</span>
+        <input v-model="form.account" type="text" :list="`${formId}-account`" />
+        <datalist :id="`${formId}-account`">
+          <option v-for="choice in suggestions?.account ?? []" :key="choice" :value="choice" />
+        </datalist>
       </label>
     </div>
     <template v-if="isAlertable(form)">

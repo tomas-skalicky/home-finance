@@ -5,6 +5,7 @@
 // gets the same list without the rule check. Rows of "Pohledávky a závazky" also have "Uhrazeno"
 // (the payment goes into "Příjmy a výdaje") and "Uložit jako šablonu" (ADR-0013). Nothing is cached (ADR-0001).
 import {
+  type SavedTemplate,
   DEPENDENT_SHEETS,
   DUE_DATE_EXCEPTIONS,
   type DependentSheet,
@@ -24,6 +25,8 @@ import {
   normalizeHeader,
   parseDate,
   parsePaid,
+  amountText,
+  lastPaymentAccount,
   paymentRowValues,
   readItems,
   repeatRowValues,
@@ -46,7 +49,7 @@ import { approveDueException, loadDueExceptions } from "../dueExceptions";
 import { usePagination } from "../pagination";
 import { useStoredFilters } from "../storedFilters";
 import { useSession } from "../session";
-import { type SavedTemplates, loadItems, loadTemplateLists, loadTemplates, saveTemplate } from "../templates/templatesData";
+import { type SavedTemplates, loadItems, loadPayments, loadTemplateLists, loadTemplates, saveTemplate, updateTemplate } from "../templates/templatesData";
 
 // `sheet`: a sheet with rules; or null with `sheetName` and `headerRowNumber` for any other sheet.
 // `nested`: shown inside another page, so the title is a subheading.
@@ -81,7 +84,7 @@ const repeating = ref<RepeatSource | null>(null);
 const confirmDelete = ref<Row | null>(null);
 const status = ref<string | null>(null);
 // "Uhrazeno": the receivable or liability being paid, and the "Příjmy a výdaje" form for its payment.
-const paying = ref<{ row: Row; headers: string[]; prefill: Prefill } | null>(null);
+const paying = ref<{ row: Row; headers: string[]; prefill: Prefill; saved: SavedTemplates; template: SavedTemplate | null } | null>(null);
 // "Uložit jako šablonu": the template made from a row, with what the form needs.
 const templating = ref<{ initial: Template; saved: SavedTemplates; lists: Map<string, string[]>; properties: string[] } | null>(null);
 
@@ -269,18 +272,23 @@ function startPay(row: Row) {
   status.value = null;
   const id = spreadsheet.value.id;
   void run(async () => {
-    const { sheetName, headerRowNumber } = INCOME_EXPENSES;
-    const [incomeHeader = []] = await withToken((accessToken) => getValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber}:ZZ${headerRowNumber}`)));
+    const { sheetName } = INCOME_EXPENSES;
+    const payments = await loadPayments(withToken, id);
     const saved = await loadTemplates(withToken, id);
-    const mapping = templateOf(item, saved.templates) ?? guessPaymentMapping(item.itemType, item.itemSubtype, await loadTemplateLists(withToken, id));
-    const incomeHeaders = incomeHeader.map((h) => normalizeHeader(h));
+    const template = templateOf(item, saved.templates);
+    const mapping = template ?? guessPaymentMapping(item.itemType, item.itemSubtype, await loadTemplateLists(withToken, id));
+    const all = await loadItems(withToken, id);
+    const account = template?.account || lastPaymentAccount(payments.header, payments.rows, "items" in all ? all.items : [], item);
     paying.value = {
       row,
-      headers: incomeHeaders,
+      headers: payments.header,
+      saved,
+      template,
       prefill: {
         title: t("pay.title", { row: row.rowNumber }),
         hint: t("pay.hint", { sheet: sheetName }),
-        values: paymentRowValues(incomeHeaders, item, mapping, parseDate(new Date())!),
+        values: paymentRowValues(payments.header, item, mapping, parseDate(new Date())!, account),
+        payment: { amount: amountText(item.amount) },
       },
     };
   });
@@ -307,6 +315,10 @@ function onPaid(incomeRowNumber: number, values: string[]) {
     }
     const cell = a1Range(definition.value.sheetName, `${columnNumberToLetter(column + 1)}${target.row.rowNumber}`);
     await withToken((accessToken) => updateCells(accessToken, id, [{ range: cell, value: paidOn }]));
+    // The template remembers the account used, for the next payment.
+    const account = values[target.headers.indexOf("Banka / Interní doklad / Pokladna")] ?? "";
+    const { template, saved } = target;
+    if (template && account && account !== template.account) await updateTemplate(withToken, id, saved.header, template, { ...template, account });
     await load();
     status.value = t("pay.done", { row: target.row.rowNumber, incomeRow: incomeRowNumber, date: paidOn });
   });

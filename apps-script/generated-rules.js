@@ -36,6 +36,7 @@ var HomeFinanceRules = (() => {
     DOCUMENT_TYPE_BY_ITEM_TYPE: () => DOCUMENT_TYPE_BY_ITEM_TYPE,
     DUE_DATE_EXCEPTIONS: () => DUE_DATE_EXCEPTIONS,
     DUE_DAY_RANGE: () => DUE_DAY_RANGE,
+    DUE_IN_TEXT: () => DUE_IN_TEXT,
     DUE_MONTH_RANGE: () => DUE_MONTH_RANGE,
     FLAT_RATE_RENTAL: () => FLAT_RATE_RENTAL,
     GRACE_DAYS_RANGE: () => GRACE_DAYS_RANGE,
@@ -64,6 +65,7 @@ var HomeFinanceRules = (() => {
     alertDefinitions: () => alertDefinitions,
     alertFlagFrom: () => alertFlagFrom,
     alertedTemplates: () => alertedTemplates,
+    amountText: () => amountText,
     canDeleteListItem: () => canDeleteListItem,
     checkOverdue: () => checkOverdue,
     columnNumberToLetter: () => columnNumberToLetter,
@@ -85,6 +87,8 @@ var HomeFinanceRules = (() => {
     dueDateInPeriod: () => dueDateInPeriod,
     dueForAutoRecording: () => dueForAutoRecording,
     dueThisMonth: () => dueThisMonth,
+    extraColumnIndexes: () => extraColumnIndexes,
+    fillPlaceholders: () => fillPlaceholders,
     finalDependentRanges: () => finalDependentRanges,
     findAlertColumns: () => findAlertColumns,
     findColumns: () => findColumns,
@@ -107,12 +111,15 @@ var HomeFinanceRules = (() => {
     itemKey: () => itemKey,
     itemLabel: () => itemLabel,
     itemRowValues: () => itemRowValues,
+    lastPaymentAccount: () => lastPaymentAccount,
     latestItemKind: () => latestItemKind,
     legacyDefinitionsProblem: () => legacyDefinitionsProblem,
     listItemIssue: () => listItemIssue,
     migrateDefinition: () => migrateDefinition,
+    missingExtraHeaders: () => missingExtraHeaders,
     monthIndex: () => monthIndex,
     namedRangesFor: () => namedRangesFor,
+    nextDocumentNumber: () => nextDocumentNumber,
     normalizeHeader: () => normalizeHeader,
     occurrenceAt: () => occurrenceAt,
     orderTemplates: () => orderTemplates,
@@ -124,6 +131,7 @@ var HomeFinanceRules = (() => {
     parsePaid: () => parsePaid,
     parseTemplateInput: () => parseTemplateInput,
     parts: () => parts,
+    paymentAmountColumns: () => paymentAmountColumns,
     paymentRowValues: () => paymentRowValues,
     periodFromText: () => periodFromText,
     periodKey: () => periodKey,
@@ -146,6 +154,7 @@ var HomeFinanceRules = (() => {
     scheduleOf: () => scheduleOf,
     shiftDateText: () => shiftDateText,
     sortListItems: () => sortListItems,
+    splitAmountColumns: () => splitAmountColumns,
     taxOverview: () => taxOverview,
     taxYears: () => taxYears,
     telegramMessage: () => telegramMessage,
@@ -153,6 +162,7 @@ var HomeFinanceRules = (() => {
     templateFromAlert: () => templateFromAlert,
     templateFromItem: () => templateFromItem,
     templateOf: () => templateOf,
+    templateTitle: () => templateTitle,
     templateToInput: () => templateToInput,
     templateToSheetRow: () => templateToSheetRow,
     tenantDraft: () => tenantDraft,
@@ -827,6 +837,17 @@ var HomeFinanceRules = (() => {
     optionalHeaders: {
       property: PROPERTY_HEADER
     },
+    // Optional too (ADR-0023), added when a template needs them: the template's own name, how the due
+    // day relates to the month paid for, and the values its rows get.
+    extraHeaders: {
+      name: "Název",
+      dueIn: "Den splatnosti je dnem",
+      documentNumber: "Interní číslo dokladu",
+      issuer: "Vystavil",
+      externalNumber: "Externí číslo dokladu",
+      variableSymbol: "Variabilní symbol",
+      account: "Banka / Interní doklad / Pokladna"
+    },
     // The overdue alert of a receivable (ADR-0014). Optional: a sheet without them has templates but
     // no alerts. The app adds them at the end of the header row when they are first needed.
     alertHeaders: {
@@ -842,9 +863,36 @@ var HomeFinanceRules = (() => {
   var TEMPLATE_COLUMN_ORDER = Object.keys(TEMPLATES.headers);
   var TEMPLATE_ALERT_COLUMN_ORDER = Object.keys(TEMPLATES.alertHeaders);
   var TEMPLATE_ALERT_HEADERS = TEMPLATE_ALERT_COLUMN_ORDER.map((k) => TEMPLATES.alertHeaders[k]);
-  var TEMPLATE_HEADER_ROW = TEMPLATE_COLUMN_ORDER.flatMap(
-    (k) => k === "counterparty" ? [TEMPLATES.headers[k], TEMPLATES.optionalHeaders.property] : [TEMPLATES.headers[k]]
-  ).concat(TEMPLATE_ALERT_HEADERS);
+  var EXTRA_KEYS = Object.keys(TEMPLATES.extraHeaders);
+  var TEXT_EXTRA_KEYS = ["name", "documentNumber", "issuer", "externalNumber", "variableSymbol", "account"];
+  var DUE_IN_TEXT = {
+    same: "měsíce, za nějž se platí",
+    previous: "měsíce předcházejícího měsíci, za nějž se platí"
+  };
+  function extrasOf(values) {
+    const extras = {};
+    for (const key of TEXT_EXTRA_KEYS) if (normalizeHeader(values[key])) extras[key] = normalizeHeader(values[key]);
+    if (/předch|previous/i.test(String(values.dueIn ?? ""))) extras.dueIn = "previous";
+    return extras;
+  }
+  function missingExtraHeaders(headerRow, t) {
+    return EXTRA_KEYS.filter((k) => t[k] && !(k === "dueIn" && t.dueIn === "same")).map((k) => TEMPLATES.extraHeaders[k]).filter((h) => findOptionalColumn(headerRow, h) === null);
+  }
+  function extraColumnIndexes(headerRow) {
+    return EXTRA_KEYS.map((k) => findOptionalColumn(headerRow, TEMPLATES.extraHeaders[k])).filter((i) => i !== null);
+  }
+  function templateTitle(t) {
+    return t.name || [t.counterparty, t.itemKind].filter(Boolean).join(" || ");
+  }
+  var TEMPLATE_HEADER_ROW = TEMPLATE_COLUMN_ORDER.flatMap((k) => {
+    const header = TEMPLATES.headers[k];
+    if (k === "counterparty") return [header, TEMPLATES.optionalHeaders.property];
+    if (k === "dueDay") return [header, TEMPLATES.extraHeaders.dueIn];
+    return [header];
+  }).concat(
+    EXTRA_KEYS.filter((k) => k !== "dueIn").map((k) => TEMPLATES.extraHeaders[k]),
+    TEMPLATE_ALERT_HEADERS
+  );
   var ITEM_TYPES = { receivable: "Pohledávka", liability: "Závazek" };
   var DOCUMENT_TYPE_BY_ITEM_TYPE = { Pohledávka: "Příjem", Závazek: "Výdaj" };
   var MONTHS = { monthly: 1, quarterly: 3, yearly: 12 };
@@ -906,7 +954,8 @@ var HomeFinanceRules = (() => {
           alert: alertFlagFrom(cell(row, a.alert)),
           tenantEmail: normalizeHeader(cell(row, a.tenantEmail)),
           graceDays: parseAmount(cell(row, a.graceDays)) ?? DEFAULT_GRACE_DAYS,
-          lastAlertedPeriod: readPeriodKey(period, cell(row, a.lastAlertedPeriod))
+          lastAlertedPeriod: readPeriodKey(period, cell(row, a.lastAlertedPeriod)),
+          ...extrasOf(Object.fromEntries(EXTRA_KEYS.map((k) => [k, cell(row, findOptionalColumn(headerRow, TEMPLATES.extraHeaders[k]) ?? void 0)])))
         })
       );
     });
@@ -941,11 +990,20 @@ var HomeFinanceRules = (() => {
     };
     const alertColumns = findAlertColumns(headerRow).columns;
     const property = findOptionalColumn(headerRow, TEMPLATES.optionalHeaders.property);
-    const indexes = [...TEMPLATE_COLUMN_ORDER.map((k) => lookup2.columns[k].index), ...Object.values(alertColumns), property ?? 0];
+    const indexes = [
+      ...TEMPLATE_COLUMN_ORDER.map((k) => lookup2.columns[k].index),
+      ...Object.values(alertColumns),
+      ...extraColumnIndexes(headerRow),
+      property ?? 0
+    ];
     const row = Array.from({ length: Math.max(...indexes) + 1 }, () => "");
     for (const key of TEMPLATE_COLUMN_ORDER) row[lookup2.columns[key].index] = values[key];
     for (const key of TEMPLATE_ALERT_COLUMN_ORDER) if (alertColumns[key] !== void 0) row[alertColumns[key]] = alertValues[key];
     if (property !== null) row[property] = t.property;
+    for (const key of EXTRA_KEYS) {
+      const index = findOptionalColumn(headerRow, TEMPLATES.extraHeaders[key]);
+      if (index !== null) row[index] = key === "dueIn" ? DUE_IN_TEXT[t.dueIn ?? "same"] : t[key] ?? "";
+    }
     return row;
   }
   var wholeNumber2 = (text, min, max) => {
@@ -1002,7 +1060,8 @@ var HomeFinanceRules = (() => {
         alert: input.alert,
         tenantEmail,
         graceDays: graceDays ?? DEFAULT_GRACE_DAYS,
-        lastAlertedPeriod
+        lastAlertedPeriod,
+        ...extrasOf(input)
       })
     };
   }
@@ -1026,7 +1085,14 @@ var HomeFinanceRules = (() => {
       alert: t.alert ?? "undecided",
       tenantEmail: t.tenantEmail ?? "",
       graceDays: String(t.graceDays ?? DEFAULT_GRACE_DAYS),
-      lastAlertedPeriod: t.lastAlertedPeriod ?? ""
+      lastAlertedPeriod: t.lastAlertedPeriod ?? "",
+      name: t.name ?? "",
+      dueIn: t.dueIn ?? "same",
+      documentNumber: t.documentNumber ?? "",
+      issuer: t.issuer ?? "",
+      externalNumber: t.externalNumber ?? "",
+      variableSymbol: t.variableSymbol ?? "",
+      account: t.account ?? ""
     };
   }
   function detectEntryDateColumn(headerRow) {
@@ -1037,6 +1103,11 @@ var HomeFinanceRules = (() => {
     const dated = headers.findIndex((h, i) => /^datum/i.test(h) && i !== dueDate && i !== paid);
     return dated === -1 ? null : dated;
   }
+  var noteColumn = (headerRow) => {
+    const index = headerRow.map(normalizeHeader).findIndex((h) => /^poznámk/i.test(h));
+    return index === -1 ? null : index;
+  };
+  var ITEM_TEXT_KEYS = ["documentNumber", "issuer", "externalNumber", "variableSymbol"];
   function readItems(headerRow, dataRows, firstDataRowNumber) {
     const lookup2 = findColumns(headerRow, RECEIVABLES_PAYABLES.headers);
     if (!lookup2.ok) return lookup2;
@@ -1046,6 +1117,10 @@ var HomeFinanceRules = (() => {
     const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
     const at = (row, index) => index === null ? null : row[index];
     const items = [];
+    const texts = [
+      ...ITEM_TEXT_KEYS.map((key) => [key, findOptionalColumn(headerRow, TEMPLATES.extraHeaders[key])]),
+      ["note", noteColumn(headerRow)]
+    ];
     dataRows.forEach((row, i) => {
       const itemType = normalizeHeader(row[c.itemType.index]);
       if (!itemType) return;
@@ -1059,7 +1134,8 @@ var HomeFinanceRules = (() => {
         amount: parseAmount(at(row, extra.amount)),
         dueDate: parseDate(at(row, extra.dueDate)),
         entryDate: parseDate(at(row, entry)),
-        paid: parsePaid(at(row, extra.paid))
+        paid: parsePaid(at(row, extra.paid)),
+        ...Object.fromEntries(texts.map(([key, index]) => [key, String(at(row, index) ?? "").trim()]).filter(([, value]) => value !== ""))
       });
     });
     return { ok: true, items };
@@ -1128,7 +1204,22 @@ var HomeFinanceRules = (() => {
     }
     return result;
   }
-  function itemRowValues(headerRow, t, occurrence, amount) {
+  var YEAR = /(?<![A-Za-z])(?:YYYY|RRRR)(?![A-Za-z])/g;
+  var MONTH = /(?<![A-Za-z])MM(?![A-Za-z])/g;
+  function fillPlaceholders(text, dueDate, dueIn = "same") {
+    const index = monthIndex(dueDate) + (dueIn === "previous" ? 1 : 0);
+    return text.replace(YEAR, String(Math.floor(index / 12))).replace(MONTH, String(index % 12 + 1).padStart(2, "0"));
+  }
+  function nextDocumentNumber(pattern, used, dueDate) {
+    const text = pattern.replace(YEAR, String(parts(dueDate).year));
+    const run = /N{2,}(?!.*N{2,})/.exec(text);
+    if (!run) return text;
+    const before = text.slice(0, run.index);
+    const after = text.slice(run.index + run[0].length);
+    const numbers = used.filter((u) => u.startsWith(before) && u.endsWith(after)).map((u) => u.slice(before.length, u.length - after.length)).filter((n) => /^\d+$/.test(n)).map(Number);
+    return `${before}${String(Math.max(0, ...numbers) + 1).padStart(run[0].length, "0")}${after}`;
+  }
+  function itemRowValues(headerRow, t, occurrence, amount, used = []) {
     const lookup2 = findColumns(headerRow, RECEIVABLES_PAYABLES.headers);
     if (!lookup2.ok) return { missingHeaders: lookup2.missingHeaders };
     const extra = detectExtraColumns(headerRow);
@@ -1144,13 +1235,21 @@ var HomeFinanceRules = (() => {
     const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
     if (property !== null) values[property] = t.property;
     if (extra.amount !== null && amount !== null) values[extra.amount] = amount;
+    const documentNumber = t.documentNumber ? nextDocumentNumber(t.documentNumber, used, occurrence.dueDate) : "";
+    const texts = { documentNumber, issuer: t.issuer, externalNumber: t.externalNumber, variableSymbol: t.variableSymbol };
+    for (const key of ITEM_TEXT_KEYS) {
+      const index = findOptionalColumn(headerRow, TEMPLATES.extraHeaders[key]);
+      if (index !== null && texts[key]) values[index] = texts[key];
+    }
+    const note = noteColumn(headerRow);
+    if (note !== null && t.note) values[note] = fillPlaceholders(t.note, occurrence.dueDate, t.dueIn);
     values[extra.dueDate] = occurrence.dueDate;
     const dateIndexes = [extra.dueDate];
     if (entry !== null) {
       values[entry] = occurrence.entryDate;
       dateIndexes.push(entry);
     }
-    return { values, dateIndexes };
+    return { values, dateIndexes, documentNumber };
   }
   function czechDate(date) {
     const { year, month, day } = parts(date);
@@ -1163,7 +1262,23 @@ var HomeFinanceRules = (() => {
     const dated = headers.findIndex((h) => /^datum/i.test(h));
     return dated === -1 ? null : dated;
   }
-  function paymentRowValues(incomeHeaderRow, item, t, paymentDate) {
+  function splitAmountColumns(headerRow) {
+    const headers = headerRow.map(normalizeHeader);
+    const indexesOf = (name) => headers.flatMap((h, i) => h === name ? [i] : []);
+    const taxable = indexesOf("Zdanitelná částka");
+    const other = indexesOf("Nezdanitelná částka");
+    const total = indexesOf("Dohromady");
+    return taxable.length === 2 && other.length === 2 ? { taxable, other, total, all: [...taxable, ...other, ...total] } : null;
+  }
+  function paymentAmountColumns(headerRow, code) {
+    const columns = splitAmountColumns(headerRow);
+    const side = code.startsWith("P") ? 0 : code.startsWith("V") ? 1 : null;
+    if (!columns || side === null) return null;
+    const list = code === "PN" || code === "VN" ? columns.other : columns.taxable;
+    return { amount: list[side], total: columns.total[side] ?? null };
+  }
+  var amountText = (amount) => amount === null ? "" : String(amount).replace(".", ",");
+  function paymentRowValues(incomeHeaderRow, item, t, paymentDate, account = "") {
     const values = incomeHeaderRow.map(() => "");
     const lookup2 = findColumns(incomeHeaderRow, INCOME_EXPENSES.headers);
     if (lookup2.ok) {
@@ -1173,11 +1288,32 @@ var HomeFinanceRules = (() => {
     }
     const date = detectPaymentDateColumn(incomeHeaderRow);
     if (date !== null) values[date] = czechDate(paymentDate);
-    const { amount } = detectExtraColumns(incomeHeaderRow);
-    if (amount !== null && item.amount !== null) values[amount] = String(item.amount).replace(".", ",");
-    const note = incomeHeaderRow.map(normalizeHeader).findIndex((h) => /^poznámk/i.test(h));
-    if (note !== -1) values[note] = item.counterparty;
+    if (splitAmountColumns(incomeHeaderRow)) {
+      const columns = paymentAmountColumns(incomeHeaderRow, t?.taxCategoryCode ?? "");
+      if (columns) {
+        values[columns.amount] = amountText(item.amount);
+        if (columns.total !== null) values[columns.total] = amountText(item.amount);
+      }
+    } else {
+      const { amount } = detectExtraColumns(incomeHeaderRow);
+      if (amount !== null) values[amount] = amountText(item.amount);
+    }
+    const put = (index, value) => {
+      if (index !== null && value) values[index] = value;
+    };
+    put(findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.documentNumber), item.documentNumber);
+    put(findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.account), account);
+    put(findOptionalColumn(incomeHeaderRow, PROPERTY_HEADER), item.property);
+    put(noteColumn(incomeHeaderRow), item.note);
     return values;
+  }
+  function lastPaymentAccount(incomeHeaderRow, incomeRows, items, identity) {
+    const number = findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.documentNumber);
+    const account = findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.account);
+    if (number === null || account === null) return "";
+    const own = new Set(items.filter((i) => i.documentNumber && isOccurrence(i, identity)).map((i) => i.documentNumber));
+    const row = [...incomeRows].reverse().find((r) => own.has(String(r[number] ?? "").trim()) && normalizeHeader(r[account]));
+    return row ? normalizeHeader(row[account]) : "";
   }
   function guessPaymentMapping(itemType, itemSubtype, lists) {
     const documentType = DOCUMENT_TYPE_BY_ITEM_TYPE[itemType] ?? "";
@@ -1202,7 +1338,14 @@ var HomeFinanceRules = (() => {
     const amounts = recent.map((i) => i.amount);
     const fixedAmount = item.amount !== null && amounts.length >= 3 && amounts.every((a) => a === item.amount);
     const chosen = period ?? "monthly";
+    const numbered = /^(.*-)\d{4}-(\d+)$/.exec(item.documentNumber ?? "");
     return {
+      ...extrasOf({
+        documentNumber: numbered ? `${numbered[1]}RRRR-${"N".repeat(Math.max(2, numbered[2].length))}` : "",
+        issuer: item.issuer,
+        externalNumber: /^(neznámé|nepřiřazeno)$/.test(item.externalNumber ?? "") ? item.externalNumber : "",
+        variableSymbol: item.variableSymbol
+      }),
       active: true,
       itemType: item.itemType,
       itemSubtype: item.itemSubtype,

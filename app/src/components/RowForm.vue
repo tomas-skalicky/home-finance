@@ -19,8 +19,10 @@ import {
   finalDependentRanges,
   findColumns,
   isCheckHeader,
+  paymentAmountColumns,
+  splitAmountColumns,
 } from "@home-finance/rules";
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { a1Range, appendRow, batchUpdate, getRangeLists, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
 import { fieldWidth } from "../fieldWidths";
@@ -30,7 +32,9 @@ export type EditTarget = { rowNumber: number; values: string[]; formulas: boolea
 // The row a new row repeats, and the values prefilled from it.
 export type RepeatSource = { rowNumber: number; values: string[] };
 // Values for a new row from elsewhere, with the form's title and a hint.
-export type Prefill = { title: string; hint: string; values: string[] };
+// `payment` ("Uhrazeno"): the amount, shown only in the column of the tax category and copied to its
+// total; the document number is written without a field.
+export type Prefill = { title: string; hint: string; values: string[]; payment?: { amount: string } };
 
 const props = defineProps<{
   sheet: DependentSheet | null;
@@ -77,10 +81,27 @@ const conflict = ref<string | null>(null);
 
 const rootIndex = computed(() => columns[rootKey]?.index ?? -1);
 
+const split = props.prefill?.payment ? splitAmountColumns(props.headers) : null;
+const numberIndex = props.prefill?.payment ? props.headers.indexOf("Interní číslo dokladu") : -1;
+const amounts = computed(() => (split ? paymentAmountColumns(props.headers, values[columns["taxCategoryCode"]?.index ?? -1] ?? "") : null));
+// The amount follows the tax category from column to column.
+let keptAmount = props.prefill?.payment?.amount ?? "";
+watch(
+  () => amounts.value?.amount,
+  (now, before) => {
+    if (before !== undefined) {
+      keptAmount = values[before] ?? "";
+      values[before] = "";
+    }
+    if (now !== undefined) values[now] = keptAmount;
+  },
+);
+
 // Columns that belong to the entry. A check column with a dropdown of the sheet is the owner's choice.
 function isShown(index: number): boolean {
   const header = props.headers[index] ?? "";
-  if (header === "") return false;
+  if (header === "" || index === numberIndex) return false;
+  if (split?.all.includes(index)) return index === amounts.value?.amount;
   return !isCheckHeader(header) || keyByIndex.has(index) || sheetChoices[index] !== undefined;
 }
 const shown = computed(() => props.headers.map((_, index) => index).filter(isShown));
@@ -230,7 +251,9 @@ function save() {
   void run(async () => {
     let rowNumber: number;
     // In a new row, the columns the form does not show stay empty; editing leaves them as they are.
-    const written = values.map((v, index) => (edit || isShown(index) ? v.trim() : ""));
+    const written = values.map((v, index) => (edit || isShown(index) || index === numberIndex ? v.trim() : ""));
+    const total = amounts.value?.total;
+    if (amounts.value && total !== undefined && total !== null) written[total] = written[amounts.value.amount]!;
     if (edit) {
       // The row must still hold what the user opened; otherwise it may be another row by now.
       const range = a1Range(sheetName, `A${edit.rowNumber}:ZZ${edit.rowNumber}`);

@@ -80,6 +80,7 @@ var HomeFinanceRules = (() => {
     detectAmountColumns: () => detectAmountColumns,
     detectEntryDateColumn: () => detectEntryDateColumn,
     detectExtraColumns: () => detectExtraColumns,
+    detectPaymentColumns: () => detectPaymentColumns,
     detectPaymentDateColumn: () => detectPaymentDateColumn,
     detectPropertyColumn: () => detectPropertyColumn,
     draftNotice: () => draftNotice,
@@ -125,6 +126,7 @@ var HomeFinanceRules = (() => {
     orderTemplates: () => orderTemplates,
     overduePush: () => overduePush,
     ownerAlert: () => ownerAlert,
+    paidRowCells: () => paidRowCells,
     parseAmount: () => parseAmount,
     parseDate: () => parseDate,
     parseDefinitionInput: () => parseDefinitionInput,
@@ -132,6 +134,7 @@ var HomeFinanceRules = (() => {
     parseTemplateInput: () => parseTemplateInput,
     parts: () => parts,
     paymentAmountColumns: () => paymentAmountColumns,
+    paymentAmountOf: () => paymentAmountOf,
     paymentRowValues: () => paymentRowValues,
     paymentValuesOf: () => paymentValuesOf,
     periodFromText: () => periodFromText,
@@ -420,10 +423,20 @@ var HomeFinanceRules = (() => {
     amount: AMOUNT_HEADER_PATTERN,
     paid: /uhrazen|zaplacen|úhrad|uhrad|platba/i
   };
-  function detectExtraColumns(headerRow) {
+  var PAID_AMOUNT_PATTERN = /inkas|(částk|castk).*(úhrad|uhrad)/i;
+  var SHORTFALL_PATTERN = /nedoplat/i;
+  function detectPaymentColumns(headerRow) {
     const headers = headerRow.map(normalizeHeader);
     const find = (pattern) => {
       const index = headers.findIndex((h) => pattern.test(h));
+      return index === -1 ? null : index;
+    };
+    return { paidAmount: find(PAID_AMOUNT_PATTERN), shortfall: find(SHORTFALL_PATTERN) };
+  }
+  function detectExtraColumns(headerRow) {
+    const headers = headerRow.map(normalizeHeader);
+    const find = (pattern) => {
+      const index = headers.findIndex((h) => pattern.test(h) && !PAID_AMOUNT_PATTERN.test(h) && !SHORTFALL_PATTERN.test(h));
       return index === -1 ? null : index;
     };
     return { dueDate: find(EXTRA_PATTERNS.dueDate), amount: find(EXTRA_PATTERNS.amount), paid: find(EXTRA_PATTERNS.paid) };
@@ -1307,6 +1320,30 @@ var HomeFinanceRules = (() => {
     put(findOptionalColumn(incomeHeaderRow, PROPERTY_HEADER), item.property);
     put(noteColumn(incomeHeaderRow), item.note);
     return values;
+  }
+  function paymentAmountOf(incomeHeaderRow, values) {
+    const split = splitAmountColumns(incomeHeaderRow);
+    const { amount } = detectExtraColumns(incomeHeaderRow);
+    const indexes = split ? [...split.taxable, ...split.other] : amount === null ? [] : [amount];
+    const amounts = indexes.map((i) => parseAmount(values[i])).filter((a) => a !== null);
+    return amounts.length === 0 ? null : roundAmount(amounts.reduce((sum, a) => sum + a, 0));
+  }
+  var roundAmount = (amount) => Math.round(amount * 100) / 100;
+  function paidRowCells(headerRow, rowValues, paidOn, paymentAmount, formulas = []) {
+    const { amount, paid } = detectExtraColumns(headerRow);
+    const { paidAmount, shortfall } = detectPaymentColumns(headerRow);
+    const cells = [];
+    const put = (index, value) => {
+      if (index !== null && formulas[index] !== true) cells.push({ index, value });
+    };
+    if (paid !== null) put(paid, paidOn);
+    if (paymentAmount === null) return cells;
+    const earlier = paidAmount === null || formulas[paidAmount] === true ? null : parseAmount(rowValues[paidAmount]);
+    const total = roundAmount((earlier ?? 0) + paymentAmount);
+    put(paidAmount, amountText(total));
+    const itemAmount = amount === null ? null : parseAmount(rowValues[amount]);
+    if (itemAmount !== null) put(shortfall, amountText(roundAmount(itemAmount - total)));
+    return cells;
   }
   function lastPaymentAccount(incomeHeaderRow, incomeRows, items, identity) {
     const number = findOptionalColumn(incomeHeaderRow, TEMPLATES.extraHeaders.documentNumber);

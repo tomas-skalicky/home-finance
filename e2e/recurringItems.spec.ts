@@ -384,7 +384,7 @@ test("offers neither payment nor template on income and expenses", async ({ page
 });
 
 // covers: SCN-TEMPLATE-VALUES, SCN-PAY-FORM
-test("gives a recorded item the template's values and books its payment by the tax category", async ({ page, app, sheets, demoId }) => {
+test("gives a recorded item the template's values, books its payment by the tax category and fills the amount paid", async ({ page, app, sheets, demoId }) => {
   await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
   for (const title of ["Pohledávky a závazky", "Příjmy a výdaje"]) sheets.removeSheet(demoId, title);
   const items = ["Datum evidence", "Interní číslo dokladu", "Vystavil", "Pohledávka / Závazek", "Typ pohledávky / závazku", "Datum splatnosti"];
@@ -394,7 +394,16 @@ test("gives a recorded item the template's values and books its payment by the t
     [],
     [],
     [],
-    [...items, "Odběratel / Dodavatel", "Druh pohledávky / závazku", "Poznámka", "Částka", "Datum úhrady"],
+    [
+      ...items,
+      "Odběratel / Dodavatel",
+      "Druh pohledávky / závazku",
+      "Poznámka",
+      "Částka",
+      "Datum úhrady",
+      "Částka inkasa / úhrady",
+      "Nedoplatek pohledávky / závazku",
+    ],
   ]);
   const amounts = ["Zdanitelná částka", "Nezdanitelná částka", "Dohromady"];
   sheets.addSheet(demoId, "Příjmy a výdaje", [
@@ -425,4 +434,6 @@ test("gives a recorded item the template's values and books its payment by the t
   await expect(page.getByText(/Úhrada je zapsaná/)).toBeVisible();
   const paid = sheets.row(demoId, "Příjmy a výdaje", 4);
   expect([paid[1], paid[7], paid[8]]).toEqual(["ABC-2026-001", 500, 500]);
+  // The item gets the date, the amount paid and no shortfall.
+  expect(sheets.row(demoId, "Pohledávky a závazky", 7).slice(9)).toEqual([500, dateSerial("2026-05-03"), 500, 0]);
 });

@@ -339,7 +339,13 @@ The new row gets the dependent dropdowns, as an added row does. The sheet is rea
 - the item's amount in the one amount field of the tax category: "Zdanitelná částka" or "Nezdanitelná částka" of the income (PD, PN) or expense (VD, VN; VDZ is taxable) columns. It moves when the category changes. The other amount fields and both "Dohromady" are not shown; the "Dohromady" of that side gets the same amount. A sheet with a single "Částka" column gets it there,
 - the item's "Interní číslo dokladu", written without a field.
 
-The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", the item's paid column gets the date from the form's "Datum". This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to mark the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", the item's row gets:
+
+- the date from the form's "Datum" in its paid column,
+- the amount saved in the form (the amount fields, not "Dohromady") in "Částka inkasa / úhrady", added to what the cell already holds, for an item paid in parts,
+- the item's amount less that in "Nedoplatek pohledávky / závazku" (0 when paid in full).
+
+The two amount columns are optional and found by header text ("inkas", "nedoplat"); they are never taken for the item's amount or paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to mark the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 

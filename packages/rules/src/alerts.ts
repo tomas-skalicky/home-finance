@@ -76,10 +76,26 @@ const EXTRA_PATTERNS: Record<keyof ExtraColumns, RegExp> = {
   paid: /uhrazen|zaplacen|úhrad|uhrad|platba/i,
 };
 
-export function detectExtraColumns(headerRow: readonly unknown[]): ExtraColumns {
+// The columns of "Pohledávky a závazky" that "Uhrazeno" fills besides the paid column: the amount
+// paid ("Částka inkasa / úhrady") and what is left ("Nedoplatek pohledávky / závazku"). Both are
+// optional. They are not the item's amount or paid column, though their headers look alike.
+export type PaymentColumns = { paidAmount: number | null; shortfall: number | null };
+const PAID_AMOUNT_PATTERN = /inkas|(částk|castk).*(úhrad|uhrad)/i;
+const SHORTFALL_PATTERN = /nedoplat/i;
+
+export function detectPaymentColumns(headerRow: readonly unknown[]): PaymentColumns {
   const headers = headerRow.map(normalizeHeader);
   const find = (pattern: RegExp) => {
     const index = headers.findIndex((h) => pattern.test(h));
+    return index === -1 ? null : index;
+  };
+  return { paidAmount: find(PAID_AMOUNT_PATTERN), shortfall: find(SHORTFALL_PATTERN) };
+}
+
+export function detectExtraColumns(headerRow: readonly unknown[]): ExtraColumns {
+  const headers = headerRow.map(normalizeHeader);
+  const find = (pattern: RegExp) => {
+    const index = headers.findIndex((h) => pattern.test(h) && !PAID_AMOUNT_PATTERN.test(h) && !SHORTFALL_PATTERN.test(h));
     return index === -1 ? null : index;
   };
   return { dueDate: find(EXTRA_PATTERNS.dueDate), amount: find(EXTRA_PATTERNS.amount), paid: find(EXTRA_PATTERNS.paid) };

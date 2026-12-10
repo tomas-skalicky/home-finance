@@ -32,6 +32,7 @@ var HomeFinanceRules = (() => {
     DEFAULT_DUE_DAY: () => DEFAULT_DUE_DAY,
     DEFAULT_GRACE_DAYS: () => DEFAULT_GRACE_DAYS,
     DEFAULT_HEADER_ROW_NUMBER: () => DEFAULT_HEADER_ROW_NUMBER,
+    DEFAULT_TEMPLATE_NOTE: () => DEFAULT_TEMPLATE_NOTE,
     DEPENDENT_SHEETS: () => DEPENDENT_SHEETS,
     DOCUMENT_TYPE_BY_ITEM_TYPE: () => DOCUMENT_TYPE_BY_ITEM_TYPE,
     DUE_DATE_EXCEPTIONS: () => DUE_DATE_EXCEPTIONS,
@@ -165,6 +166,7 @@ var HomeFinanceRules = (() => {
     templateForAlert: () => templateForAlert,
     templateFromAlert: () => templateFromAlert,
     templateFromItem: () => templateFromItem,
+    templateNoteFromItem: () => templateNoteFromItem,
     templateOf: () => templateOf,
     templateTitle: () => templateTitle,
     templateToInput: () => templateToInput,
@@ -470,7 +472,7 @@ var HomeFinanceRules = (() => {
     });
     return { ok: true, rows };
   }
-  var DEFAULT_GRACE_DAYS = 5;
+  var DEFAULT_GRACE_DAYS = 0;
   var MIN_OCCURRENCES = 3;
   function mode(values) {
     const counts = /* @__PURE__ */ new Map();
@@ -1380,6 +1382,17 @@ var HomeFinanceRules = (() => {
     ...Object.values(INCOME_EXPENSES.taxCategoryRangeByDocumentType),
     ...Object.values(INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode)
   ];
+  var NOTE_MONTH = /(?<![\d./-])(?:(\d{4})[-/](0[1-9]|1[0-2])|(0?[1-9]|1[0-2])\/(\d{4}))(?![./-]?\d)/g;
+  var DEFAULT_TEMPLATE_NOTE = "Za YYYY-MM";
+  function templateNoteFromItem(note, dueDate) {
+    if (!note.trim()) return { note: DEFAULT_TEMPLATE_NOTE, dueIn: "same" };
+    const named = [];
+    const text = note.replace(NOTE_MONTH, (match, year, month, slashMonth, slashYear) => {
+      named.push(Number(year ?? slashYear) * 12 + Number(month ?? slashMonth) - 1);
+      return year ? `YYYY${match.charAt(4)}MM` : "MM/YYYY";
+    });
+    return { note: text, dueIn: dueDate !== null && named[0] === monthIndex(dueDate) + 1 ? "previous" : "same" };
+  }
   function templateFromItem(item, items, mapping) {
     const { account, ...payment } = mapping;
     const series = items.filter((i) => isOccurrence(i, item) && i.dueDate !== null).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
@@ -1393,14 +1406,16 @@ var HomeFinanceRules = (() => {
     const fixedAmount = item.amount !== null && amounts.length >= 3 && amounts.every((a) => a === item.amount);
     const chosen = period ?? "monthly";
     const numbered = /^(.*-)\d{4}-(\d+)$/.exec(item.documentNumber ?? "");
+    const note = templateNoteFromItem(item.note ?? "", dueDate);
     return {
       ...extrasOf({
         name: [item.counterparty, item.itemKind].filter(Boolean).join(" || "),
-        documentNumber: numbered ? `${numbered[1]}RRRR-${"N".repeat(Math.max(2, numbered[2].length))}` : "",
+        documentNumber: numbered ? `${numbered[1]}YYYY-${"N".repeat(Math.max(2, numbered[2].length))}` : "",
         issuer: item.issuer,
         externalNumber: /^(neznámé|nepřiřazeno)$/.test(item.externalNumber ?? "") ? item.externalNumber : "",
         variableSymbol: item.variableSymbol,
-        account
+        account,
+        dueIn: note.dueIn
       }),
       active: true,
       itemType: item.itemType,
@@ -1414,7 +1429,7 @@ var HomeFinanceRules = (() => {
       dueDay: item.dueDate && !period ? parts(item.dueDate).day : dueDay,
       dueMonth: chosen === "monthly" || !dueDate ? null : parts(dueDate).month,
       ...payment,
-      note: item.note ?? "",
+      note: note.note,
       alert: "undecided",
       tenantEmail: "",
       graceDays: DEFAULT_GRACE_DAYS,

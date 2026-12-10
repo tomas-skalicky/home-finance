@@ -4,7 +4,7 @@
 // note are the template's, the rest the alert's.
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
 // The checks are the rules' (parseDefinitionInput), shared with the proposals.
-import { type AlertDefinition, type DefinitionInput, type ItemIdentity, PERIODS, parseDefinitionInput } from "@home-finance/rules";
+import { type AlertDefinition, DEFAULT_GRACE_DAYS, type DefinitionInput, type ItemIdentity, PERIODS, parseDefinitionInput } from "@home-finance/rules";
 import { onMounted, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { definitionErrorText } from "../alerts/definitionErrors";
@@ -36,7 +36,7 @@ const form = reactive<DefinitionInput>({
   period: start.period ?? "monthly",
   dueDay: String(start.dueDay ?? 15),
   dueMonth: start.dueMonth === null || start.dueMonth === undefined ? "" : String(start.dueMonth),
-  graceDays: String(start.graceDays ?? 5),
+  graceDays: String(start.graceDays ?? DEFAULT_GRACE_DAYS),
   lastAlertedPeriod: start.lastAlertedPeriod ?? "",
   note: start.note ?? "",
 });

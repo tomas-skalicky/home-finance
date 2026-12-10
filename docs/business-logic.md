@@ -256,7 +256,9 @@ A template saved before the column existed has no properties. Once the owner fil
 | Opakování, Den splatnosti, Měsíc splatnosti | From the item's earlier rows when they repeat monthly, quarterly or yearly (one missing period tolerated, the most frequent due day of the last six); otherwise monthly, on the row's due day |
 | Pevná částka | Ticked when the last three or more occurrences all had this amount |
 | Název šablony | "Odběratel / Dodavatel \|\| Druh pohledávky / závazku" of the row, e.g. "Nájemce A \|\| Krátkodobá" |
-| Poznámka | The row's "Poznámka" |
+| Poznámka | The row's "Poznámka", each month it names as a placeholder ([ADR-0025](adr/0025-template-placeholders-and-no-default-grace.md)): "Za 2026-12" becomes "Za YYYY-MM", "12/2026" "MM/YYYY"; a whole date stays. An empty note becomes "Za YYYY-MM"; a note naming no month is kept |
+| Den splatnosti je dnem | "měsíce předcházejícího měsíci, za nějž se platí" when the month the note names is the one after the row's due date (paid in advance); otherwise "měsíce, za nějž se platí" |
+| Interní číslo dokladu | A number like `ABC-SPR-2026-004` as the pattern `ABC-SPR-YYYY-NNN` (see SCN-TEMPLATE-VALUES) |
 | Druh dokladu, Daňový / Nedaňový, Popis transakce, Banka / Interní doklad / Pokladna | The row of "Příjmy a výdaje" with the same "Interní číslo dokladu" (the lowest one, if several), each where that row fills it in |
 | Druh dokladu, otherwise | "Příjem" for a receivable, "Výdaj" for a liability |
 | Daňový / Nedaňový, Popis transakce, otherwise | The first tax category of that document type whose list of transaction types holds the row's type ("Nájemné" → PD / Nájemné); empty otherwise |
@@ -291,12 +293,12 @@ The template form also has ([ADR-0023](adr/0023-template-values-and-payment-form
 |---|---|
 | Název šablony ("Název") | Shown in the list; without one, "Odběratel / Dodavatel \|\| Druh pohledávky / závazku" |
 | Den splatnosti je dnem | "měsíce, za nějž se platí" (default) or "měsíce předcházejícího měsíci, za nějž se platí" |
-| Interní číslo dokladu | A pattern such as `ABC-SPR-RRRR-NNN`: RRRR (or YYYY) is the year of the due date, NNN the highest number used in "Pohledávky a závazky" with the same rest, plus one |
+| Interní číslo dokladu | A pattern such as `ABC-SPR-YYYY-NNN`: YYYY is the year of the due date, NNN the highest number used in "Pohledávky a závazky" with the same rest, plus one. RRRR, which templates saved before [ADR-0025](adr/0025-template-placeholders-and-no-default-grace.md) may hold, works as YYYY |
 | Vystavil, Externí číslo dokladu, Variabilní symbol | Written as they are |
-| Poznámka | YYYY (or RRRR) and MM become the year and month paid for |
+| Poznámka | YYYY and MM become the year and month paid for ("Za YYYY-MM" → "Za 2026-12"); RRRR works as YYYY |
 | Banka / Interní doklad / Pokladna | The account of the payment; empty, the form offers the one of the item's last payment, and each "Uhrazeno" saves the one used |
 
-"Zapsat" and the daily recording write these into the columns of the same name, if the sheet has them. A new "Opakované položky" has all the columns; an older one gets them at the end of its header row when a template needs them. "Uložit jako šablonu" takes the pattern from a number like `ABC-SPR-2026-004`, "Vystavil", "Variabilní symbol" and an external number "neznámé" or "nepřiřazeno".
+"Zapsat" and the daily recording write these into the columns of the same name, if the sheet has them. A new "Opakované položky" has all the columns; an older one gets them at the end of its header row when a template needs them. "Uložit jako šablonu" takes the pattern `ABC-SPR-YYYY-NNN` from a number like `ABC-SPR-2026-004`, the note with its month as a placeholder (SCN-TEMPLATE-SAVE), "Vystavil", "Variabilní symbol" and an external number "neznámé" or "nepřiřazeno".
 
 ### SCN-TEMPLATE-ORDER: Templates in the order they are entered
 
@@ -523,7 +525,7 @@ stateDiagram-v2
 |---|---|
 | Upozornit | "ano": on; "ne": switched off; empty: not decided yet |
 | E-mail dlužníka | The tenant's address for the reminder draft; empty: no draft. A column still headed "E-mail nájemce", its former name, is read the same |
-| Tolerance (dny) | Grace days, 0–60; empty means 5 |
+| Tolerance (dny) | Grace days, 0–60; empty means 0 (5 before [ADR-0025](adr/0025-template-placeholders-and-no-default-grace.md)). An alert turned on in the template form, or proposed, starts with 0 |
 | Upozorněno za období | The period alerted last, as text ("2026-04", "2026-Q2", "2026") |
 
 The alert's other values are the template's: tenant, receivable type, properties, amount (empty: the alert names no amount), repetition, due day and month, note. The columns are optional: a sheet without them still has templates, and no alerts. A new sheet gets them in its header row; an older one gets the missing ones at the end of its header row as soon as a template with alert values is saved. A template without a decision leaves the alert cells empty.
@@ -549,7 +551,7 @@ flowchart TD
     enough -->|no| skip[No proposal]
     enough -->|yes| regular{One per month, quarter or year?<br/>one gap tolerated}
     regular -->|no| skip
-    regular -->|yes| propose["Proposal: amount and due day<br/>(most frequent of the last 6), due month,<br/>5 days' grace, evidence, confidence"]
+    regular -->|yes| propose["Proposal: amount and due day<br/>(most frequent of the last 6), due month,<br/>0 days' grace, evidence, confidence"]
 ```
 
 **Every tenant with a receivable gets at least one proposal**: a counterparty with receivables but neither a template, nor a rejected proposal, nor a definition waiting for the migration, nor a recurring series gets a starting point, marked "návrh k doplnění", from its latest receivable (type, amount and due day). A tenant without any receivable gets no proposal; the owner can add one by hand. An item is proposed at most once, and never when it is approved, rejected ([SCN-ALERT-REJECT](#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones)) or waiting for the migration. Due date, amount and paid columns are found by header text; the owner can pick others. Each proposal has a field for the tenant's e-mail address, prefilled from a template of the same tenant, and can be opened in the full form. Code: [`proposeTemplateAlerts`](../packages/rules/src/templates.ts), [`proposeAlerts`](../packages/rules/src/alerts.ts).

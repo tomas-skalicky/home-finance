@@ -15,7 +15,7 @@
 | [0011](0011-linting-and-formatting.md) | Linting with ESLint, formatting with Prettier | Accepted |
 | [0012](0012-rejected-alert-proposals.md) | Rejected alert proposals in the alert definitions sheet | Accepted; amended by 0014 ("Upozornění" keeps only rejections) |
 | [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014, item identity amended by 0015, template form by 0020 |
-| [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted; item identity amended by 0015 |
+| [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted; item identity amended by 0015, empty grace days by 0025 |
 | [0015](0015-properties-in-the-item-identity.md) | The properties an item concerns are part of its identity | Accepted; template form amended by 0020 (select boxes) |
 | [0016](0016-annual-tax-overview.md) | The annual tax overview is computed in the app, from "Příjmy a výdaje" | Accepted; amount columns amended by 0017, depreciation from "Zásoby a majetek" added by 0018 |
 | [0017](0017-tax-overview-split-amount-columns.md) | The tax overview reads income and expense amounts from their own column groups | Accepted; depreciation on another sheet amended by 0018, place of the group labels by 0019 |
@@ -24,5 +24,6 @@
 | [0020](0020-sorted-lists-and-template-select-boxes.md) | Lists in "Seznamy" are kept sorted; the template form chooses from them | Accepted |
 | [0021](0021-record-columns-and-debtor-email.md) | Lists show the columns of the records only; "E-mail dlužníka" | Accepted |
 | [0022](0022-due-date-exceptions-and-remembered-filters.md) | Due date exceptions in a sheet; list filters remembered on the device | Accepted; date filter periods added by 0024 |
-| [0023](0023-template-values-and-payment-form.md) | Templates carry the document values; the payment form is derived from the item | Accepted |
+| [0023](0023-template-values-and-payment-form.md) | Templates carry the document values; the payment form is derived from the item | Accepted; placeholders amended by 0025 |
 | [0024](0024-a-colour-per-property.md) | A colour per property, from all property texts; date filter periods | Accepted |
+| [0025](0025-template-placeholders-and-no-default-grace.md) | YYYY as the year placeholder, the note's month as a placeholder, no default grace days | Accepted |

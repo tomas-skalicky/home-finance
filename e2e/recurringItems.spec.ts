@@ -1,6 +1,6 @@
 import { TEMPLATE_HEADER_ROW } from "../packages/rules/src/templates";
 import { dateSerial } from "../app/src/demo/demoSpreadsheet";
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, rowAction, rowActions } from "./fixtures";
 
 const PROPERTY = "Týkající se těchto nemovitostí";
 const TEMPLATES_HEADER = [
@@ -65,7 +65,7 @@ test("saves a receivable as a template, with the repetition and the income side 
   await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
   await open(page, app, "Pohledávky a závazky");
   // Row 14: Nájemce A's April rent, one of four monthly rents of 15 000 due on the 15th.
-  await sheetRow(page, 14).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await rowAction(sheetRow(page, 14), "Uložit jako šablonu");
   const form = "Nová šablona";
   await expect(field(page, form, "Odběratel / Dodavatel")).toHaveValue("Nájemce A (demo)");
   await expect(field(page, form, "Částka")).toHaveValue("15000");
@@ -92,11 +92,11 @@ test("saves a receivable as a template, with the repetition and the income side 
   ]);
 
   // The same item again: no second template.
-  await sheetRow(page, 9).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await rowAction(sheetRow(page, 9), "Uložit jako šablonu");
   await expect(page.getByText("Šablona pro Nájemce A (demo) (Nájemné) už v listu „Opakované položky“ je.")).toBeVisible();
 
   // A liability: an expense, the amount not fixed after a single occurrence.
-  await sheetRow(page, 18).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await rowAction(sheetRow(page, 18), "Uložit jako šablonu");
   await expect(field(page, form, "Druh dokladu")).toHaveValue("Výdaj");
   await expect(field(page, form, "Daňový / Nedaňový")).toHaveValue("VN");
   await expect(field(page, form, "Popis transakce")).toHaveValue("Vrácení kauce");
@@ -136,7 +136,7 @@ test("takes the note and number from the row as placeholders, the payment side a
     [dateSerial("2026-04-15"), "ABC-SPR-2026-004", "Příjem", "PN", "Nájemné", "Banka Demo"],
   ]);
   await open(page, app, "Pohledávky a závazky");
-  await sheetRow(page, 7).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await rowAction(sheetRow(page, 7), "Uložit jako šablonu");
   const form = "Nová šablona";
   await expect(field(page, form, "Název šablony")).toHaveValue("Nájemce A (demo) || Krátkodobá");
   // The row's month and year become placeholders.
@@ -169,7 +169,7 @@ test("tells two flats of one tenant apart by the column Týkající se těchto n
   await open(page, app, items);
   const form = "Nová šablona";
 
-  await sheetRow(page, 9).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await rowAction(sheetRow(page, 9), "Uložit jako šablonu");
   await expect(field(page, form, PROPERTY)).toHaveValue("Byt A (demo)");
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Šablona pro Nájemce A (demo) byla uložena do listu „Opakované položky“.")).toBeVisible();
@@ -179,12 +179,12 @@ test("tells two flats of one tenant apart by the column Týkající se těchto n
   expect(sheets.row(demoId, "Opakované položky", 2)[4]).toBe("Byt A (demo)");
 
   // Another flat: another item, so a template can be made.
-  await sheetRow(page, 14).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await rowAction(sheetRow(page, 14), "Uložit jako šablonu");
   await expect(field(page, form, PROPERTY)).toHaveValue("Byt B (demo)");
   await page.getByRole("button", { name: "Zrušit" }).click();
 
   // The same flat again: no second template.
-  await sheetRow(page, 11).getByRole("button", { name: "Uložit jako šablonu" }).click();
+  await rowAction(sheetRow(page, 11), "Uložit jako šablonu");
   await expect(page.getByText("Šablona pro Nájemce A (demo) (Nájemné, Byt A (demo)) už v listu „Opakované položky“ je.")).toBeVisible();
 });
 
@@ -211,7 +211,7 @@ test("lists templates by the next expected entry and records them", async ({ pag
   await expect(templateRow(page, "Nájemce B (demo)")).toContainText("splatnost 10. 5. 2026 (2026-05)");
   await expect(templateRow(page, "Energie Demo s.r.o.")).toContainText("proměnlivá");
 
-  await templateRow(page, "Nájemce B (demo)").getByRole("button", { name: "Zapsat Nájemce B (demo) za 2026-05" }).click();
+  await rowAction(templateRow(page, "Nájemce B (demo)"), "Zapsat Nájemce B (demo) za 2026-05");
   await expect(page.getByRole("status").filter({ hasText: "Zapsána 1 položka: Nájemce B (demo) (Nájemné) za 2026-05 (řádek 19)" })).toBeVisible();
   expect(sheets.row(demoId, "Pohledávky a závazky", 19)).toEqual([
     dateSerial("2026-05-01"),
@@ -233,9 +233,7 @@ test("lists templates by the next expected entry and records them", async ({ pag
   await expect(templateRow(page, "Nájemce B (demo)")).toContainText("zapsáno za toto období");
 
   // Energy has no amount: "Zapsat vše" writes the rest and names it.
-  await templateRow(page, "Energie Demo s.r.o.")
-    .getByRole("button", { name: /^Zapsat/ })
-    .click();
+  await rowAction(templateRow(page, "Energie Demo s.r.o."), "Zapsat Energie Demo s.r.o. za 2026-05");
   await expect(page.getByRole("alert")).toHaveText("Zadejte částku pro Energie Demo s.r.o..");
   await page.getByRole("button", { name: "Zapsat vše za tento měsíc (3)" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Zapsány 2 položky:" })).toBeVisible();
@@ -244,7 +242,7 @@ test("lists templates by the next expected entry and records them", async ({ pag
   expect(sheets.row(demoId, "Pohledávky a závazky", 21).slice(3, 7)).toEqual(["Nájemce A (demo)", "Krátkodobá", 15000, dateSerial("2026-05-15")]);
 
   await page.getByRole("textbox", { name: "Částka pro Energie Demo s.r.o." }).fill("1 950");
-  await page.getByRole("button", { name: "Zapsat Energie Demo s.r.o. za 2026-05" }).click();
+  await rowAction(templateRow(page, "Energie Demo s.r.o."), "Zapsat Energie Demo s.r.o. za 2026-05");
   await expect(page.getByRole("status").filter({ hasText: "Energie Demo s.r.o. (Energie) za 2026-05 (řádek 22)" })).toBeVisible();
   expect(sheets.row(demoId, "Pohledávky a závazky", 22)).toEqual([
     dateSerial("2026-04-19"),
@@ -265,7 +263,7 @@ test("edits, switches off and deletes a template", async ({ page, app, sheets, d
   await open(page, app, "Opakované položky");
   await expect(templateRows(page).locator("strong")).toHaveText(["Nájemce B (demo) || Krátkodobá", "Nájemce A (demo) || Krátkodobá"]);
 
-  await templateRow(page, "Nájemce B (demo)").getByRole("button", { name: "Upravit" }).click();
+  await rowAction(templateRow(page, "Nájemce B (demo)"), "Upravit");
   const form = "Úprava šablony: Nájemce B (demo)";
   await page.getByRole("checkbox", { name: "Aktivní", exact: true }).uncheck();
   await field(page, form, "Částka").fill("12 500");
@@ -274,9 +272,9 @@ test("edits, switches off and deletes a template", async ({ page, app, sheets, d
   expect(sheets.row(demoId, "Opakované položky", 3).slice(0, 8)).toEqual(["ne", "Pohledávka", "Nájemné", "Nájemce B (demo)", "", "Krátkodobá", 12500, "ano"]);
   await expect(templateRows(page).locator("strong")).toHaveText(["Nájemce A (demo) || Krátkodobá", "Nájemce B (demo) || Krátkodobá"]);
   await expect(templateRow(page, "Nájemce B (demo)")).toContainText("vypnuto");
-  await expect(templateRow(page, "Nájemce B (demo)").getByRole("button", { name: /^Zapsat/ })).toHaveCount(0);
+  expect(await rowActions(templateRow(page, "Nájemce B (demo)"))).toEqual(["Upravit", "Smazat"]);
 
-  await templateRow(page, "Nájemce A (demo)").getByRole("button", { name: "Smazat" }).click();
+  await rowAction(templateRow(page, "Nájemce A (demo)"), "Smazat");
   await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Šablona pro Nájemce A (demo) byla smazána.")).toBeVisible();
   await expect(templateRows(page)).toHaveCount(1);
@@ -330,7 +328,7 @@ test("chooses the item, due day and tax category from select boxes", async ({ pa
   ]);
 
   // A saved value missing from the list stays chosen, marked, and is saved unchanged.
-  await templateRow(page, "Nájemce Z (dřívější)").getByRole("button", { name: "Upravit" }).click();
+  await rowAction(templateRow(page, "Nájemce Z (dřívější)"), "Upravit");
   const edit = "Úprava šablony: Nájemce Z (dřívější)";
   await expect(field(page, edit, "Odběratel / Dodavatel")).toHaveValue("Nájemce Z (dřívější)");
   await expect(field(page, edit, "Odběratel / Dodavatel").locator("option:checked")).toHaveText("Nájemce Z (dřívější) (není v seznamu)");
@@ -352,9 +350,9 @@ test("marks a receivable as paid and writes the income row", async ({ page, app,
   await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
   await open(page, app, "Pohledávky a závazky");
   // Paid rows offer no "Uhrazeno".
-  await expect(sheetRow(page, 15).getByRole("button", { name: "Uhrazeno" })).toHaveCount(0);
+  expect(await rowActions(sheetRow(page, 15))).not.toContain("Uhrazeno");
   // Row 14: Nájemce A's April rent, unpaid. No template: the income side is guessed.
-  await sheetRow(page, 14).getByRole("button", { name: "Uhrazeno" }).click();
+  await rowAction(sheetRow(page, 14), "Uhrazeno");
   const form = "Úhrada řádku 14";
   await expect(page.getByRole("heading", { name: form })).toBeVisible();
   await expect(field(page, form, "Datum")).toHaveValue("3. 5. 2026");
@@ -370,7 +368,7 @@ test("marks a receivable as paid and writes the income row", async ({ page, app,
   await expect(page.getByText("Úhrada je zapsaná v „Příjmy a výdaje“ (řádek 10); řádek 14 je uhrazený (2. 5. 2026).")).toBeVisible();
   expect(sheets.row(demoId, "Příjmy a výdaje", 10)).toEqual([dateSerial("2026-05-02"), "", "Příjem", "PD", "Nájemné", "Byt A (demo)", 15000]);
   expect(sheets.row(demoId, "Pohledávky a závazky", 14).at(-1)).toBe(dateSerial("2026-05-02"));
-  await expect(sheetRow(page, 14).getByRole("button", { name: "Uhrazeno" })).toHaveCount(0);
+  expect(await rowActions(sheetRow(page, 14))).not.toContain("Uhrazeno");
 });
 
 // covers: SCN-TEMPLATE-PAID
@@ -382,7 +380,7 @@ test("takes the income side of a payment from the item's template", async ({ pag
   ]);
   await open(page, app, "Pohledávky a závazky");
   // Row 16: Nájemce B's "Vyúčtování", unpaid.
-  await sheetRow(page, 16).getByRole("button", { name: "Uhrazeno" }).click();
+  await rowAction(sheetRow(page, 16), "Uhrazeno");
   await expect(field(page, "Úhrada řádku 16", "Popis transakce")).toHaveValue("Zálohy na služby");
   await page.getByRole("button", { name: "Zrušit" }).click();
   expect(sheets.row(demoId, "Příjmy a výdaje", 10)).toEqual([]);
@@ -392,9 +390,7 @@ test("takes the income side of a payment from the item's template", async ({ pag
 // covers: SCN-TEMPLATE-PAID
 test("offers neither payment nor template on income and expenses", async ({ page, app }) => {
   await open(page, app, "Příjmy a výdaje");
-  await expect(sheetRow(page, 4).getByRole("button", { name: "Upravit" })).toBeVisible();
-  await expect(sheetRow(page, 4).getByRole("button", { name: "Uhrazeno" })).toHaveCount(0);
-  await expect(sheetRow(page, 4).getByRole("button", { name: "Uložit jako šablonu" })).toHaveCount(0);
+  expect(await rowActions(sheetRow(page, 4))).toEqual(["Upravit", "Zopakovat", "Smazat"]);
 });
 
 // covers: SCN-TEMPLATE-VALUES, SCN-PAY-FORM
@@ -433,12 +429,12 @@ test("gives a recorded item the template's values, books its payment by the tax 
       "", "ABC-RRRR-NNN", "já", "nepřiřazeno", "123", "", "", "", "", ""],
   ]);
   await open(page, app, "Opakované položky");
-  await page.getByRole("button", { name: /^Zapsat Nájemce A/ }).click();
+  await rowAction(templateRow(page, "Nájemce A (demo)"), /^Zapsat Nájemce A/);
   await expect(page.getByText(/Zapsána 1 položka/)).toBeVisible();
   expect(sheets.row(demoId, "Pohledávky a závazky", 7).slice(1, 3)).toEqual(["ABC-2026-001", "já"]);
 
   await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
-  await sheetRow(page, 7).getByRole("button", { name: "Uhrazeno" }).click();
+  await rowAction(sheetRow(page, 7), "Uhrazeno");
   const form = "Úhrada řádku 7";
   await expect(field(page, form, "Poznámka")).toHaveValue("Za 2026-05");
   await expect(field(page, form, "Nezdanitelná částka")).toHaveValue("500");

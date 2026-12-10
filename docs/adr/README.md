@@ -28,3 +28,4 @@
 | [0024](0024-a-colour-per-property.md) | A colour per property, from all property texts; date filter periods | Accepted |
 | [0025](0025-template-placeholders-and-no-default-grace.md) | YYYY as the year placeholder, the note's month as a placeholder, no default grace days | Accepted; year of the document number amended by 0026 |
 | [0026](0026-document-number-year-of-entry.md) | The year in a template's document number is the year the row arose | Accepted |
+| [0027](0027-row-menu-and-deleting-selected-records.md) | A record's operations in a menu; selected records deleted at once, all or nothing | Accepted |

@@ -215,9 +215,40 @@ Other sheets ("Další listy") have no "Zopakovat": the app knows nothing about 
 
 "Smazat" asks for confirmation, checks that the row still holds what was shown, then deletes the sheet row; the rows below move up. Undo is possible only through the spreadsheet's version history.
 
+### SCN-ROW-MENU: The operations on a record in its menu
+
+The operations on one record are not buttons in the record but items of a menu behind the button with three lines at its end ("Akce řádku 14", "Akce šablony …", "Akce položky …", "Akce upozornění …", "Akce návrhu …"), so a row stays narrow and the table shows more of its columns ([ADR-0027](adr/0027-row-menu-and-deleting-selected-records.md)). The menu offers only what applies to that record:
+
+| List | Items |
+|---|---|
+| "Příjmy a výdaje" | "Upravit", "Zopakovat", "Smazat" |
+| "Pohledávky a závazky" | "Upravit", "Zopakovat", "Uhrazeno" (unpaid items only), "Uložit jako šablonu", "Smazat" |
+| "Další listy" | "Upravit", "Smazat" |
+| "Opakované položky" | "Zapsat" (active templates only; the amount of a template without one is still typed in the row), "Upravit", "Smazat" |
+| "Seznamy" (not for a list computed by formulas) | "Přejmenovat", "Smazat" |
+| "Upozornění": saved alerts / proposals / rejected proposals | "Upravit", "Vypnout" or "Zapnout", "Smazat" / "Otevřít ve formuláři", "Zamítnout" / "Obnovit" |
+
+The menu opens under its button (above it near the bottom of the window) and lies over the page, so a table that scrolls sideways or the sticky last column does not cut it off; it follows the button when the page scrolls. Choosing an item runs it and closes the menu; so do a click elsewhere, Escape (the focus returns to the button), Tab, or the button scrolling out of view. With the keyboard, Enter or Space opens it with the focus on the first item, and the arrow keys, Home and End move between the items. Code: [`components/RowMenu.vue`](../app/src/components/RowMenu.vue).
+
+### SCN-BULK-DELETE: Delete selected records at once
+
+Where records are deleted one by one, they can also be selected and deleted together: the rows of "Příjmy a výdaje", "Pohledávky a závazky" and "Další listy", the templates of "Opakované položky", and the items of a list in "Seznamy" (not of a list computed by formulas). The alerts have no selection: there are few of them, and deleting one only clears its flag on the template.
+
+A checkbox beside a record's number (beside its name for templates) selects it; the one in the header selects the records of the page shown, or lets them go when they are all selected. While something is selected, a bar shows "Vybráno: n" with "Smazat vybrané (n)" and "Zrušit výběr". A record a search or filter hides leaves the selection, so nothing unseen is deleted; loading the list again (also after any change) clears it, because row numbers may then name other records.
+
+"Smazat vybrané" asks for confirmation, listing every selected record. Then, all or nothing ([ADR-0027](adr/0027-row-menu-and-deleting-selected-records.md)):
+
+| List | Checked before deleting | Deleted |
+|---|---|---|
+| Records, "Další listy" | Every selected row still holds what was shown | The sheet rows, in one request from the bottom up; rows below move up. Otherwise nothing, the list is loaded again and says which rows changed ("Nic nebylo smazáno: v tabulce se mezitím změnily vybrané řádky (…)") |
+| "Opakované položky" | Every selected row still holds the same template | The template rows, in one request. Otherwise nothing, as for one template |
+| "Seznamy" | The list still holds what was shown, and at least one item is not selected ("Seznam musí mít aspoň jednu položku.") | The cells, in one request from the bottom up; cells below move up and the range shrinks |
+
+Undo is possible only through the spreadsheet's version history. Code: [`selection.ts`](../app/src/selection.ts), [`components/SelectionBar.vue`](../app/src/components/SelectionBar.vue), the views of each list.
+
 ### SCN-OTHER-SHEETS: Any other sheet
 
-"Další listy" offers every sheet that has no page of its own (all but "Příjmy a výdaje", "Pohledávky a závazky", "Opakované položky", "Seznamy" and "Upozornění"). The chosen sheet gets the same list as the records: pages, search, add, edit and delete with the same safeguards (formula cells read-only, a changed row is not overwritten, deletion after confirmation). The header row is row 1 unless the owner enters another. The app knows no rules for such a sheet: a column with a dropdown in the sheet (its own data validation) is offered as that dropdown, every other column as free text. Code: [`views/OtherSheetsView.vue`](../app/src/views/OtherSheetsView.vue).
+"Další listy" offers every sheet that has no page of its own (all but "Příjmy a výdaje", "Pohledávky a závazky", "Opakované položky", "Seznamy" and "Upozornění"). The chosen sheet gets the same list as the records: pages, search, add, edit and delete with the same safeguards (formula cells read-only, a changed row is not overwritten, deletion after confirmation). The header row is guessed from the top 10 rows when the sheet is picked: the first row with at least two filled cells and at least half as many as the fullest of those rows, so a title above the table (as on "Zásoby a majetek", whose header is in row 2) is passed over; without such a row it is row 1. The owner can enter another. With the right header row a property column is found and the rows get their property's colour (SCN-PROPERTY-COLOUR). The app knows no rules for such a sheet: a column with a dropdown in the sheet (its own data validation) is offered as that dropdown, every other column as free text. Code: [`views/OtherSheetsView.vue`](../app/src/views/OtherSheetsView.vue), [`headerRow.ts`](../app/src/headerRow.ts).
 
 ## Recurring items
 
@@ -477,7 +508,7 @@ flowchart TD
     same -->|no| conflict[Nothing written; reload asked]
 ```
 
-Only the cells of the chosen range change; the other lists, even in the same rows, stay where they are, and every dropdown that points at the range offers the new values at once. Adding and renaming keep the list sorted (SCN-LISTS-SORTED). Items are stored as text. Renaming or deleting an item does not change rows that use it; the validation of the records then marks them. Code: [`views/ListsView.vue`](../app/src/views/ListsView.vue), rules in [`lists.ts`](../packages/rules/src/lists.ts).
+Only the cells of the chosen range change; the other lists, even in the same rows, stay where they are, and every dropdown that points at the range offers the new values at once. Adding and renaming keep the list sorted (SCN-LISTS-SORTED). Items are stored as text. Renaming or deleting an item does not change rows that use it; the validation of the records then marks them. Several items can be deleted at once (SCN-BULK-DELETE). Code: [`views/ListsView.vue`](../app/src/views/ListsView.vue), rules in [`lists.ts`](../packages/rules/src/lists.ts).
 
 ### SCN-LISTS-SORTED: Lists in alphabetical order
 

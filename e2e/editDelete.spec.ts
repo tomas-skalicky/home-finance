@@ -1,5 +1,5 @@
 import { TEMPLATE_HEADER_ROW } from "@home-finance/rules";
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, rowAction } from "./fixtures";
 
 const field = (page: Page, label: string) =>
   page
@@ -52,7 +52,7 @@ test("checks due dates and amounts of receivables", async ({ page, app, sheets, 
 test("edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again", async ({ page, app, sheets, demoId }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
-  await row(page, 5).getByRole("button", { name: "Upravit" }).click();
+  await rowAction(row(page, 5), "Upravit");
   await expect(page.getByRole("heading", { name: "Úprava řádku 5" })).toBeVisible();
   await expect(field(page, "Druh dokladu")).toHaveValue("Výdaj");
   await expect(field(page, "Daňový / Nedaňový")).toHaveValue("VD");
@@ -71,7 +71,7 @@ test("keeps formula cells read-only and unchanged", async ({ page, app, sheets, 
   sheets.setFormula(demoId, "Příjmy a výdaje", "G4", "=10000+5000", 15000);
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
-  await row(page, 4).getByRole("button", { name: "Upravit" }).click();
+  await rowAction(row(page, 4), "Upravit");
   await expect(field(page, "Částka")).toBeDisabled();
   await expect(page.getByText("Vzorec: hodnotu počítá tabulka, aplikace ji nemění.")).toBeVisible();
   await field(page, "Poznámka").fill("leden, upraveno");
@@ -85,7 +85,7 @@ test("keeps formula cells read-only and unchanged", async ({ page, app, sheets, 
 test("refuses to save when the row changed meanwhile", async ({ page, app, sheets, demoId }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
-  await row(page, 6).getByRole("button", { name: "Upravit" }).click();
+  await rowAction(row(page, 6), "Upravit");
   await field(page, "Poznámka").fill("moje změna");
   // Someone else changes the row in the sheet.
   sheets.spreadsheets
@@ -101,12 +101,12 @@ test("refuses to save when the row changed meanwhile", async ({ page, app, sheet
 test("deletes a row only after confirmation", async ({ page, app, sheets, demoId }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
-  await row(page, 5).getByRole("button", { name: "Smazat" }).click();
+  await rowAction(row(page, 5), "Smazat");
   await expect(page.getByText(/Smazat řádek 5\?/)).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Zrušit" }).click();
   await expect(page.getByText("6 řádků")).toBeVisible();
 
-  await row(page, 5).getByRole("button", { name: "Smazat" }).click();
+  await rowAction(row(page, 5), "Smazat");
   await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Řádek 5 byl smazán.")).toBeVisible();
   await expect(page.getByText("5 řádků")).toBeVisible();
@@ -126,7 +126,7 @@ test("switches an alert off and deletes another", async ({ page, app, sheets, de
   await expect(page.getByText("Uloženo: 2")).toBeVisible();
 
   const a = page.locator(".cards li").filter({ hasText: "Nájemce A (demo)" });
-  await a.getByRole("button", { name: "Vypnout" }).click();
+  await rowAction(a, "Vypnout");
   await expect(page.getByText("Upozornění pro Nájemce A (demo) je vypnuté.")).toBeVisible();
   await expect(a).toContainText("vypnuto");
   // The alert is a flag on the receivable's template (ADR-0014).
@@ -134,7 +134,7 @@ test("switches an alert off and deletes another", async ({ page, app, sheets, de
   expect(upozornit(2)).toBe("ne");
 
   const b = page.locator(".cards li").filter({ hasText: "Nájemce B (demo)" });
-  await b.getByRole("button", { name: "Smazat" }).click();
+  await rowAction(b, "Smazat");
   await b.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Upozornění pro Nájemce B (demo) bylo smazáno.")).toBeVisible();
   await expect(page.locator(".cards li")).toHaveCount(1);

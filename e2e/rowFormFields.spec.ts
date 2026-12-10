@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, rowAction } from "./fixtures";
 
 const row = (page: Page, rowNumber: number) =>
   page.locator("table.sheet tbody tr").filter({ has: page.locator("td:first-child", { hasText: new RegExp(`^${rowNumber}$`) }) });
@@ -27,7 +27,7 @@ test("the row form lists only the columns of the entry", async ({ page, app, she
   const entry = ["Datum", "Číslo dokladu", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Nemovitost", "Částka", "Poznámka"];
 
   // Editing: the hidden columns are neither shown nor written.
-  await row(page, 6).getByRole("button", { name: "Upravit" }).click();
+  await rowAction(row(page, 6), "Upravit");
   await expect(labels).toHaveText(entry);
   await field(page, "Poznámka").fill("únor, upraveno");
   await page.getByRole("button", { name: "Uložit" }).click();
@@ -35,7 +35,7 @@ test("the row form lists only the columns of the entry", async ({ page, app, she
   expect(sheets.row(demoId, "Příjmy a výdaje", 6).slice(7)).toEqual(["únor, upraveno", "OK", "pomocná 6"]);
 
   // Repeating: the new row leaves them empty instead of copying "OK".
-  await row(page, 6).getByRole("button", { name: "Zopakovat" }).click();
+  await rowAction(row(page, 6), "Zopakovat");
   await expect(labels).toHaveText(entry);
   await page.getByRole("button", { name: "Uložit" }).click();
   await expect(page.getByText("Řádek 10 byl uložen.")).toBeVisible();
@@ -46,7 +46,7 @@ test("the row form lists only the columns of the entry", async ({ page, app, she
 test("the row form sizes each field by its column's values", async ({ page, app }) => {
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
-  await row(page, 6).getByRole("button", { name: "Upravit" }).click();
+  await rowAction(row(page, 6), "Upravit");
   const width = async (label: string) => (await field(page, label).boundingBox())!.width;
   const [date, code, note] = [await width("Datum"), await width("Daňový / Nedaňový"), await width("Poznámka")];
   expect(code).toBeLessThan(note);

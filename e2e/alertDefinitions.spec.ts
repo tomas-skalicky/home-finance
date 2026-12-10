@@ -1,5 +1,5 @@
 import { TEMPLATE_HEADER_ROW } from "@home-finance/rules";
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, rowAction } from "./fixtures";
 
 // 25 April 2026, as in alerts.spec.ts.
 test.beforeEach(async ({ page }) => {
@@ -98,7 +98,7 @@ test("refuses a second alert for the same tenant and type", async ({ page, app }
 // covers: SCN-ALERT-ADD, SCN-ALERT-PROPOSE
 test("opens a proposal in the form, prefilled", async ({ page, app }) => {
   await openAlerts(page, app);
-  await page.locator(".add-row").filter({ hasText: "Nájemce C (demo)" }).getByRole("button", { name: "Otevřít ve formuláři" }).click();
+  await rowAction(page.locator(".add-row").filter({ hasText: "Nájemce C (demo)" }), "Otevřít ve formuláři");
   await expect(field(page, "Odběratel (nájemce)")).toHaveValue("Nájemce C (demo)");
   await expect(field(page, "Typ pohledávky")).toHaveValue("Nájemné");
   await expect(field(page, "Částka")).toHaveValue("9000");
@@ -115,7 +115,7 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
 
   // The form opens above the lists, so the page scrolls up to it and the cursor goes to its first text field.
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await card.getByRole("button", { name: "Upravit" }).click();
+  await rowAction(card, "Upravit");
   await expect(form(page).getByRole("heading")).toHaveText("Úprava upozornění: Nájemce A (demo)");
   await expect(form(page).getByRole("heading")).toBeInViewport();
   await expect(field(page, "Odběratel (nájemce)")).toBeFocused();

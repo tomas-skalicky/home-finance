@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // Every sheet of the spreadsheet that has no page of its own: the owner picks one and gets the same
 // list as for the other sheets (search, pages, add, edit, delete), without rules. The header row is
-// row 1 unless the owner picks another (the record sheets have titles above their header).
+// guessed from the sheet's top rows when it is picked (guessHeaderRow: a title above the table, as on
+// "Zásoby a majetek", is passed over), and the owner can pick another.
 import { ALERTS, DEFAULT_HEADER_ROW_NUMBER, INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES, TEMPLATES } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
-import { getSheetTitles } from "../google/sheets";
+import { a1Range, getSheetTitles, getValues } from "../google/sheets";
+import { HEADER_SCAN_ROWS, guessHeaderRow } from "../headerRow";
 import { useSession } from "../session";
 import SheetListView from "./SheetListView.vue";
 
@@ -25,6 +27,23 @@ const headerRowNumber = computed(() => {
   const n = Number(headerRowText.value);
   return Number.isInteger(n) && n >= 1 ? n : null;
 });
+// The sheet whose header row has been guessed (or is being guessed); its list is shown only once it
+// has been, so the list is not read twice.
+const guessedFor = ref<string | null>(null);
+let guessing: string | null = null;
+
+async function guess(id: string, name: string) {
+  guessing = name;
+  guessedFor.value = null;
+  try {
+    const top = await withToken((accessToken) => getValues(accessToken, id, a1Range(name, `A1:ZZ${HEADER_SCAN_ROWS}`))).catch(() => [] as string[][]);
+    if (chosen.value !== name) return;
+    headerRowText.value = String(guessHeaderRow(top));
+    guessedFor.value = name;
+  } finally {
+    if (guessing === name) guessing = null;
+  }
+}
 
 function load() {
   if (!ready.value || !spreadsheet.value) return;
@@ -33,10 +52,19 @@ function load() {
     const all = await withToken((accessToken) => getSheetTitles(accessToken, id));
     titles.value = all.filter((title) => !DEDICATED.has(title));
     if (!titles.value.includes(chosen.value)) chosen.value = titles.value[0] ?? "";
+    if (chosen.value) await guess(id, chosen.value);
   });
 }
 
+// The owner picks another sheet.
+function onChosen(name: string) {
+  if (!name || !spreadsheet.value || guessing === name || guessedFor.value === name) return;
+  const id = spreadsheet.value.id;
+  void run(() => guess(id, name));
+}
+
 watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true });
+watch(chosen, onChosen);
 </script>
 
 <template>
@@ -65,6 +93,13 @@ watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true 
       </label>
     </div>
     <!-- The list's own heading names the sheet. -->
-    <SheetListView v-if="chosen && headerRowNumber !== null" :title="chosen" :sheet="null" nested :sheet-name="chosen" :header-row-number="headerRowNumber" />
+    <SheetListView
+      v-if="chosen && guessedFor === chosen && headerRowNumber !== null"
+      :title="chosen"
+      :sheet="null"
+      nested
+      :sheet-name="chosen"
+      :header-row-number="headerRowNumber"
+    />
   </template>
 </template>

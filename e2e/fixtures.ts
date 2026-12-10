@@ -1,5 +1,5 @@
 // Shared test setup: a fresh fake Google per test, and helpers for the steps most tests share.
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
 import { demoSetupRequests, demoSpreadsheetBody } from "../app/src/demo/demoSpreadsheet";
 import { type FakeGoogleOptions, installFakeGoogle, setFakeGoogle } from "./fakes/fakeGoogle";
 import { FakeSheets } from "./fakes/fakeSheets";
@@ -55,4 +55,29 @@ export const test = base.extend<Fixtures>({
   },
 });
 
-export { expect, type Page };
+// Opens the menu at the end of a record (SCN-ROW-MENU) and returns it; `scope` is the record (a table
+// row, a card) or anything with one menu button in it.
+export async function openRowMenu(scope: Locator | Page): Promise<Locator> {
+  const page = "page" in scope ? scope.page() : scope;
+  await scope.getByRole("button", { name: /^Akce|^Akcie/ }).click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+// Runs an operation from a record's menu.
+export async function rowAction(scope: Locator | Page, name: string | RegExp): Promise<void> {
+  const menu = await openRowMenu(scope);
+  await menu.getByRole("menuitem", { name, exact: typeof name === "string" }).click();
+}
+
+// The operations a record's menu offers, the menu closed again afterwards.
+export async function rowActions(scope: Locator | Page): Promise<string[]> {
+  const menu = await openRowMenu(scope);
+  const names = await menu.getByRole("menuitem").allInnerTexts();
+  await menu.press("Escape");
+  await expect(menu).toBeHidden();
+  return names.map((name) => name.trim());
+}
+
+export { expect, type Locator, type Page };

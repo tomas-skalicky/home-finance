@@ -32,6 +32,7 @@ import {
   appendRow,
   batchUpdate,
   deleteRow,
+  deleteRows,
   getRangeLists,
   getRawValues,
   getSheetInfo,
@@ -183,6 +184,21 @@ export async function deleteTemplate(withToken: Call, spreadsheetId: string, hea
   await assertSameTemplate(withToken, spreadsheetId, header, template);
   const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, TEMPLATES.sheetName, TEMPLATES.headerRowNumber + 1));
   await withToken((t) => deleteRow(t, spreadsheetId, sheetId, template.rowNumber));
+}
+
+// Deletes several templates in one request (SCN-BULK-DELETE), only if every row still holds the
+// template the owner saw; otherwise TemplateMovedError and nothing is deleted.
+export async function deleteTemplates(withToken: Call, spreadsheetId: string, header: string[], templates: readonly SavedTemplate[]) {
+  for (const template of templates) await assertSameTemplate(withToken, spreadsheetId, header, template);
+  const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, TEMPLATES.sheetName, TEMPLATES.headerRowNumber + 1));
+  await withToken((t) =>
+    deleteRows(
+      t,
+      spreadsheetId,
+      sheetId,
+      templates.map((template) => template.rowNumber),
+    ),
+  );
 }
 
 // The header row and data of "Příjmy a výdaje", for the account of earlier payments.

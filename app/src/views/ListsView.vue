@@ -6,15 +6,20 @@
 // writes the whole list back in alphabetical order, so a list stays sorted. A list computed by
 // formulas (e.g. "=CONCAT(B2; …)") is only shown: writing it would replace the formulas with text.
 // What is allowed comes from @home-finance/rules (listItemIssue, canDeleteListItem, sortListItems).
+// The operations on an item are in its menu (SCN-ROW-MENU); selected items can be deleted at once
+// (SCN-BULK-DELETE), as long as the list keeps one.
 import { LISTS, canDeleteListItem, columnNumberToLetter, listItemIssue, sortListItems } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { activeFilters, describeColumn, matchesFilters } from "../columnFilters";
 import ColumnFilters from "../components/ColumnFilters.vue";
 import Pager from "../components/Pager.vue";
+import RowMenu from "../components/RowMenu.vue";
+import SelectionBar from "../components/SelectionBar.vue";
 import SessionError from "../components/SessionError.vue";
 import { type NamedRange, SheetsApiError, a1Range, batchUpdate, getFormulas, getNamedRanges, getValues, setValues } from "../google/sheets";
 import { usePagination } from "../pagination";
+import { useSelection } from "../selection";
 import { useStoredFilters } from "../storedFilters";
 import { useSession } from "../session";
 
@@ -46,6 +51,10 @@ const filterColumns = computed(() => [
 const applied = computed(() => activeFilters(columnFilters.value, filterColumns.value));
 const filtered = computed(() => items.value.filter((item) => matchesFilters(applied.value, () => item.value)));
 const pagination = usePagination(filtered);
+const selection = useSelection(
+  computed(() => filtered.value.map((item) => item.rowNumber)),
+  computed(() => pagination.visible.value.map((item) => item.rowNumber)),
+);
 watch(columnFilters, () => pagination.goLast());
 
 const problem = ref<string | null>(null);
@@ -54,6 +63,8 @@ const newItem = ref("");
 const newItemError = ref<string | null>(null);
 const renaming = ref<{ item: Item; value: string; error: string | null } | null>(null);
 const confirmDelete = ref<Item | null>(null);
+// The selected items to delete, while their deletion awaits confirmation.
+const confirmBulk = ref<Item[] | null>(null);
 
 const values = () => items.value.map((i) => i.value);
 const rangeAddress = (list: List) =>
@@ -80,6 +91,8 @@ function load(keepStatus = false) {
   return run(async () => {
     problem.value = null;
     if (!keepStatus) status.value = null;
+    // Row numbers may name other items once loaded again.
+    selection.clear();
     const { sheets, namedRanges } = await withToken((accessToken) => getNamedRanges(accessToken, id));
     const sheet = sheets.find((s) => s.title === LISTS.sheetName);
     if (!sheet) {
@@ -135,6 +148,7 @@ function change(action: (list: List) => Promise<string>) {
       const done = await action(list);
       renaming.value = null;
       confirmDelete.value = null;
+      confirmBulk.value = null;
       newItem.value = "";
       await load(true);
       status.value = done;
@@ -190,6 +204,7 @@ function add() {
 
 function startRename(item: Item) {
   confirmDelete.value = null;
+  confirmBulk.value = null;
   status.value = null;
   renaming.value = { item, value: item.value, error: null };
 }
@@ -217,8 +232,43 @@ function rename() {
 function startDelete(item: Item) {
   renaming.value = null;
   status.value = null;
+  confirmBulk.value = null;
   problem.value = canDeleteListItem(values()) ? null : t("lists.lastItem");
   confirmDelete.value = problem.value ? null : item;
+}
+
+function startBulkDelete() {
+  renaming.value = null;
+  confirmDelete.value = null;
+  status.value = null;
+  const chosen = new Set(selection.keys.value);
+  // The list keeps at least one item.
+  problem.value = items.value.some((item) => !chosen.has(item.rowNumber)) ? null : t("lists.lastItem");
+  confirmBulk.value = problem.value ? null : items.value.filter((item) => chosen.has(item.rowNumber));
+}
+
+// Deletes the selected cells in one request, from the bottom up; the cells below each move up.
+function removeSelected() {
+  const chosen = confirmBulk.value;
+  if (!chosen || chosen.length === 0) return;
+  change(async (list) => {
+    const requests = [...chosen]
+      .sort((a, b) => b.rowNumber - a.rowNumber)
+      .map((item) => ({
+        deleteRange: {
+          range: {
+            sheetId: list.sheetId,
+            startRowIndex: item.rowNumber - 1,
+            endRowIndex: item.rowNumber,
+            startColumnIndex: list.column - 1,
+            endColumnIndex: list.column,
+          },
+          shiftDimension: "ROWS",
+        },
+      }));
+    await withToken((accessToken) => batchUpdate(accessToken, spreadsheet.value!.id, requests));
+    return t("lists.bulkDeleted", { items: chosen.map((item) => `„${item.value}“`).join(", ") });
+  });
 }
 
 function remove() {
@@ -241,6 +291,7 @@ function remove() {
 function choose() {
   renaming.value = null;
   confirmDelete.value = null;
+  confirmBulk.value = null;
   newItemError.value = null;
   pagination.goLast();
   void load();
@@ -305,23 +356,54 @@ watch(
         </p>
       </div>
 
+      <div v-if="confirmBulk" class="add-row" role="alertdialog" :aria-label="t('selection.delete', { n: confirmBulk.length })">
+        <p>{{ t("lists.confirmBulkDelete", { n: confirmBulk.length }) }}</p>
+        <ul class="hint bulk-list">
+          <li v-for="item in confirmBulk" :key="item.rowNumber">{{ item.value }}</li>
+        </ul>
+        <p class="actions">
+          <button type="button" class="danger" :disabled="busy" @click="removeSelected">{{ t("list.delete") }}</button>
+          <button type="button" :disabled="busy" @click="confirmBulk = null">{{ t("common.cancel") }}</button>
+        </p>
+      </div>
+
       <ColumnFilters v-if="items.length > 0" :key="chosenName" v-model="columnFilters" :columns="filterColumns" />
       <p class="hint list-count">
         {{ applied.length > 0 ? t("list.shown", { shown: filtered.length, total: items.length }) : t("lists.count", items.length) }}
       </p>
+      <SelectionBar v-if="!computedList" :count="selection.count.value" :busy="busy" @delete="startBulkDelete" @clear="selection.clear()" />
       <p v-if="items.length > 0 && filtered.length === 0" class="hint">{{ t("list.noMatch") }}</p>
       <div v-if="filtered.length > 0" class="table-wrap">
         <table class="sheet">
           <thead>
             <tr>
-              <th scope="col">#</th>
+              <th scope="col" class="row-num">
+                <input
+                  v-if="!computedList"
+                  type="checkbox"
+                  :checked="selection.allVisible.value"
+                  :indeterminate="selection.someVisible.value"
+                  :disabled="busy"
+                  :aria-label="t('lists.selectPage')"
+                  @change="selection.toggleVisible()"
+                />#
+              </th>
               <th scope="col">{{ t("lists.item") }}</th>
               <th v-if="!computedList" scope="col" class="row-actions">{{ t("list.actions") }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="item in pagination.visible.value" :key="item.rowNumber">
-              <td class="row-num">{{ item.rowNumber }}</td>
+              <td class="row-num">
+                <input
+                  v-if="!computedList"
+                  type="checkbox"
+                  :checked="selection.isSelected(item.rowNumber)"
+                  :disabled="busy"
+                  :aria-label="t('lists.select', { item: item.value })"
+                  @change="selection.toggle(item.rowNumber)"
+                />{{ item.rowNumber }}
+              </td>
               <td>
                 <form v-if="renaming?.item.rowNumber === item.rowNumber" class="rename" novalidate @submit.prevent="rename">
                   <input v-model="renaming.value" type="text" :aria-label="t('lists.rename')" :aria-invalid="renaming.error ? 'true' : undefined" />
@@ -334,8 +416,10 @@ watch(
               </td>
               <td v-if="!computedList" class="row-actions">
                 <div>
-                  <button type="button" :disabled="busy" @click="startRename(item)">{{ t("lists.rename") }}</button>
-                  <button type="button" class="ghost-danger" :disabled="busy" @click="startDelete(item)">{{ t("list.delete") }}</button>
+                  <RowMenu :label="t('lists.menu', { item: item.value })" :disabled="busy">
+                    <button type="button" role="menuitem" @click="startRename(item)">{{ t("lists.rename") }}</button>
+                    <button type="button" role="menuitem" class="ghost-danger" @click="startDelete(item)">{{ t("list.delete") }}</button>
+                  </RowMenu>
                 </div>
               </td>
             </tr>

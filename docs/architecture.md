@@ -71,8 +71,9 @@ flowchart TB
 | [`app/src/session.ts`](../app/src/session.ts) | Sign-in state, selected spreadsheet, shared busy and error handling |
 | [`app/src/google/`](../app/src/google/) | Sign-in (web and Android), Google Picker (web and Android), Sheets API calls |
 | [`app/src/views/`](../app/src/views/) | One page per sheet: the record lists with validation (also for any other sheet), the templates of "Opakované položky", the dropdown lists of "Seznamy", the alerts, the annual tax overview; settings |
-| [`app/src/components/`](../app/src/components/) | The row form (add, edit, repeat and a payment's row), the template form, the alert form, the page controls, the "pick for the app" page |
+| [`app/src/components/`](../app/src/components/) | The row form (add, edit, repeat and a payment's row), the template form, the alert form, the page controls, a record's menu, the bar of selected records, the "pick for the app" page |
 | [`app/src/pagination.ts`](../app/src/pagination.ts) | Pages of every list: 10, 20, 50 or 100 rows, the last (newest) page first |
+| [`app/src/selection.ts`](../app/src/selection.ts) | Records selected for deleting at once, let go when a filter hides them |
 | [`app/src/templates/`](../app/src/templates/) | Reading and writing "Opakované položky" and the rows "Zapsat" adds |
 | [`app/src/demo/`](../app/src/demo/) | The demo spreadsheet with made-up data |
 | [`app/src/i18n/`](../app/src/i18n/) | Czech and Slovak texts |
@@ -98,7 +99,7 @@ flowchart LR
 
 ## Pages and sheets
 
-Every sheet of the spreadsheet can be read, added to, edited and deleted from in the app; each list shows the last page of 10 rows first, with 10, 20, 50 or 100 rows per page.
+Every sheet of the spreadsheet can be read, added to, edited and deleted from in the app; each list shows the last page of 10 rows first, with 10, 20, 50 or 100 rows per page. The operations on a record are in a menu at its end, and selected records can be deleted at once ([ADR-0027](adr/0027-row-menu-and-deleting-selected-records.md)).
 
 | Page | Sheet | How it is edited |
 |---|---|---|
@@ -107,7 +108,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Upozornění | "Opakované položky" (alert columns), "Upozornění" | The alerts on receivable templates, with proposals and the daily check's status; rejected proposals and the migration of old definitions in "Upozornění" |
 | Daňový přehled | "Příjmy a výdaje", "Zásoby a majetek" if present (read only) | Not edited: one year's totals per property and tax category, depreciation from both sheets, and the actual expenses compared with the 30 % flat rate |
 | Seznamy | "Seznamy" | Items of each named range (`bereich__…`), kept in alphabetical order; only that range's cells change |
-| Další listy | Any other sheet | Rows from a header row the owner picks (1 by default), with the sheet's own dropdowns, without rules |
+| Další listy | Any other sheet | Rows from a header row guessed from the top rows (a title above the table is passed over) or picked by the owner, with the sheet's own dropdowns, without rules |
 
 ## Data and state
 
@@ -143,4 +144,5 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Tax overview: income and expense amounts in their own column groups | [0017](adr/0017-tax-overview-split-amount-columns.md) |
 | Tax overview: depreciation from "Zásoby a majetek", both sheets counted | [0018](adr/0018-tax-overview-depreciation-from-assets.md) |
 | Tax overview: group labels in any row above the header | [0019](adr/0019-tax-overview-group-labels-in-any-row-above-the-header.md) |
+| A record's operations in a menu; selected records deleted at once, all or nothing | [0027](adr/0027-row-menu-and-deleting-selected-records.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

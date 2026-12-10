@@ -2,6 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
+- **Amended by:** [ADR-0003](0003-github-pages-and-google-sign-in-without-server.md): section 2, the spreadsheets are chosen only in Google Picker; pasting an ID is no longer possible with the `drive.file` scope. [ADR-0022](0022-due-date-exceptions-and-remembered-filters.md): section 1, the list filters are kept in the device's local storage (a filter may hold a value of a record, but no row)
 
 ## Context
 
@@ -21,7 +22,7 @@ The application and the Apps Script code keep no copy of any record: no database
 
 No spreadsheet IDs, no Apps Script Script IDs, no Drive folder IDs, in any file or in any commit.
 
-- **App:** the user selects the spreadsheets on first start in Google Picker. The IDs are stored only in that device's local settings. (Amended by [ADR-0003](0003-github-pages-and-google-sign-in-without-server.md): pasting an ID is no longer possible with the `drive.file` scope.)
+- **App:** the user selects the spreadsheets on first start in Google Picker. The IDs are stored only in that device's local settings.
 - **Apps Script:** the IDs are stored in Script Properties, not in the code.
 - **clasp:** `.clasp.json` contains the Script ID, so it is ignored by Git. A committed `.clasp.json.example` shows its shape.
 

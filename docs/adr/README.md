@@ -2,7 +2,7 @@
 
 | # | Decision | Status |
 |---|---|---|
-| [0001](0001-public-repository-data-only-in-google-sheets.md) | Public repository, data only in Google Sheets | Accepted |
+| [0001](0001-public-repository-data-only-in-google-sheets.md) | Public repository, data only in Google Sheets | Accepted; pasting IDs amended by 0003, filters on the device by 0022 |
 | [0002](0002-react-typescript-capacitor.md) | React + TypeScript + Capacitor for the application | Accepted; React superseded by 0004 |
 | [0003](0003-github-pages-and-google-sign-in-without-server.md) | GitHub Pages hosting and Google sign-in without a server | Accepted; Android picking amended by 0005 |
 | [0004](0004-vue-instead-of-react.md) | Vue instead of React | Accepted |
@@ -11,11 +11,11 @@
 | [0007](0007-push-notifications-via-ntfy.md) | Push notifications through ntfy | Superseded by 0008 |
 | [0008](0008-push-notifications-via-telegram-bot.md) | Push notifications through a Telegram bot | Accepted |
 | [0009](0009-exact-version-pins.md) | Exact version pins for dependencies and Node.js | Accepted |
-| [0010](0010-tenant-emails-in-alert-definitions.md) | Tenants' e-mail addresses in the alert definitions | Accepted; amended by 0013 and 0014 (the address is a template column) |
+| [0010](0010-tenant-emails-in-alert-definitions.md) | Tenants' e-mail addresses in the alert definitions | Accepted; amended by 0013 and 0014 (the address is a template column), column renamed by 0021 |
 | [0011](0011-linting-and-formatting.md) | Linting with ESLint, formatting with Prettier | Accepted |
 | [0012](0012-rejected-alert-proposals.md) | Rejected alert proposals in the alert definitions sheet | Accepted; amended by 0014 ("Upozornění" keeps only rejections) |
-| [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014, item identity amended by 0015, template form by 0020 |
-| [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted; item identity amended by 0015, empty grace days by 0025 |
+| [0013](0013-templates-for-recurring-items.md) | Templates for recurring receivables and liabilities | Accepted; section 6 carried out by 0014, item identity amended by 0015, template form by 0020, template values and payment form by 0023 |
+| [0014](0014-overdue-alert-as-a-template-flag.md) | The overdue alert is a flag on the template of a recurring receivable | Accepted; item identity amended by 0015, address column by 0021, empty grace days by 0025 |
 | [0015](0015-properties-in-the-item-identity.md) | The properties an item concerns are part of its identity | Accepted; template form amended by 0020 (select boxes) |
 | [0016](0016-annual-tax-overview.md) | The annual tax overview is computed in the app, from "Příjmy a výdaje" | Accepted; amount columns amended by 0017, depreciation from "Zásoby a majetek" added by 0018 |
 | [0017](0017-tax-overview-split-amount-columns.md) | The tax overview reads income and expense amounts from their own column groups | Accepted; depreciation on another sheet amended by 0018, place of the group labels by 0019 |

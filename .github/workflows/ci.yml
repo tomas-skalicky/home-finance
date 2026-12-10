@@ -37,6 +37,9 @@ jobs:
       - name: Test matrix is up to date
         run: node scripts/generate-test-matrix.mjs --check
 
+      - name: ADR back-links are complete
+        run: node scripts/check-adr-links.mjs
+
       - name: Apps Script rules bundle is up to date
         run: |
           npm run build:apps-script

@@ -33,7 +33,7 @@ flowchart LR
     main --> deploy[Pages: build + deploy<br/>tomas-skalicky.github.io/home-finance]
 ```
 
-CI fails when a generated file is out of date: the Apps Script rules bundle (`npm run build:apps-script`) and the [test matrix](test-matrix.md) (`npm run docs:test-matrix`). It also fails on code that Prettier would reformat or that ESLint reports ([ADR-0011](adr/0011-linting-and-formatting.md)); `npm run format` and `npm run lint -- --fix` fix most of it. Run `npm run verify` locally to get the same result before pushing.
+CI fails when a generated file is out of date: the Apps Script rules bundle (`npm run build:apps-script`) and the [test matrix](test-matrix.md) (`npm run docs:test-matrix`). It fails too when an ADR's "Amends" or "Supersedes" has no matching "Amended by" (or Status) line in the older ADR and in the Status column of [`docs/adr/README.md`](adr/README.md) (`node scripts/check-adr-links.mjs`, [principles](principles.md), point 5). It also fails on code that Prettier would reformat or that ESLint reports ([ADR-0011](adr/0011-linting-and-formatting.md)); `npm run format` and `npm run lint -- --fix` fix most of it. Run `npm run verify` locally to get the same result before pushing.
 
 `main` is protected by the repository ruleset **Protect main** (Settings → Rules → Rulesets), with no bypass, the owner included:
 

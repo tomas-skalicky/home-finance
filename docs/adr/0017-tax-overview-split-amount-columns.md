@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-07
 - **Amends:** [ADR-0016](0016-annual-tax-overview.md), section 3 (columns by header text)
+- **Amended by:** [ADR-0018](0018-tax-overview-depreciation-from-assets.md): depreciation kept in "Zásoby a majetek" is counted after all. [ADR-0019](0019-tax-overview-group-labels-in-any-row-above-the-header.md): decision 1, the group labels may be in any row above the header row
 
 ## Context
 

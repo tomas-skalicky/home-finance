@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-08
 - **Amends:** [ADR-0013](0013-templates-for-recurring-items.md)
+- **Amended by:** [ADR-0025](0025-template-placeholders-and-no-default-grace.md): the placeholders of a template's values (YYYY for the year, the note's month)
 
 ## Context
 

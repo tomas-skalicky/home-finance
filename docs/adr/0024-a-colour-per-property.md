@@ -10,7 +10,7 @@ The owner wants to see at a glance which property a row belongs to, in every lis
 
 ## Decision
 
-1. A property text ("Byt A", or a group "Byt A, Byt B" as written) is coloured by a hue from a fixed set of 24. Each text prefers the hue derived from a hash of the text; the texts are taken in alphabetical order, and a text whose hue is taken gets the next free one. The texts are all those of "Příjmy a výdaje" and "Pohledávky a závazky", read once per spreadsheet and session, plus those of the list shown.
+1. A property text ("Byt A", or a group "Byt A, Byt B" as written) is coloured by a hue from a fixed set of 24, between green and violet (90° to 305°). Red, orange and yellow are left out, because the app marks faulty rows in red and warnings in amber, and a tinted row must not look like a problem. Each text prefers the hue derived from a hash of the text; the texts are taken in alphabetical order, and a text whose hue is taken gets the next free one. The texts are all those of "Příjmy a výdaje" and "Pohledávky a závazky", read once per spreadsheet and session, plus those of the list shown.
 2. Nothing about the colours is stored: they follow from the data each time.
 3. A date filter may hold a period (`today`, `last7Days`, `thisMonth`, `thisAndLastMonth`) instead of dates. The period is what is remembered on the device (ADR-0022), and its dates are counted from the day the list is shown.
 
@@ -24,5 +24,5 @@ The owner wants to see at a glance which property a row belongs to, in every lis
 
 - The first list opened in a session reads the two record sheets once more.
 - A new property can move another property to a different colour only when both prefer the same hue.
-- Beyond 24 property texts, colours repeat.
+- Beyond 24 property texts, colours repeat; with the hues limited to green through violet, neighbouring hues are close, so many properties are told apart more by the stripe than by the tint.
 - Filters saved before this change keep working: a date filter without a period is a range or an exact date as before.

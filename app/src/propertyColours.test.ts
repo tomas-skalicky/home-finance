@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HUES, assignHues, propertyKey } from "./propertyColours";
+import { HUES, SAFE_HUES, assignHues, propertyKey } from "./propertyColours";
 
 // covers: SCN-PROPERTY-COLOUR
 describe("property colours", () => {
@@ -10,6 +10,11 @@ describe("property colours", () => {
     const hues = assignHues(texts);
     expect(hues.size).toBe(HUES.length);
     expect(new Set(hues.values()).size).toBe(HUES.length);
+  });
+
+  it("uses no red, orange or yellow, which would look like an error or a warning", () => {
+    for (const hue of HUES) expect(hue >= SAFE_HUES.from && hue <= SAFE_HUES.to).toBe(true);
+    expect(new Set(HUES).size).toBe(HUES.length);
   });
 
   it("gives a property the same hue whatever order the texts come in", () => {

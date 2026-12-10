@@ -26,4 +26,5 @@
 | [0022](0022-due-date-exceptions-and-remembered-filters.md) | Due date exceptions in a sheet; list filters remembered on the device | Accepted; date filter periods added by 0024 |
 | [0023](0023-template-values-and-payment-form.md) | Templates carry the document values; the payment form is derived from the item | Accepted; placeholders amended by 0025 |
 | [0024](0024-a-colour-per-property.md) | A colour per property, from all property texts; date filter periods | Accepted |
-| [0025](0025-template-placeholders-and-no-default-grace.md) | YYYY as the year placeholder, the note's month as a placeholder, no default grace days | Accepted |
+| [0025](0025-template-placeholders-and-no-default-grace.md) | YYYY as the year placeholder, the note's month as a placeholder, no default grace days | Accepted; year of the document number amended by 0026 |
+| [0026](0026-document-number-year-of-entry.md) | The year in a template's document number is the year the row arose | Accepted |

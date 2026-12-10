@@ -276,6 +276,17 @@ describe("writing rows", () => {
     expect(itemRowValues(["Splatnost"], template(), occurrence, 1)).toMatchObject({ missingHeaders: expect.arrayContaining(["Pohledávka / Závazek"]) });
   });
 
+  // covers: SCN-TEMPLATE-VALUES
+  it("numbers the document in the year the row arose, not the year it is due (ADR-0026)", () => {
+    const header = [...RECEIVABLES_HEADER, "Interní číslo dokladu"];
+    const numbered = template({ documentNumber: "ABC-SPR-YYYY-NNN" });
+    const used = ["ABC-SPR-2026-003"];
+    const acrossNewYear = { periodKey: "2027-01", dueDate: "2027-01-05", entryDate: "2026-12-20" };
+    expect(itemRowValues(header, numbered, acrossNewYear, 15000, used)).toMatchObject({ documentNumber: "ABC-SPR-2026-004" });
+    const inNewYear = { periodKey: "2027-01", dueDate: "2027-01-15", entryDate: "2027-01-01" };
+    expect(itemRowValues(header, numbered, inNewYear, 15000, used)).toMatchObject({ documentNumber: "ABC-SPR-2027-001" });
+  });
+
   // covers: SCN-TEMPLATE-PAID
   it("prefills the income row of a payment from the template", () => {
     const paid = item({ amount: 15000.5 });

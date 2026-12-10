@@ -293,7 +293,7 @@ The template form also has ([ADR-0023](adr/0023-template-values-and-payment-form
 |---|---|
 | Název šablony ("Název") | Shown in the list; without one, "Odběratel / Dodavatel \|\| Druh pohledávky / závazku" |
 | Den splatnosti je dnem | "měsíce, za nějž se platí" (default) or "měsíce předcházejícího měsíci, za nějž se platí" |
-| Interní číslo dokladu | A pattern such as `ABC-SPR-YYYY-NNN`: YYYY is the year of the due date, NNN the highest number used in "Pohledávky a závazky" with the same rest, plus one. RRRR, which templates saved before [ADR-0025](adr/0025-template-placeholders-and-no-default-grace.md) may hold, works as YYYY |
+| Interní číslo dokladu | A pattern such as `ABC-SPR-YYYY-NNN`: YYYY is the year the row arose, the "Datum vzniku" it is written with (the due date minus the usual lead; with no lead, or no such column, the due date) ([ADR-0026](adr/0026-document-number-year-of-entry.md)), NNN the highest number used in "Pohledávky a závazky" with the same rest, plus one. RRRR, which templates saved before [ADR-0025](adr/0025-template-placeholders-and-no-default-grace.md) may hold, works as YYYY |
 | Vystavil, Externí číslo dokladu, Variabilní symbol | Written as they are |
 | Poznámka | YYYY and MM become the year and month paid for ("Za YYYY-MM" → "Za 2026-12"); RRRR works as YYYY |
 | Banka / Interní doklad / Pokladna | The account of the payment; empty, the form offers the one of the item's last payment, and each "Uhrazeno" saves the one used |

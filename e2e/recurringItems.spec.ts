@@ -142,7 +142,7 @@ test("takes the note and number from the row as placeholders, the payment side a
   // The row's month and year become placeholders.
   await expect(field(page, form, "Poznámka")).toHaveValue("Za YYYY-MM, garáž");
   await expect(field(page, form, "Interní číslo dokladu")).toHaveValue("ABC-SPR-YYYY-NNN");
-  await expect(page.getByText("Např. CIO-SPR-YYYY-NNN: YYYY je rok splatnosti, NNN další neobsazené číslo.")).toBeVisible();
+  await expect(page.getByText("Např. CIO-SPR-YYYY-NNN: YYYY je rok vzniku, NNN další neobsazené číslo.")).toBeVisible();
   await expect(field(page, form, "Druh dokladu")).toHaveValue("Příjem");
   await expect(field(page, form, "Daňový / Nedaňový")).toHaveValue("PN");
   await expect(field(page, form, "Popis transakce")).toHaveValue("Nájemné");

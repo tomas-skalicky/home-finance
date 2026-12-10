@@ -76,6 +76,8 @@ test("saves a receivable as a template, with the repetition and the income side 
   await expect(field(page, form, "Daňový / Nedaňový")).toHaveValue("PD");
   await expect(field(page, form, "Popis transakce")).toHaveValue("Nájemné");
   await expect(field(page, form, "Název šablony")).toHaveValue("Nájemce A (demo) || Krátkodobá");
+  // The row has no note: each recorded row names its month.
+  await expect(field(page, form, "Poznámka")).toHaveValue("Za YYYY-MM");
 
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Šablona pro Nájemce A (demo) byla uložena do listu „Opakované položky“.")).toBeVisible();
@@ -85,7 +87,7 @@ test("saves a receivable as a template, with the repetition and the income side 
     ...rent.slice(0, 10),
     "měsíce, za nějž se platí",
     ...rent.slice(10),
-    "",
+    "Za YYYY-MM",
     "Nájemce A (demo) || Krátkodobá",
   ]);
 
@@ -105,8 +107,8 @@ test("saves a receivable as a template, with the repetition and the income side 
   await expect(page.getByText("Pevná částka potřebuje částku.")).toBeVisible();
 });
 
-// covers: SCN-TEMPLATE-SAVE
-test("takes the note from the row and the payment side and account from its payment", async ({ page, app, sheets, demoId }) => {
+// covers: SCN-TEMPLATE-SAVE, SCN-TEMPLATE-VALUES, SCN-ALERT-TEMPLATE
+test("takes the note and number from the row as placeholders, the payment side and account from its payment", async ({ page, app, sheets, demoId }) => {
   await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
   for (const title of ["Pohledávky a závazky", "Příjmy a výdaje"]) sheets.removeSheet(demoId, title);
   sheets.addSheet(demoId, "Pohledávky a závazky", [
@@ -125,23 +127,35 @@ test("takes the note from the row and the payment side and account from its paym
       "Splatnost",
       "Poznámka",
     ],
-    ["ABC-2026-004", "Pohledávka", "Nájemné", "Nájemce A (demo)", "Krátkodobá", 500, dateSerial("2026-04-15"), "garáž"],
+    ["ABC-SPR-2026-004", "Pohledávka", "Nájemné", "Nájemce A (demo)", "Krátkodobá", 500, dateSerial("2026-04-15"), "Za 2026-04, garáž"],
   ]);
   sheets.addSheet(demoId, "Příjmy a výdaje", [
     [],
     [],
     ["Datum", "Interní číslo dokladu", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Banka / Interní doklad / Pokladna"],
-    [dateSerial("2026-04-15"), "ABC-2026-004", "Příjem", "PN", "Nájemné", "Banka Demo"],
+    [dateSerial("2026-04-15"), "ABC-SPR-2026-004", "Příjem", "PN", "Nájemné", "Banka Demo"],
   ]);
   await open(page, app, "Pohledávky a závazky");
   await sheetRow(page, 7).getByRole("button", { name: "Uložit jako šablonu" }).click();
   const form = "Nová šablona";
   await expect(field(page, form, "Název šablony")).toHaveValue("Nájemce A (demo) || Krátkodobá");
-  await expect(field(page, form, "Poznámka")).toHaveValue("garáž");
+  // The row's month and year become placeholders.
+  await expect(field(page, form, "Poznámka")).toHaveValue("Za YYYY-MM, garáž");
+  await expect(field(page, form, "Interní číslo dokladu")).toHaveValue("ABC-SPR-YYYY-NNN");
+  await expect(page.getByText("Např. CIO-SPR-YYYY-NNN: YYYY je rok splatnosti, NNN další neobsazené číslo.")).toBeVisible();
   await expect(field(page, form, "Druh dokladu")).toHaveValue("Příjem");
   await expect(field(page, form, "Daňový / Nedaňový")).toHaveValue("PN");
   await expect(field(page, form, "Popis transakce")).toHaveValue("Nájemné");
   await expect(field(page, form, "Banka / Interní doklad / Pokladna")).toHaveValue("Banka Demo");
+  // An alert turned on for the new template has no grace days unless the owner gives some.
+  await page.getByRole("checkbox", { name: "Upozornit, když platba nepřijde" }).check();
+  await expect(field(page, form, "Tolerance (dny)")).toHaveValue("0");
+
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Šablona pro Nájemce A (demo) byla uložena do listu „Opakované položky“.")).toBeVisible();
+  const saved = sheets.row(demoId, "Opakované položky", 2);
+  const at = (header: string) => saved[TEMPLATE_HEADER_ROW.indexOf(header)];
+  expect(["Poznámka", "Interní číslo dokladu", "Upozornit", "Tolerance (dny)"].map(at)).toEqual(["Za YYYY-MM, garáž", "ABC-SPR-YYYY-NNN", "ano", 0]);
 });
 
 // covers: SCN-TEMPLATE-SAVE, SCN-ITEM-IDENTITY
@@ -413,6 +427,7 @@ test("gives a recorded item the template's values, books its payment by the tax 
   ]);
   sheets.addSheet(demoId, "Opakované položky", [
     TEMPLATE_HEADER_ROW,
+    // A number pattern with RRRR, as templates saved before YYYY have it, still works.
     // prettier-ignore
     ["ano", "Pohledávka", "Nájemné", "Nájemce A (demo)", "", "Krátkodobá", 500, "ne", "měsíčně", 15, "", "", "Příjem", "PN", "Nájemné", "Za YYYY-MM",
       "", "ABC-RRRR-NNN", "já", "nepřiřazeno", "123", "", "", "", "", ""],

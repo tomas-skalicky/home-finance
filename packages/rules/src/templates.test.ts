@@ -18,6 +18,7 @@ import {
   readTemplates,
   scheduleOf,
   templateFromItem,
+  templateNoteFromItem,
   fillPlaceholders,
   lastPaymentAccount,
   nextDocumentNumber,
@@ -46,7 +47,7 @@ const template = (overrides: Partial<Template> = {}): Template => ({
   note: "",
   alert: "undecided",
   tenantEmail: "",
-  graceDays: 5,
+  graceDays: 0,
   lastAlertedPeriod: "",
   ...overrides,
 });
@@ -344,7 +345,8 @@ describe("writing rows", () => {
   it("makes a template from a row and the item's earlier rows", () => {
     const mapping = { documentType: "Příjem", taxCategoryCode: "PD", transactionType: "Nájemné" };
     const series = ["2026-01-15", "2026-02-15", "2026-03-15", "2026-04-15"].map((dueDate) => item({ dueDate }));
-    expect(templateFromItem(series[3]!, series, mapping)).toEqual(template({ name: "Nájemce A || Krátkodobá" }));
+    // A row without a note gives the template the note "Za YYYY-MM" (ADR-0025).
+    expect(templateFromItem(series[3]!, series, mapping)).toEqual(template({ name: "Nájemce A || Krátkodobá", note: "Za YYYY-MM" }));
     // A quarterly series keeps its due month; one row alone is monthly and not fixed.
     const quarterly = ["2026-02-20", "2026-05-20", "2026-08-20"].map((dueDate) => item({ dueDate, amount: 3000 }));
     expect(templateFromItem(quarterly[2]!, quarterly, mapping)).toMatchObject({ period: "quarterly", dueDay: 20, dueMonth: 8, fixedAmount: true });
@@ -361,6 +363,27 @@ describe("writing rows", () => {
     const plain = templateFromItem(unnamed, [unnamed], { documentType: "Příjem", taxCategoryCode: "", transactionType: "" });
     expect(plain.name).toBe("Nájemce A");
     expect(plain).not.toHaveProperty("account");
+  });
+
+  // covers: SCN-TEMPLATE-SAVE
+  it("turns the month in the row's note and the year in its document number into placeholders", () => {
+    const mapping = { documentType: "Příjem", taxCategoryCode: "PD", transactionType: "Nájemné" };
+    const row = item({ dueDate: "2026-12-15", note: "Za 2026-12", documentNumber: "ABC-SPR-2026-004" });
+    expect(templateFromItem(row, [row], mapping)).toMatchObject({ note: "Za YYYY-MM", documentNumber: "ABC-SPR-YYYY-NNN" });
+    expect(templateFromItem(row, [row], mapping)).not.toHaveProperty("dueIn");
+    // Paid in advance: the note names the month after the due date's.
+    const advance = item({ dueDate: "2026-11-25", note: "Za 2026-12 a za 2 obyvatele" });
+    expect(templateFromItem(advance, [advance], mapping)).toMatchObject({ note: "Za YYYY-MM a za 2 obyvatele", dueIn: "previous" });
+  });
+
+  // covers: SCN-TEMPLATE-SAVE
+  it("finds the months a note names, but not whole dates", () => {
+    expect(templateNoteFromItem("Za 2026-12", "2026-12-15")).toEqual({ note: "Za YYYY-MM", dueIn: "same" });
+    expect(templateNoteFromItem("za 12/2026", "2026-11-20")).toEqual({ note: "za MM/YYYY", dueIn: "previous" });
+    expect(templateNoteFromItem("Nájem 2026/01, splatno 2025-12-20", "2025-12-20")).toEqual({ note: "Nájem YYYY/MM, splatno 2025-12-20", dueIn: "previous" });
+    expect(templateNoteFromItem("", "2026-12-15")).toEqual({ note: "Za YYYY-MM", dueIn: "same" });
+    expect(templateNoteFromItem("byt A, 2. patro", null)).toEqual({ note: "byt A, 2. patro", dueIn: "same" });
+    expect(templateNoteFromItem("Vyúčtování 15/12/2026 a 2026-13", "2026-12-15")).toEqual({ note: "Vyúčtování 15/12/2026 a 2026-13", dueIn: "same" });
   });
 
   // covers: SCN-TEMPLATE-SAVE
@@ -384,8 +407,11 @@ describe("writing rows", () => {
 describe("values a template gives its rows", () => {
   it("numbers the document after the highest used one and fills the month paid for", () => {
     const used = ["ABC-SPR-2026-001", "ABC-SPR-2026-003", "ABC-SPR-2025-009", "XYZ-SPR-2026-007"];
+    expect(nextDocumentNumber("ABC-SPR-YYYY-NNN", used, "2026-12-15")).toBe("ABC-SPR-2026-004");
+    expect(nextDocumentNumber("ABC-SPR-YYYY-NNN", used, "2027-01-15")).toBe("ABC-SPR-2027-001");
+    // RRRR, saved by templates before ADR-0025, still works.
     expect(nextDocumentNumber("ABC-SPR-RRRR-NNN", used, "2026-12-15")).toBe("ABC-SPR-2026-004");
-    expect(nextDocumentNumber("ABC-SPR-RRRR-NNN", used, "2027-01-15")).toBe("ABC-SPR-2027-001");
+    expect(fillPlaceholders("Za RRRR-MM", "2026-12-15")).toBe("Za 2026-12");
     expect(fillPlaceholders("Za YYYY-MM", "2026-12-15")).toBe("Za 2026-12");
     expect(fillPlaceholders("Za MM/YYYY", "2026-12-15", "previous")).toBe("Za 01/2027");
   });

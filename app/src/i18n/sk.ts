@@ -141,7 +141,7 @@ const sk: typeof cs = {
     },
     form: {
       nameHint: "Prázdny: ukáže sa odberateľ / dodávateľ a druh.",
-      documentNumberHint: "Napr. CIO-SPR-RRRR-NNN: RRRR je rok splatnosti, NNN ďalšie neobsadené číslo.",
+      documentNumberHint: "Napr. CIO-SPR-YYYY-NNN: YYYY je rok splatnosti, NNN ďalšie neobsadené číslo.",
       noteHint: "YYYY a MM sa pri zápise nahradia rokom a mesiacom, za ktorý sa platí.",
       title: "Nová šablóna",
       editTitle: "Úprava šablóny: {counterparty}",

@@ -135,6 +135,8 @@ test("turns the alert on in the template form, only for a receivable", async ({ 
   await page.locator("table.templates tbody tr").getByRole("button", { name: "Upravit" }).click();
   await expect(page.getByRole("heading", { name: "Upozornění na platbu po splatnosti" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Upozornit, když platba nepřijde" }).check();
+  // An empty "Tolerance (dny)" is none.
+  await expect(templateField(page, "Tolerance (dny)")).toHaveValue("0");
   await templateField(page, "E-mail dlužníka").fill("najemce.a(at)example.com");
   await templateField(page, "Tolerance (dny)").fill("3");
   await page.getByRole("button", { name: "Uložit", exact: true }).click();

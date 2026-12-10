@@ -101,7 +101,7 @@ describe("proposeRecurring", () => {
       dueDay: 15,
       dueMonth: null,
       amount: 15000,
-      graceDays: 5,
+      graceDays: 0,
       occurrences: 6,
       firstDueDate: "2026-01-15",
       lastDueDate: "2026-06-15",

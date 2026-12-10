@@ -182,7 +182,9 @@ export type Proposal = AlertDefinition & {
   confidence: "high" | "medium" | "low";
 };
 
-export const DEFAULT_GRACE_DAYS = 5;
+// The grace days of a new alert, and of one whose "Tolerance (dny)" cell is empty: none, the owner
+// is alerted the day after the due date (ADR-0025; 5 before).
+export const DEFAULT_GRACE_DAYS = 0;
 const MIN_OCCURRENCES = 3;
 
 function mode<T>(values: T[]): T | undefined {

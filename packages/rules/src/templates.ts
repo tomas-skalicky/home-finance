@@ -656,14 +656,15 @@ export function dueForAutoRecording<T extends Template>(
 const YEAR = /(?<![A-Za-z])(?:YYYY|RRRR)(?![A-Za-z])/g;
 const MONTH = /(?<![A-Za-z])MM(?![A-Za-z])/g;
 
-// The note of a template for one occurrence: YYYY (or RRRR) and MM become the year and month paid for.
+// The note of a template for one occurrence: YYYY and MM become the year and month paid for. RRRR,
+// which templates saved before ADR-0025 may hold, works as YYYY.
 export function fillPlaceholders(text: string, dueDate: IsoDate, dueIn: DueIn = "same"): string {
   const index = monthIndex(dueDate) + (dueIn === "previous" ? 1 : 0);
   return text.replace(YEAR, String(Math.floor(index / 12))).replace(MONTH, String((index % 12) + 1).padStart(2, "0"));
 }
 
-// A document number from a pattern such as "CIO-SPR-RRRR-NNN": RRRR (or YYYY) is the year of the due
-// date, the N's the highest number used with the same rest plus one.
+// A document number from a pattern such as "CIO-SPR-YYYY-NNN": YYYY (or the older RRRR) is the year of
+// the due date, the N's the highest number used with the same rest plus one.
 export function nextDocumentNumber(pattern: string, used: readonly string[], dueDate: IsoDate): string {
   const text = pattern.replace(YEAR, String(parts(dueDate).year));
   const run = /N{2,}(?!.*N{2,})/.exec(text);
@@ -907,11 +908,30 @@ export const PAYMENT_MAPPING_RANGES = [
   ...Object.values(INCOME_EXPENSES.transactionTypeRangeByTaxCategoryCode),
 ] as string[];
 
+// A month a note names: "2026-12" (also "2026/12") or "12/2026", but not part of a whole date.
+const NOTE_MONTH = /(?<![\d./-])(?:(\d{4})[-/](0[1-9]|1[0-2])|(0?[1-9]|1[0-2])\/(\d{4}))(?![./-]?\d)/g;
+export const DEFAULT_TEMPLATE_NOTE = "Za YYYY-MM";
+
+// A row's note as its template's (ADR-0025): each month it names becomes YYYY-MM (or MM/YYYY), so
+// every recorded row names its own month ("Za 2026-12" becomes "Za YYYY-MM"). An empty note becomes
+// "Za YYYY-MM"; a note naming no month is kept. When the month named is the one after the due
+// date's, the rent is paid in advance: the due day is in the month before the one paid for.
+export function templateNoteFromItem(note: string, dueDate: IsoDate | null): { note: string; dueIn: DueIn } {
+  if (!note.trim()) return { note: DEFAULT_TEMPLATE_NOTE, dueIn: "same" };
+  const named: number[] = [];
+  const text = note.replace(NOTE_MONTH, (match: string, year?: string, month?: string, slashMonth?: string, slashYear?: string) => {
+    named.push(Number(year ?? slashYear) * 12 + Number(month ?? slashMonth) - 1);
+    return year ? `YYYY${match.charAt(4)}MM` : "MM/YYYY";
+  });
+  return { note: text, dueIn: dueDate !== null && named[0] === monthIndex(dueDate) + 1 ? "previous" : "same" };
+}
+
 // "Uložit jako šablonu" on a row: a template for that row's item. Repetition, due day and month
 // come from the item's earlier rows when they repeat regularly (the last occurrences decide, as in
 // the alert proposals); otherwise monthly, on the row's due day. The amount is fixed when the last
 // three or more occurrences all had it. The name is "Odběratel / Dodavatel || Druh pohledávky /
-// závazku" and the note the row's; `mapping` gives the payment side and may give the account.
+// závazku", the note the row's with its month as a placeholder (templateNoteFromItem); `mapping`
+// gives the payment side and may give the account.
 export function templateFromItem(
   item: RecordedItem,
   items: readonly RecordedItem[],
@@ -928,16 +948,18 @@ export function templateFromItem(
   const amounts = recent.map((i) => i.amount);
   const fixedAmount = item.amount !== null && amounts.length >= 3 && amounts.every((a) => a === item.amount);
   const chosen = period ?? "monthly";
-  // "CIO-SPR-2026-004" repeats as "CIO-SPR-RRRR-NNN"; only a placeholder external number repeats.
+  // "CIO-SPR-2026-004" repeats as "CIO-SPR-YYYY-NNN"; only a placeholder external number repeats.
   const numbered = /^(.*-)\d{4}-(\d+)$/.exec(item.documentNumber ?? "");
+  const note = templateNoteFromItem(item.note ?? "", dueDate);
   return {
     ...extrasOf({
       name: [item.counterparty, item.itemKind].filter(Boolean).join(" || "),
-      documentNumber: numbered ? `${numbered[1]}RRRR-${"N".repeat(Math.max(2, numbered[2]!.length))}` : "",
+      documentNumber: numbered ? `${numbered[1]}YYYY-${"N".repeat(Math.max(2, numbered[2]!.length))}` : "",
       issuer: item.issuer,
       externalNumber: /^(neznámé|nepřiřazeno)$/.test(item.externalNumber ?? "") ? item.externalNumber : "",
       variableSymbol: item.variableSymbol,
       account,
+      dueIn: note.dueIn,
     }),
     active: true,
     itemType: item.itemType,
@@ -951,7 +973,7 @@ export function templateFromItem(
     dueDay: item.dueDate && !period ? parts(item.dueDate).day : dueDay,
     dueMonth: chosen === "monthly" || !dueDate ? null : parts(dueDate).month,
     ...payment,
-    note: item.note ?? "",
+    note: note.note,
     alert: "undecided",
     tenantEmail: "",
     graceDays: DEFAULT_GRACE_DAYS,

@@ -1,7 +1,7 @@
 import { TEMPLATE_HEADER_ROW } from "@home-finance/rules";
 import { expect, test } from "./fixtures";
 
-// 25 April 2026: tenant A's April rent (due 15th, 5 days' grace) is unpaid; tenant B's is paid.
+// 25 April 2026: tenant A's April rent (due 15th) is unpaid; tenant B's is paid.
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-04-25T10:00:00+02:00"));
 });
@@ -64,7 +64,7 @@ test("saves confirmed proposals and shows today's status", async ({ page, app, s
     ...Array<string>(6).fill(""),
     "ano",
     "najemce.a@example.com",
-    5,
+    0,
   ]);
   expect(sheets.row(demoId, "Opakované položky", 3)).toEqual([
     "ano",

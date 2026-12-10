@@ -96,7 +96,7 @@ export async function loadTemplateLists(withToken: Call, spreadsheetId: string):
 const hasAlertValues = (t: Template) => t.alert !== "undecided" || t.tenantEmail !== "" || t.lastAlertedPeriod !== "";
 
 // The optional columns a sheet made earlier lacks and the template needs: the alert columns
-// (ADR-0014) when it has alert values, the property column (ADR-0015) when it has properties.
+// (ADR-0014) when it has alert values, the property column (SCN-ITEM-IDENTITY) when it has properties.
 function missingColumnsFor(header: string[], template: Template): string[] {
   const missing: string[] = [];
   if (template.property !== "" && findOptionalColumn(header, TEMPLATES.optionalHeaders.property) === null) missing.push(TEMPLATES.optionalHeaders.property);

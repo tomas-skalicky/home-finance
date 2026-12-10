@@ -245,7 +245,7 @@ describe("definitions sheet", () => {
 
 // covers: SCN-ALERT-REJECT
 describe("rejected proposals in the definitions sheet", () => {
-  // A sheet made before ADR-0015: "Stav" at the end, no property column.
+  // A sheet made before properties were part of an item: "Stav" at the end, no property column.
   const withState = ALERT_HEADER_ROW.filter((h) => h !== PROPERTY_HEADER);
 
   it("ends a new sheet's header row with the optional columns Stav and Týkající se těchto nemovitostí", () => {

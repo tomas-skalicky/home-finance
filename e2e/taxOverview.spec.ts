@@ -90,7 +90,7 @@ test("names the columns the overview cannot find", async ({ page, app, sheets, d
 test("reads income and expenses, depreciation too, from separate amount groups", async ({ page, app, sheets, demoId }) => {
   // The amounts split under the merged labels "Příjem" and "Výdaj", expenses negative, as on the
   // owner's sheet: the labels in row 1 next to a tax base and a check, the sums of the groups in row
-  // 2, the header in row 3 (ADR-0019).
+  // 2, the header in row 3 (SCN-TAX-OVERVIEW).
   const amounts = ["Zdanitelná částka", "Nezdanitelná částka", "Dohromady"];
   const row = (date: string, number: string, code: string, property: string, income: unknown[], expense: unknown[]) => [
     date,

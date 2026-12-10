@@ -142,7 +142,7 @@ describe("the alert columns of Opakované položky", () => {
         lastAlertedPeriod: { code: "period-format", period: "monthly" },
       },
     });
-    // An empty tolerance is none (ADR-0025): the alert comes the day after the due date.
+    // An empty tolerance is none (SCN-ALERT-TEMPLATE): the alert comes the day after the due date.
     expect(parseTemplateInput({ ...input, graceDays: "" })).toMatchObject({ ok: true, template: { graceDays: 0, alert: "on" } });
     const liability = { ...input, itemType: "Závazek", documentType: "Výdaj", taxCategoryCode: "VD", tenantEmail: "x", graceDays: "x" };
     expect(parseTemplateInput(liability)).toMatchObject({ ok: true, template: { alert: "undecided", tenantEmail: "", graceDays: 0 } });

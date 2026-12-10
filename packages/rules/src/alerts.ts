@@ -13,7 +13,7 @@ export const ALERTS = {
   headers: {
     active: "Aktivní",
     counterparty: "Odběratel",
-    // The tenant's address for the reminder draft (ADR-0010). May be empty: then no draft is made.
+    // The tenant's address for the reminder draft (SCN-OVERDUE-NOTIFY). May be empty: then no draft is made.
     tenantEmail: "E-mail dlužníka",
     itemSubtype: "Typ pohledávky",
     amount: "Částka",
@@ -24,11 +24,11 @@ export const ALERTS = {
     lastAlertedPeriod: "Upozorněno za období",
     note: "Poznámka",
   },
-  // Optional columns (ADR-0012): a sheet without them still works. "Stav" marks a dismissed
+  // Optional columns (SCN-ALERT-REJECT): a sheet without them still works. "Stav" marks a dismissed
   // proposal ("zamítnuto"); empty means a definition the owner approved.
   optionalHeaders: {
     state: "Stav",
-    // The properties the item concerns (ADR-0015); part of the item's identity.
+    // The properties the item concerns (SCN-ITEM-IDENTITY); part of the item's identity.
     property: PROPERTY_HEADER,
   },
 } as const;
@@ -115,7 +115,7 @@ export type ReceivableRow = {
   rowNumber: number;
   counterparty: string;
   itemSubtype: string;
-  // "Týkající se těchto nemovitostí"; empty without the column (ADR-0015).
+  // "Týkající se těchto nemovitostí"; empty without the column (SCN-ITEM-IDENTITY).
   property: string;
   amount: number | null;
   dueDate: IsoDate | null;
@@ -156,7 +156,7 @@ export type AlertDefinition = {
   // Empty when unknown; then the daily check makes no draft to the tenant.
   tenantEmail: string;
   itemSubtype: string;
-  // The properties the item concerns ("Týkající se těchto nemovitostí", ADR-0015); may be empty.
+  // The properties the item concerns ("Týkající se těchto nemovitostí", SCN-ITEM-IDENTITY); may be empty.
   property: string;
   amount: number | null;
   period: Period;
@@ -183,7 +183,7 @@ export type Proposal = AlertDefinition & {
 };
 
 // The grace days of a new alert, and of one whose "Tolerance (dny)" cell is empty: none, the owner
-// is alerted the day after the due date (ADR-0025; 5 before).
+// is alerted the day after the due date (5 until December 2026). Every alert the app saves writes its number.
 export const DEFAULT_GRACE_DAYS = 0;
 const MIN_OCCURRENCES = 3;
 
@@ -198,7 +198,7 @@ function mode<T>(values: T[]): T | undefined {
 }
 
 // The item an alert, proposal or template is about: one tenant (counterparty), one type and the
-// properties it concerns (ADR-0015). Values are compared exactly.
+// properties it concerns (SCN-ITEM-IDENTITY). Values are compared exactly.
 export type ItemIdentity = Pick<AlertDefinition, "counterparty" | "itemSubtype" | "property">;
 
 export function itemKey(d: ItemIdentity): string {
@@ -281,7 +281,7 @@ export const DEFAULT_DUE_DAY = 15;
 // address from a saved definition of the same tenant, if there is one.
 //
 // An item (tenant, receivable type and properties) is proposed at most once, and never when it is already
-// approved (`saved`) or rejected (`rejected`, ADR-0012). A tenant with an approved or rejected item
+// approved (`saved`) or rejected (`rejected`, SCN-ALERT-REJECT). A tenant with an approved or rejected item
 // gets no starting point either; its other recurring series are still proposed.
 export function proposeAlerts(options: {
   rows: readonly ReceivableRow[];
@@ -394,7 +394,7 @@ export function checkOverdue(definition: AlertDefinition, rows: readonly Receiva
   return { status: "overdue", periodKey: key, dueDate, row: unpaid, daysOverdue: daysBetween(dueDate, today) };
 }
 
-// A proposal the owner dismissed: a row of "Upozornění" with "Stav" = "zamítnuto" (ADR-0012). It
+// A proposal the owner dismissed: a row of "Upozornění" with "Stav" = "zamítnuto" (SCN-ALERT-REJECT). It
 // keeps the item (tenant, type and properties) from being proposed again; the daily check never sees it.
 export type RejectedProposal = { rowNumber: number; counterparty: string; itemSubtype: string; property: string };
 
@@ -495,7 +495,7 @@ export function definitionToSheetRow(headerRow: readonly unknown[], d: AlertDefi
   return row;
 }
 
-// A rejected proposal as a row for an "Upozornění" sheet with the given header row (ADR-0012): the
+// A rejected proposal as a row for an "Upozornění" sheet with the given header row (SCN-ALERT-REJECT): the
 // proposal's values, switched off ("Aktivní" = "ne", so even an older daily check skips it), with
 // "Stav" = "zamítnuto". Null when the sheet lacks a column, "Stav" included.
 export function rejectionToSheetRow(headerRow: readonly unknown[], proposal: AlertDefinition): (string | number)[] | null {
@@ -544,7 +544,7 @@ function wholeNumber(text: string, range: { min: number; max: number }): number 
 // Checks a definition the owner entered, in the app's form or in a proposal: required fields,
 // numbers in range, the e-mail address, the period key matching the repetition, and no second
 // definition for the same item (tenant, type and properties) among `existing` (except the row being edited). An
-// existing entry marked `rejected` is a dismissed proposal (ADR-0012): it blocks the item too.
+// existing entry marked `rejected` is a dismissed proposal (SCN-ALERT-REJECT): it blocks the item too.
 export function parseDefinitionInput(
   input: DefinitionInput,
   existing: readonly (ItemIdentity & { rowNumber: number; rejected?: boolean })[] = [],

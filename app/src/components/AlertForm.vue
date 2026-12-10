@@ -17,7 +17,7 @@ const props = defineProps<{
   types: string[];
   // The properties used in "Pohledávky a závazky", offered for "Týkající se těchto nemovitostí".
   properties?: string[];
-  // Saved definitions and rejected proposals (ADR-0012), to refuse a second one for the same item
+  // Saved definitions and rejected proposals (SCN-ALERT-REJECT), to refuse a second one for the same item
   // (tenant, type and properties).
   existing: (ItemIdentity & { rowNumber: number; rejected?: boolean })[];
   busy: boolean;

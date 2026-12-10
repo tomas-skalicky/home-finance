@@ -1,4 +1,4 @@
-# Files Prettier leaves alone (ADR-0011). It also skips everything in .gitignore.
+# Files Prettier leaves alone (docs/workflows.md, Formatting and lint). It also skips everything in .gitignore.
 # Generated or managed by tools.
 package-lock.json
 apps-script/generated-rules.js

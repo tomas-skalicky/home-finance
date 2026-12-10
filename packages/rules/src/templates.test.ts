@@ -277,7 +277,7 @@ describe("writing rows", () => {
   });
 
   // covers: SCN-TEMPLATE-VALUES
-  it("numbers the document in the year the row arose, not the year it is due (ADR-0026)", () => {
+  it("numbers the document in the year the row arose, not the year it is due", () => {
     const header = [...RECEIVABLES_HEADER, "Interní číslo dokladu"];
     const numbered = template({ documentNumber: "ABC-SPR-YYYY-NNN" });
     const used = ["ABC-SPR-2026-003"];
@@ -356,7 +356,7 @@ describe("writing rows", () => {
   it("makes a template from a row and the item's earlier rows", () => {
     const mapping = { documentType: "Příjem", taxCategoryCode: "PD", transactionType: "Nájemné" };
     const series = ["2026-01-15", "2026-02-15", "2026-03-15", "2026-04-15"].map((dueDate) => item({ dueDate }));
-    // A row without a note gives the template the note "Za YYYY-MM" (ADR-0025).
+    // A row without a note gives the template the note "Za YYYY-MM" (SCN-TEMPLATE-SAVE).
     expect(templateFromItem(series[3]!, series, mapping)).toEqual(template({ name: "Nájemce A || Krátkodobá", note: "Za YYYY-MM" }));
     // A quarterly series keeps its due month; one row alone is monthly and not fixed.
     const quarterly = ["2026-02-20", "2026-05-20", "2026-08-20"].map((dueDate) => item({ dueDate, amount: 3000 }));
@@ -420,7 +420,7 @@ describe("values a template gives its rows", () => {
     const used = ["ABC-SPR-2026-001", "ABC-SPR-2026-003", "ABC-SPR-2025-009", "XYZ-SPR-2026-007"];
     expect(nextDocumentNumber("ABC-SPR-YYYY-NNN", used, "2026-12-15")).toBe("ABC-SPR-2026-004");
     expect(nextDocumentNumber("ABC-SPR-YYYY-NNN", used, "2027-01-15")).toBe("ABC-SPR-2027-001");
-    // RRRR, saved by templates before ADR-0025, still works.
+    // RRRR, saved by older templates, still works, so they need no edit.
     expect(nextDocumentNumber("ABC-SPR-RRRR-NNN", used, "2026-12-15")).toBe("ABC-SPR-2026-004");
     expect(fillPlaceholders("Za RRRR-MM", "2026-12-15")).toBe("Za 2026-12");
     expect(fillPlaceholders("Za YYYY-MM", "2026-12-15")).toBe("Za 2026-12");

@@ -1,7 +1,7 @@
 // The annual tax overview per property (SCN-TAX-OVERVIEW, ADR-0016): totals of the rows of "Příjmy a
 // výdaje" for one year, by property and by tax category, and the comparison of the actual tax
 // expenses with the flat-rate deduction for rental income (SCN-TAX-FLAT-RATE). Read only: nothing is
-// written to the spreadsheet. Depreciation kept on "Zásoby a majetek" counts too (ADR-0018).
+// written to the spreadsheet. Depreciation kept on "Zásoby a majetek" counts too (SCN-TAX-DEPRECIATION).
 import { AMOUNT_HEADER_PATTERN, detectExtraColumns } from "./alerts";
 import { type Column, findColumns, normalizeHeader } from "./columns";
 import { parseAmount, parseDate, parts } from "./dates";
@@ -34,9 +34,9 @@ export type TaxTotals = Record<TaxBucket, number> & {
 };
 
 // Where the amount of a row is. Either one amount column for every row ("Částka"), or the amounts
-// split into an income and an expense group (ADR-0017): group labels "Příjem" and "Výdaj" in a row
-// above the header row (ADR-0019: not necessarily the one directly above), each over its own
-// "Zdanitelná částka", "Nezdanitelná částka" and "Dohromady".
+// split into an income and an expense group (SCN-TAX-OVERVIEW): group labels "Příjem" and "Výdaj" in
+// a row above the header row (not necessarily the one directly above: the owner's sheet has a row of
+// sums between), each over its own "Zdanitelná částka", "Nezdanitelná částka" and "Dohromady".
 export type AmountColumns = { kind: "single"; index: number } | { kind: "split"; income: AmountGroup; expense: AmountGroup };
 // The amount columns of one group, in the order they are tried: "Dohromady" first, then the taxable
 // and the non-taxable amount.
@@ -92,7 +92,7 @@ function labelGroups(row: readonly unknown[], width: number): Group[] {
   return groups;
 }
 
-// Finds the amount columns. rowsAbove are the rows above the header row, top first (ADR-0019): the
+// Finds the amount columns. rowsAbove are the rows above the header row, top first: the
 // group labels may be in any of them, e.g. in row 1 with totals of the groups in row 2 between them
 // and the header. A column takes its group from the nearest row upwards that labels it; a header
 // with "příjem" or "výdaj" in it is its own label. Returns the missing headers when the amounts
@@ -154,7 +154,7 @@ export type TaxEntry = {
   property: string;
   bucket: TaxBucket;
   amount: number;
-  // "assets" for depreciation read from "Zásoby a majetek" (ADR-0018); none for "Příjmy a výdaje".
+  // "assets" for depreciation read from "Zásoby a majetek" (SCN-TAX-DEPRECIATION); none for "Příjmy a výdaje".
   source?: "assets";
 };
 
@@ -238,7 +238,7 @@ export type DepreciationRows =
     }
   | { ok: false; missingHeaders: string[] };
 
-// Reads the depreciation of "Zásoby a majetek" (raw values from row 1, ADR-0018). The header row is
+// Reads the depreciation of "Zásoby a majetek" (raw values from row 1, SCN-TAX-DEPRECIATION). The header row is
 // the first of the top rows with "Peněžní suma" or "Druh"; the columns are found by header text.
 //
 // "Odpisy" is a closing expense (VDZ): it lowers the tax base with the actual expenses. "Odpisy, které
@@ -310,7 +310,7 @@ export type FlatRateComparison = {
 export type PropertyTotals = { property: string; totals: TaxTotals };
 
 // Depreciation by where it comes from, so a depreciation recorded on both sheets is easy to see
-// (ADR-0018): the closing expenses (VDZ) of "Příjmy a výdaje", and "Odpisy" and "Odpisy, které není
+// (SCN-TAX-DEPRECIATION): the closing expenses (VDZ) of "Příjmy a výdaje", and "Odpisy" and "Odpisy, které není
 // možné uplatnit" of "Zásoby a majetek". Nothing is left out or merged: all of it is in the totals.
 export type DepreciationSources = { property: string; closingRows: number; assets: number; assetsNonDeductible: number };
 

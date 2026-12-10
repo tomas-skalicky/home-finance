@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-02
-- **Amended by:** [ADR-0003](0003-github-pages-and-google-sign-in-without-server.md): section 2, the spreadsheets are chosen only in Google Picker; pasting an ID is no longer possible with the `drive.file` scope. [ADR-0022](0022-due-date-exceptions-and-remembered-filters.md): section 1, the list filters are kept in the device's local storage (a filter may hold a value of a record, but no row)
+- **Amended by:** [ADR-0003](0003-github-pages-and-google-sign-in-without-server.md): section 2, the spreadsheets are chosen only in Google Picker; pasting an ID is no longer possible with the `drive.file` scope. Section 1 has one exception, the list filters kept on the device (a filter may hold a value of a record, but no row): see [Data and state](../architecture.md#data-and-state)
 
 ## Context
 

@@ -3,7 +3,7 @@
 // always matches the rules. The other columns (date, amount, …) are an assumed layout for testing.
 // The sheets "Opakované položky" and "Upozornění" are not part of the demo: the app creates the first
 // when a template or alert is saved (the tenants' e-mail addresses are entered there, ADR-0014), the
-// second when a proposal is rejected (ADR-0012).
+// second when a proposal is rejected (SCN-ALERT-REJECT).
 import { ASSETS, INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES } from "@home-finance/rules";
 
 export const DEMO_TITLE = "Domácí finance – demo (vymyšlená data)";
@@ -45,7 +45,7 @@ export const DEMO_INCOME_ROWS: (string | number)[][] = [
   ["2026-12-31", "Z-2026-001", "Závěrkový", "VDZ", "Odpisy", "Byt A (demo)", 42000, "roční odpis"],
 ];
 
-// "Zásoby a majetek" (ADR-0018): only "Druh" and "Peněžní suma" are known from the owner's sheet, the
+// "Zásoby a majetek" (SCN-TAX-DEPRECIATION): only "Druh" and "Peněžní suma" are known from the owner's sheet, the
 // other columns are assumed. Amounts are negative, as the owner writes them. The depreciation is on
 // Byt B, so it adds to the VDZ row of Byt A in "Příjmy a výdaje" without duplicating it.
 export const DEMO_ASSETS_HEADER_ROW_NUMBER = 2;

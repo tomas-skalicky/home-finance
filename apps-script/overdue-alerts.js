@@ -1,9 +1,9 @@
 // Daily check of overdue receivables (ADR-0006). The alert is a flag on the template of a recurring
 // receivable (ADR-0014): for every active receivable template in "Opakované položky" with
 // "Upozornit" "ano" whose receivable is past due date + grace days and not paid (or not recorded):
-//   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and ADR-0008),
+//   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and docs/push-notifications.md),
 //   2. creates a Gmail draft to the tenant (address: the template's column "E-mail dlužníka",
-//      ADR-0010), never sent automatically,
+//      SCN-OVERDUE-NOTIFY), never sent automatically,
 //   3. notifies the owner separately about that draft,
 //   4. writes the period into the template's "Upozorněno za období", so each period is alerted once.
 // Definitions still in the old sheet "Upozornění" are reported to the owner, not checked.
@@ -173,7 +173,7 @@ const OverdueAlerts = (() => {
   return { run };
 })();
 
-// Delivers the owner's notifications by e-mail, by Telegram push, or both (ADR-0008). Configured in
+// Delivers the owner's notifications by e-mail, by Telegram push, or both (SCN-PUSH). Configured in
 // the script properties (Apps Script editor → Project settings → Script properties):
 //   NOTIFY_CHANNELS     "email" (default), "push", or "email,push"
 //   TELEGRAM_BOT_TOKEN  the bot's token from @BotFather; required for push. Treat it like a password.

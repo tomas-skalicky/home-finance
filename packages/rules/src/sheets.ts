@@ -37,7 +37,7 @@ export const RECEIVABLES_PAYABLES = {
     counterparty: "Odběratel / Dodavatel",
     itemKind: "Druh pohledávky / závazku",
   },
-  // Optional: the properties the item concerns. Part of the item's identity (ADR-0015), so a tenant
+  // Optional: the properties the item concerns. Part of the item's identity (SCN-ITEM-IDENTITY), so a tenant
   // of two flats has two recurring rents. A sheet without the column has no property on any row.
   optionalHeaders: {
     property: "Týkající se těchto nemovitostí",
@@ -60,7 +60,7 @@ export const RECEIVABLES_PAYABLES = {
 } as const;
 
 // "Zásoby a majetek": stock and assets, with their depreciation. Only the tax overview reads it, and
-// only its depreciation rows (ADR-0018). Its header row is not fixed: it is the first row with
+// only its depreciation rows (SCN-TAX-DEPRECIATION). Its header row is not fixed: it is the first row with
 // these headers. The date and property columns are found as on "Příjmy a výdaje".
 export const ASSETS = {
   sheetName: "Zásoby a majetek",
@@ -76,7 +76,7 @@ export const ASSETS = {
 } as const;
 
 // The header of the property column, shared by "Pohledávky a závazky", "Opakované položky" and
-// "Upozornění" (ADR-0015).
+// "Upozornění" (SCN-ITEM-IDENTITY).
 export const PROPERTY_HEADER = RECEIVABLES_PAYABLES.optionalHeaders.property;
 
 // The sheet with the dropdown lists. Each list is a named range ("bereich__…") of one column in
@@ -87,7 +87,8 @@ export const LISTS = {
 } as const;
 
 // Approved exceptions to "the due date is a date": pairs of a document number and the text its due
-// date cell holds (ADR-0022). The app creates the sheet with the first approval.
+// date cell holds (SCN-DUE-EXCEPTION). They are data of the records, so they live in the spreadsheet,
+// shared by all devices. The app creates the sheet with the first approval.
 export const DUE_DATE_EXCEPTIONS = {
   sheetName: "Výjimky splatnosti",
   headerRowNumber: 1,

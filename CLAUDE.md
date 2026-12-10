@@ -36,11 +36,11 @@ proves a change, and `npm run verify` once before pushing.
 ## Conventions
 
 - **Public repository, no personal data or real IDs** in files, commits or examples (ADR-0001). Use made-up names and `example.com`. A secret scan (`scripts/check-secrets.mjs`) runs in the git hooks (`.githooks/`, needs the git-ignored `.denylist`) and in CI.
-- **Formatting and lint:** Prettier (printWidth 160) and ESLint, ADR-0011. The pre-commit hook checks the staged files and fails without changing them: run `npm run format` (and fix lint findings), stage, commit again. Switch a rule off only in `eslint.config.mjs`, with the reason next to it.
+- **Formatting and lint:** Prettier (printWidth 160) and ESLint, see `docs/workflows.md` (Formatting and lint). The pre-commit hook checks the staged files and fails without changing them: run `npm run format` (and fix lint findings), stage, commit again. Switch a rule off only in `eslint.config.mjs`, with the reason next to it.
 - **Commits:** conventional commits (`feat(app): …`, `fix(rules): …`, `docs: …`, `test(e2e): …`, `ci: …`, `chore: …`) with a detailed body saying what changed and why.
 - **Pull requests** are merged as merge commits.
 - **Scenarios** live in `docs/business-logic.md` as `### SCN-…: Title`. Tests carry a `// covers: SCN-…` comment on the line above `describe`/`it`/`test`; this feeds `docs/test-matrix.md`, so run `npm run docs:test-matrix` after changing tests or scenarios (CI fails when it is stale).
-- **Decisions:** add an ADR in `docs/adr/` when a decision changes; accepted ADRs are not rewritten, a new one amends or supersedes them (`docs/principles.md`).
+- **Decisions:** an ADR in `docs/adr/` only for a decision that is costly to reverse (where the data lives, the framework); not for feature behaviour, column or sheet names, UI details, defaults or tooling, whose reasons go into the scenario, a code comment or the commit message. Accepted ADRs are not rewritten: a new one amends or supersedes them (`docs/principles.md`, rule 5).
 - **Behaviour changes update the docs** in the same pull request.
 - **i18n:** `app/src/i18n/cs.ts` and `sk.ts` must have the same keys (a test checks it). vue-i18n treats `@`, `{`, `}` and `|` as message syntax: escape them as `{'@'}`, `{'{'}`, `{'}'}`, `{'|'}`.
 - **Columns are found by header text, never by letter** (`packages/rules/src/columns.ts`), so the owner can move or add columns.

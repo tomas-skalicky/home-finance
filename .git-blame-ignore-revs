@@ -1,4 +1,4 @@
-# Commits that only reformat code, skipped by git blame (ADR-0011). GitHub reads this file
+# Commits that only reformat code, skipped by git blame (docs/workflows.md, Formatting and lint). GitHub reads this file
 # automatically; locally run: git config blame.ignoreRevsFile .git-blame-ignore-revs
 # Use full hashes of commits on main (pull requests are merged with merge commits, so the hashes stay).
 

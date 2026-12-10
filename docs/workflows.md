@@ -16,9 +16,21 @@ Locally, git hooks in [`.githooks/`](../.githooks/) run before anything reaches 
 
 | Hook | Checks |
 |---|---|
-| pre-commit | Staged files: secret patterns, real IDs, the local `.denylist`, the noreply commit e-mail; Prettier formatting and ESLint on the staged version of each file, without changing anything ([ADR-0011](adr/0011-linting-and-formatting.md)) |
+| pre-commit | Staged files: secret patterns, real IDs, the local `.denylist`, the noreply commit e-mail; Prettier formatting and ESLint on the staged version of each file, without changing anything ([formatting and lint](#formatting-and-lint)) |
 | commit-msg | The commit message, with the same checks |
 | pre-push | Every commit's author, committer and co-author e-mail is a noreply address |
+
+## Formatting and lint
+
+**Prettier** formats TypeScript, Vue, JavaScript, JSON, CSS, HTML and YAML; **ESLint** lints every TypeScript, Vue and JavaScript file ([`eslint.config.mjs`](../eslint.config.mjs)). Both are the usual tools for Vue and TypeScript, and the only ones that check Vue templates fully.
+
+- **`printWidth: 160`** is the width the code was written to before Prettier came: it gave the smallest reformat (about 550 lines, against 6,000 at the default 80), so open branches rebased with few conflicts. Comments are not rewrapped and stay at about 100 characters.
+- **Markdown is not formatted:** Prettier would re-pad every table row whenever one cell grows. Generated files (`apps-script/generated-rules.js`, `package-lock.json`) and `app/android/` are left alone too ([`.prettierignore`](../.prettierignore)).
+- **Four type-aware ESLint rules** (`no-floating-promises`, `no-misused-promises`, `await-thenable`, `no-unnecessary-type-assertion`) catch the async mistakes that matter here (Google API calls, Playwright steps). Not the whole `recommendedTypeChecked` set: its `no-unsafe-*` rules mostly report `.vue` imports, which typescript-eslint sees as `any`. Type information comes from `parserOptions.project`; the project service rebuilt the program for every `.vue` file and took eight times as long.
+- **Apps Script** files are linted as scripts, with the Apps Script services and every top-level declaration of `apps-script/*.js` as globals, so `no-undef` still catches typos.
+- **The pre-commit hook fails and changes nothing** ([`scripts/check-staged.mjs`](../scripts/check-staged.mjs)): it checks the staged version of each file and never fixes and re-stages. Re-staging a partially staged file would commit its unstaged hunks, and avoiding that needs a stash, which every worktree (and every parallel AI session) shares.
+- The whole-repository reformat is one commit, listed in [`.git-blame-ignore-revs`](../.git-blame-ignore-revs), so `git blame` skips it.
+- **Not yet:** Oxfmt, once it reaches 1.0 (it reads Prettier's options), and Oxlint, once it lints Vue templates. Biome's Vue support was experimental.
 
 ## Pull requests and `main`
 
@@ -33,7 +45,7 @@ flowchart LR
     main --> deploy[Pages: build + deploy<br/>tomas-skalicky.github.io/home-finance]
 ```
 
-CI fails when a generated file is out of date: the Apps Script rules bundle (`npm run build:apps-script`) and the [test matrix](test-matrix.md) (`npm run docs:test-matrix`). It fails too when an ADR's "Amends" or "Supersedes" has no matching "Amended by" (or Status) line in the older ADR and in the Status column of [`docs/adr/README.md`](adr/README.md) (`node scripts/check-adr-links.mjs`, [principles](principles.md), point 5). It also fails on code that Prettier would reformat or that ESLint reports ([ADR-0011](adr/0011-linting-and-formatting.md)); `npm run format` and `npm run lint -- --fix` fix most of it. Run `npm run verify` locally to get the same result before pushing.
+CI fails when a generated file is out of date: the Apps Script rules bundle (`npm run build:apps-script`) and the [test matrix](test-matrix.md) (`npm run docs:test-matrix`). It fails too when an ADR's "Amends" or "Supersedes" has no matching "Amended by" (or Status) line in the older ADR and in the Status column of [`docs/adr/README.md`](adr/README.md) (`node scripts/check-adr-links.mjs`, [principles](principles.md), point 5). It also fails on code that Prettier would reformat or that ESLint reports ([formatting and lint](#formatting-and-lint)); `npm run format` and `npm run lint -- --fix` fix most of it. Run `npm run verify` locally to get the same result before pushing.
 
 `main` is protected by the repository ruleset **Protect main** (Settings → Rules → Rulesets), with no bypass, the owner included:
 
@@ -49,7 +61,7 @@ The security audit's own merge passes these rules too: the workflows it dispatch
 
 Only versions published **at least 14 days ago** are used, unless a newer version fixes a vulnerability with a **CVSS score of 7 or more**. An advisory without a score counts by its severity: critical 9.0, high 7.5, moderate 5.0, low 3.0. Some major versions are held back, each with a reason in [`scripts/dependency-policy.mjs`](../scripts/dependency-policy.mjs) (`HOLDS`): TypeScript below 7 because vue-tsc does not support it yet, `@types/node` below 23 because the project runs Node.js 22.
 
-Every version is **pinned exactly** ([ADR-0009](adr/0009-exact-version-pins.md)): dependencies in the three `package.json` files and `overrides` carry no `~` or `^`, `.npmrc` sets `save-exact=true` so `npm install <pkg>` writes an exact version too, and a unit test fails on any range. Node.js is pinned in [`.nvmrc`](../.nvmrc): every workflow reads it (`node-version-file`), `engines.node` repeats it, and `engine-strict=true` makes `npm install` and `npm ci` refuse any other Node.js version. The automation does not upgrade Node.js; change `.nvmrc` and `engines.node` together by hand (the test checks that they match).
+Every version is **pinned exactly**, so that a version changes only through a reviewed commit and the versions CI tests are the ones in the repository: dependencies in the three `package.json` files and `overrides` carry no `~` or `^`, `.npmrc` sets `save-exact=true` so `npm install <pkg>` writes an exact version too, and a unit test fails on any range. Node.js is pinned in [`.nvmrc`](../.nvmrc): every workflow reads it (`node-version-file`), `engines.node` repeats it, and `engine-strict=true` makes `npm install` and `npm ci` refuse any other Node.js version. The automation does not upgrade Node.js; change `.nvmrc` and `engines.node` together by hand (the test checks that they match). The cost: every machine needs exactly that Node.js version (`nvm install` reads `.nvmrc`), and Node.js patch releases arrive only when someone bumps it.
 
 ```mermaid
 flowchart TD

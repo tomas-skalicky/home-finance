@@ -2,7 +2,6 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Amended by:** [ADR-0017](0017-tax-overview-split-amount-columns.md): section 3, income and expense amounts are read from their own column groups. [ADR-0018](0018-tax-overview-depreciation-from-assets.md): the overview also counts the depreciation kept in "Zásoby a majetek"
 
 ## Context
 

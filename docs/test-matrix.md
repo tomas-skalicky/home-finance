@@ -219,7 +219,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-TEMPLATE-VALUES: A template's name and the values of its rows
 
-- Unit: [numbers the document in the year the row arose, not the year it is due (ADR-0026)](../packages/rules/src/templates.test.ts#L280) (`packages/rules/src/templates.test.ts`)
+- Unit: [numbers the document in the year the row arose, not the year it is due](../packages/rules/src/templates.test.ts#L280) (`packages/rules/src/templates.test.ts`)
 - Unit: [values a template gives its rows](../packages/rules/src/templates.test.ts#L418) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L111) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)

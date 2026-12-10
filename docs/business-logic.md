@@ -96,7 +96,7 @@ A list shows only what belongs to its records. The table ends at the first colum
 
 ### SCN-COLUMN-FILTER: Filter by columns
 
-"Přidat filtr" offers every shown column (not "#") of a list of records (any other sheet too) or of the "Seznamy" items; choosing one shows only that column's field. Each applied filter is a chip after "Kontrola dat": its "×" removes that filter alone, a click on it shows its field again, and "Zrušit filtry" removes all. Filters combine with each other and with the search. They are remembered on the device per spreadsheet and list, also after a restart ([ADR-0022](adr/0022-due-date-exceptions-and-remembered-filters.md)); the search and "Jen řádky s chybou" are not. A filter of a column the list no longer shows does not apply.
+"Přidat filtr" offers every shown column (not "#") of a list of records (any other sheet too) or of the "Seznamy" items; choosing one shows only that column's field. Each applied filter is a chip after "Kontrola dat": its "×" removes that filter alone, a click on it shows its field again, and "Zrušit filtry" removes all. Filters combine with each other and with the search. They are remembered on the device per spreadsheet and list, also after a restart, and not shared between devices. A filter may hold a value of a record, never a row: the one exception to "no browser storage of records" ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)); the search and "Jen řádky s chybou" are not. A filter of a column the list no longer shows does not apply.
 
 | Column | Field | Applied |
 |---|---|---|
@@ -125,7 +125,7 @@ Code: [`columnFilters.ts`](../app/src/columnFilters.ts) (`periodRange`), [`compo
 
 A row that concerns a property, or a group of properties, is tinted, with a stripe on its left, in that property's colour: the lists of records and of any other sheet with a property column (a header containing "nemovit" or "nehnute", e.g. "Nemovitost", "Týkající se těchto nemovitostí"), the templates of "Opakované položky", the saved and rejected alerts, and the rows of "Daňový přehled". Rows without a property, and faulty rows (SCN-VALIDATE-DATA, which keep their red), are not tinted.
 
-Each property text has its own colour: a group ("Byt A, Byt B") is a text of its own, and texts differing only in spaces are one. The colour is the same in every list and on every device, because it follows from all the property texts of "Příjmy a výdaje" and "Pohledávky a závazky" (read once per spreadsheet) and of the list shown, not from the order the lists are opened ([ADR-0024](adr/0024-a-colour-per-property.md)). Up to 24 texts get distinct colours; more share them. Code: [`propertyColours.ts`](../app/src/propertyColours.ts).
+Each property text has its own colour: a group ("Byt A, Byt B") is a text of its own, and texts differing only in spaces are one. The colour is the same in every list and on every device, because it follows from all the property texts of "Příjmy a výdaje" and "Pohledávky a závazky" (read once per spreadsheet) and of the list shown, not from the order the lists are opened. Each text prefers a hue from a hash of the text, and the texts take their hues in alphabetical order, so two properties rarely share one. Nothing about the colours is stored. Up to 24 texts get distinct colours; more share them. Code: [`propertyColours.ts`](../app/src/propertyColours.ts).
 
 ### SCN-PAGINATION: Pages of a list
 
@@ -221,7 +221,7 @@ Other sheets ("Další listy") have no "Zopakovat": the app knows nothing about 
 
 ## Recurring items
 
-Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". A receivable's template also carries its overdue alert. See [ADR-0013](adr/0013-templates-for-recurring-items.md), [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md) and [ADR-0015](adr/0015-properties-in-the-item-identity.md).
+Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". A receivable's template also carries its overdue alert. See [ADR-0013](adr/0013-templates-for-recurring-items.md) and [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md).
 
 ```mermaid
 flowchart LR
@@ -234,7 +234,7 @@ flowchart LR
 
 ### SCN-ITEM-IDENTITY: Which rows are one item
 
-A recurring item is identified by four values: "Pohledávka / Závazek", "Odběratel / Dodavatel", "Typ pohledávky / závazku" and "Týkající se těchto nemovitostí" ([ADR-0015](adr/0015-properties-in-the-item-identity.md)). So a tenant who rents two flats has two items, with their own templates and alerts. The values are compared exactly, after collapsing spaces. An empty property is a value of its own: a template without properties matches only rows without them.
+A recurring item is identified by four values: "Pohledávka / Závazek", "Odběratel / Dodavatel", "Typ pohledávky / závazku" and "Týkající se těchto nemovitostí". So a tenant who rents two flats has two items, with their own templates and alerts, without made-up subtypes. The values are compared exactly, after collapsing spaces. An empty property is a value of its own: a template without properties matches only rows without them. The owner chose this over "an empty property matches anything": it is predictable, and one template can never claim the rows of several flats. A template saved before properties counted has none, so once its rows have properties the owner fills them in once.
 
 This one rule decides:
 
@@ -242,7 +242,7 @@ This one rule decides:
 - whether "Uložit jako šablonu" or the template form would make a second template of an item (SCN-TEMPLATE-SAVE),
 - which rows an alert checks, which series are proposed and which item a rejection blocks (SCN-OVERDUE-CHECK, SCN-ALERT-PROPOSE, SCN-ALERT-REJECT); an alert has no item type, as it is always a receivable.
 
-"Týkající se těchto nemovitostí" is optional in each of "Pohledávky a závazky", "Opakované položky" and "Upozornění": without it every row has no property, as before. A new "Opakované položky" has it after "Odběratel / Dodavatel", a new "Upozornění" at the end. An older sheet gets it at the end of its header row when a template or rejection with properties is saved. The template form offers the properties used in "Pohledávky a závazky" in a select box ([ADR-0020](adr/0020-sorted-lists-and-template-select-boxes.md)); the alert form offers them and takes free text. Messages name the properties after the type: "Šablona pro Nájemce A (Nájemné, Byt B) …", and so do the e-mails of SCN-OVERDUE-NOTIFY.
+"Týkající se těchto nemovitostí" is optional in each of "Pohledávky a závazky", "Opakované položky" and "Upozornění": without it every row has no property, as before. A new "Opakované položky" has it after "Odběratel / Dodavatel", a new "Upozornění" at the end. An older sheet gets it at the end of its header row when a template or rejection with properties is saved. The template form offers the properties used in "Pohledávky a závazky" in a select box; the alert form offers them and takes free text. Messages name the properties after the type: "Šablona pro Nájemce A (Nájemné, Byt B) …", and so do the e-mails of SCN-OVERDUE-NOTIFY.
 
 A template saved before the column existed has no properties. Once the owner fills the column in "Pohledávky a závazky", such a template no longer matches its rows until its properties are filled in too. Code: [`isSameItem`, `itemLabel`](../packages/rules/src/alerts.ts), [`isOccurrence`](../packages/rules/src/templates.ts).
 
@@ -256,14 +256,14 @@ A template saved before the column existed has no properties. Once the owner fil
 | Opakování, Den splatnosti, Měsíc splatnosti | From the item's earlier rows when they repeat monthly, quarterly or yearly (one missing period tolerated, the most frequent due day of the last six); otherwise monthly, on the row's due day |
 | Pevná částka | Ticked when the last three or more occurrences all had this amount |
 | Název šablony | "Odběratel / Dodavatel \|\| Druh pohledávky / závazku" of the row, e.g. "Nájemce A \|\| Krátkodobá" |
-| Poznámka | The row's "Poznámka", each month it names as a placeholder ([ADR-0025](adr/0025-template-placeholders-and-no-default-grace.md)): "Za 2026-12" becomes "Za YYYY-MM", "12/2026" "MM/YYYY"; a whole date stays. An empty note becomes "Za YYYY-MM"; a note naming no month is kept |
+| Poznámka | The row's "Poznámka", each month it names as a placeholder: "Za 2026-12" becomes "Za YYYY-MM", "12/2026" "MM/YYYY"; a whole date stays. An empty note becomes "Za YYYY-MM"; a note naming no month is kept |
 | Den splatnosti je dnem | "měsíce předcházejícího měsíci, za nějž se platí" when the month the note names is the one after the row's due date (paid in advance); otherwise "měsíce, za nějž se platí" |
 | Interní číslo dokladu | A number like `ABC-SPR-2026-004` as the pattern `ABC-SPR-YYYY-NNN` (see SCN-TEMPLATE-VALUES) |
 | Druh dokladu, Daňový / Nedaňový, Popis transakce, Banka / Interní doklad / Pokladna | The row of "Příjmy a výdaje" with the same "Interní číslo dokladu" (the lowest one, if several), each where that row fills it in |
 | Druh dokladu, otherwise | "Příjem" for a receivable, "Výdaj" for a liability |
 | Daňový / Nedaňový, Popis transakce, otherwise | The first tax category of that document type whose list of transaction types holds the row's type ("Nájemné" → PD / Nájemné); empty otherwise |
 
-The form chooses from select boxes ([ADR-0020](adr/0020-sorted-lists-and-template-select-boxes.md)):
+The form chooses from select boxes, because a mistyped counterparty or type made a template that matched none of its rows (SCN-ITEM-IDENTITY):
 
 | Field | Choices |
 |---|---|
@@ -287,13 +287,13 @@ A receivable's template also holds its overdue alert ([SCN-ALERT-TEMPLATE](#scn-
 
 ### SCN-TEMPLATE-VALUES: A template's name and the values of its rows
 
-The template form also has ([ADR-0023](adr/0023-template-values-and-payment-form.md)):
+The template form also has:
 
 | Field (column of "Opakované položky") | Use |
 |---|---|
 | Název šablony ("Název") | Shown in the list; without one, "Odběratel / Dodavatel \|\| Druh pohledávky / závazku" |
 | Den splatnosti je dnem | "měsíce, za nějž se platí" (default) or "měsíce předcházejícího měsíci, za nějž se platí" |
-| Interní číslo dokladu | A pattern such as `ABC-SPR-YYYY-NNN`: YYYY is the year the row arose, the "Datum vzniku" it is written with (the due date minus the usual lead; with no lead, or no such column, the due date) ([ADR-0026](adr/0026-document-number-year-of-entry.md)), NNN the highest number used in "Pohledávky a závazky" with the same rest, plus one. RRRR, which templates saved before [ADR-0025](adr/0025-template-placeholders-and-no-default-grace.md) may hold, works as YYYY |
+| Interní číslo dokladu | A pattern such as `ABC-SPR-YYYY-NNN`: YYYY is the year the row arose, the "Datum vzniku" it is written with (the due date minus the usual lead; with no lead, or no such column, the due date), because a series is numbered by the year a document is made, not the year it is paid; NNN the highest number used in "Pohledávky a závazky" with the same rest, plus one. RRRR, which older templates may hold, works as YYYY, so they need no edit |
 | Vystavil, Externí číslo dokladu, Variabilní symbol | Written as they are |
 | Poznámka | YYYY and MM become the year and month paid for ("Za YYYY-MM" → "Za 2026-12"); RRRR works as YYYY |
 | Banka / Interní doklad / Pokladna | The account of the payment; empty, the form offers the one of the item's last payment, and each "Uhrazeno" saves the one used |
@@ -419,7 +419,7 @@ The year is picked from the years that have rows, the newest first. Each row cou
 
 The columns are found by header text, as elsewhere: the date is "Datum" or the first header starting with "Datum" (as "Uhrazeno" writes it), the property the first header with "nemovit" or "nehnuteľ" ("Nemovitost", "Týkající se těchto nemovitostí"). Without a property column every row is in one total, and the page says so; rows with an empty property are listed as "Bez nemovitosti". A cell naming several properties is its own group: the app does not split amounts between properties.
 
-The amount is in one of two layouts ([ADR-0017](adr/0017-tax-overview-split-amount-columns.md), [ADR-0019](adr/0019-tax-overview-group-labels-in-any-row-above-the-header.md)):
+The amount is in one of two layouts:
 
 - **One amount column**: the first header with "částka", "suma" or "Kč" ("Částka" in the demo), for every row.
 - **Income and expense groups**: a row above the header row labels the amount columns "Příjem" and "Výdaj" (merged cells: a label holds up to the next non-empty cell), each group with "Zdanitelná částka", "Nezdanitelná částka" and "Dohromady". PD and PN rows read the "Příjem" group, VD, VN and VDZ rows the "Výdaj" group. In the group the first non-zero amount counts: "Dohromady", then the amount matching the category ("Nezdanitelná částka" for PN and VN, "Zdanitelná částka" for the others), then the other one. An amount header with "příjem" or "výdaj" in its own text ("Částka příjmu") needs no label above it. The labels may be in any row above the header, not only the one directly above: on the owner's sheet they are in row 1, and row 2 holds the sums of the groups. A column takes its group from the nearest row upwards that labels it; numbers, empty cells, other texts ("Základ daně", "Kontrola") and a title naming both ("Příjmy a výdaje") label nothing.
@@ -430,7 +430,7 @@ Empty rows are ignored, also rows where formulas show only zeros. A row that can
 
 ### SCN-TAX-DEPRECIATION: Depreciation from "Zásoby a majetek"
 
-The owner keeps depreciation on the sheet "Zásoby a majetek", which the overview reads too ([ADR-0018](adr/0018-tax-overview-depreciation-from-assets.md)). Its header row is the first of the top 10 rows with "Peněžní suma" or "Druh"; in it the columns are found by text: "Druh", the amount "Peněžní suma" (or another amount header), the date and the property as on "Příjmy a výdaje". Only two values of "Druh" count, in the year of the row's date:
+The owner keeps depreciation on the sheet "Zásoby a majetek", which the overview reads too. Its header row is the first of the top 10 rows with "Peněžní suma" or "Druh"; in it the columns are found by text: "Druh", the amount "Peněžní suma" (or another amount header), the date and the property as on "Příjmy a výdaje". Only two values of "Druh" count, in the year of the row's date:
 
 | "Druh" | Column | Lowers the tax base |
 |---|---|---|
@@ -481,7 +481,7 @@ Only the cells of the chosen range change; the other lists, even in the same row
 
 ### SCN-LISTS-SORTED: Lists in alphabetical order
 
-Every list in "Seznamy" is in ascending alphabetical order, so every dropdown that uses it is too ([ADR-0020](adr/0020-sorted-lists-and-template-select-boxes.md)). The order is Czech: case is ignored, "č" comes after "c" and "ch" after "h", and numbers count by value ("Byt 2" before "Byt 10").
+Every list in "Seznamy" is in ascending alphabetical order, so every dropdown that uses it is too, and an item is found without reading the whole list. The order is Czech: case is ignored, "č" comes after "c" and "ch" after "h", and numbers count by value ("Byt 2" before "Byt 10").
 
 Adding or renaming an item writes the whole list back into its range in that order: the items from the range's first cell, the empty cells after them. So an added "Kauce" lands before "Nájemné", and a list typed unsorted into the sheet is sorted with the next change from the app. The range grows only when no empty cell is left in it. Deleting keeps the order. Edits typed straight into "Seznamy" are not sorted until then. A list whose cells hold formulas (e.g. `=CONCAT(B2; " – "; C2)`, a type and a name joined) is only shown, with "Tento seznam počítají vzorce v listu „Seznamy“…": writing it would replace the formulas with text, so the owner sorts and edits its source columns in the sheet. The demo spreadsheet's lists are sorted. Code: [`sortListItems`](../packages/rules/src/lists.ts), [`views/ListsView.vue`](../app/src/views/ListsView.vue).
 
@@ -491,7 +491,7 @@ When the owner edits the spreadsheet directly, Apps Script keeps the chain consi
 
 ## Overdue receivables
 
-See [ADR-0006](adr/0006-overdue-receivable-alerts.md), [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md), [ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md), [ADR-0012](adr/0012-rejected-alert-proposals.md), [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md) and [ADR-0015](adr/0015-properties-in-the-item-identity.md).
+See [ADR-0006](adr/0006-overdue-receivable-alerts.md) and [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md).
 
 The overdue alert is a flag on the template of a recurring receivable in "Opakované položky". An item (tenant, receivable type and properties, [SCN-ITEM-IDENTITY](#scn-item-identity-which-rows-are-one-item)) is in one of these states:
 
@@ -525,7 +525,7 @@ stateDiagram-v2
 |---|---|
 | Upozornit | "ano": on; "ne": switched off; empty: not decided yet |
 | E-mail dlužníka | The tenant's address for the reminder draft; empty: no draft. A column still headed "E-mail nájemce", its former name, is read the same |
-| Tolerance (dny) | Grace days, 0–60; empty means 0 (5 before [ADR-0025](adr/0025-template-placeholders-and-no-default-grace.md)). An alert turned on in the template form, or proposed, starts with 0 |
+| Tolerance (dny) | Grace days, 0–60; empty means 0, so the owner learns of a missed payment the day after (5 until December 2026). An alert turned on in the template form, or proposed, starts with 0 |
 | Upozorněno za období | The period alerted last, as text ("2026-04", "2026-Q2", "2026") |
 
 The alert's other values are the template's: tenant, receivable type, properties, amount (empty: the alert names no amount), repetition, due day and month, note. The columns are optional: a sheet without them still has templates, and no alerts. A new sheet gets them in its header row; an older one gets the missing ones at the end of its header row as soon as a template with alert values is saved. A template without a decision leaves the alert cells empty.
@@ -579,7 +579,7 @@ Each value goes under its header, wherever the column is. For each saved alert t
 
 ### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
 
-"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto" ([ADR-0012](adr/0012-rejected-alert-proposals.md)), so it stays rejected after a reload and on other devices. "Upozornění" holds only these rows (and definitions waiting for the migration): a rejection is about an item that may have no template, so it does not live on a template ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)). The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row, and so does "Týkající se těchto nemovitostí" when the proposal has properties. Without that column every row is a definition waiting for the migration.
+"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto", so it stays rejected after a reload and on other devices. "Upozornění" holds only these rows (and definitions waiting for the migration): a rejection is about an item that may have no template, so it does not live on a template ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)). The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row, and so does "Týkající se těchto nemovitostí" when the proposal has properties. Without that column every row is a definition waiting for the migration. "Stav" is optional, unlike the other columns, so an older sheet is not stopped for a column that only marks rejections; "Aktivní" "ne" keeps an older Apps Script from checking the row.
 
 A rejected item is never proposed again, also not from its template, and a tenant with a rejected item gets no starting point; the tenant's other recurring series are still proposed. The rejected proposals are listed under "Zamítnuté návrhy" on the same page, paged; "Obnovit" deletes the row (only if it is still the same item), and the item is proposed again. The form refuses to add a rejected item ("Návrh pro … je zamítnutý. Obnovte ho v části „Zamítnuté návrhy“."). The daily check never checks a rejected row. Code: [`proposeTemplateAlerts`](../packages/rules/src/templates.ts), [`readDefinitions`, `rejectionToSheetRow`](../packages/rules/src/alerts.ts).
 
@@ -597,7 +597,7 @@ flowchart TD
     fill --> del[Delete the definition's row,<br/>if it still holds the same item]
 ```
 
-An alerted period of another repetition than the template's is dropped. The alert columns are added to an older "Opakované položky" first. Rows are deleted from the bottom up; rejected proposals stay. The page then says "Převedeno do šablon: n." and, per definition, whether a template was created (check its kind and payment side) or flagged, and which values differed. If a row changed meanwhile, the migration stops and says so; the rest can be migrated after a reload. A sheet "Upozornění" that lacks a column ("E-mail dlužníka", ADR-0010) is reported first, and "Doplnit chybějící sloupce" adds it, so its rows can be read. Code: [`migrateDefinition`](../packages/rules/src/templates.ts), `migrateDefinitions` in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts).
+An alerted period of another repetition than the template's is dropped. The alert columns are added to an older "Opakované položky" first. Rows are deleted from the bottom up; rejected proposals stay. The page then says "Převedeno do šablon: n." and, per definition, whether a template was created (check its kind and payment side) or flagged, and which values differed. If a row changed meanwhile, the migration stops and says so; the rest can be migrated after a reload. A sheet "Upozornění" that lacks a column (such as "E-mail dlužníka") is reported first, and "Doplnit chybějící sloupce" adds it, so its rows can be read. Code: [`migrateDefinition`](../packages/rules/src/templates.ts), `migrateDefinitions` in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts).
 
 ### SCN-OVERDUE-CHECK: Decide whether a receivable is overdue
 
@@ -644,4 +644,4 @@ The tenant's address comes from the template's column "E-mail dlužníka"; an em
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 
-Configured in Script Properties (`NOTIFY_CHANNELS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, …). Pushes are Telegram messages from the owner's bot and by default contain no tenant names or amounts. Without a token or chat ID, or when a push fails, the owner gets an e-mail instead ([ADR-0008](adr/0008-push-notifications-via-telegram-bot.md)). `findTelegramChatId` finds the chat ID during setup. `sendTestNotification` checks the setup without an overdue payment. Step by step: [push notifications](push-notifications.md).
+Configured in Script Properties (`NOTIFY_CHANNELS`, `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, …). Pushes are Telegram messages from the owner's bot and by default contain no tenant names or amounts. Without a token or chat ID, or when a push fails, the owner gets an e-mail instead. Why Telegram and not ntfy, or a push to the app: [push notifications](push-notifications.md#why-telegram). `findTelegramChatId` finds the chat ID during setup. `sendTestNotification` checks the setup without an overdue payment. Step by step: [push notifications](push-notifications.md).

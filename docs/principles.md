@@ -15,7 +15,12 @@ How this repository is documented, and why. Read this before adding or changing 
 4. **One source of truth: link, don't copy.**
    - Sheet names, header texts and named ranges live in [`packages/rules/src/sheets.ts`](../packages/rules/src/sheets.ts); the docs link there instead of repeating them.
    - Setup steps live in one place ([README](../README.md#setup-after-cloning)) and other pages link to them.
-5. **Decisions are recorded as ADRs** in [`docs/adr/`](adr/). An accepted ADR is a historical record: it is not rewritten. A later ADR amends or supersedes it, and the older one only gets a status line pointing to the newer one.
+5. **Decisions that are costly to reverse are recorded as ADRs** in [`docs/adr/`](adr/).
+   - An ADR is a short, dated note about one such decision: the situation, what was decided, what else was considered, and what follows from the choice. It exists so the reasoning outlives the conversation where the decision was made. Someone reading it later (the owner, a contributor or an AI session) can then tell whether a constraint is deliberate before changing it.
+   - **Required for** a decision that is costly to reverse, such as where the data lives or the choice of framework.
+   - **Not used for** how a feature behaves (that is a scenario in [`business-logic.md`](business-logic.md)), names of columns or sheets, UI details, defaults, tooling choices, or anything else a later pull request can change cheaply. The reasons for those go into the scenario, a code comment or the commit message.
+   - **Never rewritten:** an ADR says why something was chosen at the time. When the decision changes, a new ADR amends or supersedes it, and the old one gets only a status line pointing forward.
+   - **Not the description of how things are now:** that belongs in the living docs ([`business-logic.md`](business-logic.md), [`architecture.md`](architecture.md)). ADRs are the history of how it got there.
 6. **Changes to behaviour update the documentation in the same pull request.** CI fails when generated documentation is out of date.
 7. **No personal data and no real identifiers** in documentation, examples or screenshots ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). Examples use made-up names and the `example.com` domain.
 
@@ -24,7 +29,7 @@ How this repository is documented, and why. Read this before adding or changing 
 ```mermaid
 flowchart LR
     Q{What do you want to write down?}
-    Q -->|Why we chose something| ADR["docs/adr/NNNN-….md<br/>(immutable decision record)"]
+    Q -->|Why we chose something costly to reverse| ADR["docs/adr/NNNN-….md<br/>(immutable decision record)"]
     Q -->|What the system does for the user| BL["docs/business-logic.md<br/>(scenario with an SCN-… ID)"]
     Q -->|How the parts fit together| AR[docs/architecture.md]
     Q -->|How a pipeline or automation works| WF[docs/workflows.md]

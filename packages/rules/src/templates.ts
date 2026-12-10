@@ -53,12 +53,12 @@ export const TEMPLATES = {
     transactionType: "Popis transakce",
     note: "Poznámka",
   },
-  // Optional: the properties the item concerns (ADR-0015), part of the item's identity. A sheet
+  // Optional: the properties the item concerns (SCN-ITEM-IDENTITY), part of the item's identity. A sheet
   // made before it gets the column at the end of its header row when a template needs it.
   optionalHeaders: {
     property: PROPERTY_HEADER,
   },
-  // Optional too (ADR-0023), added when a template needs them: the template's own name, how the due
+  // Optional too (SCN-TEMPLATE-VALUES), added when a template needs them: the template's own name, how the due
   // day relates to the month paid for, and the values its rows get.
   extraHeaders: {
     name: "Název",
@@ -74,7 +74,7 @@ export const TEMPLATES = {
   alertHeaders: {
     // "ano": alert on; "ne": switched off; empty: not decided yet (the item may be proposed).
     alert: "Upozornit",
-    // The tenant's address for the reminder draft (ADR-0010). Empty: no draft.
+    // The tenant's address for the reminder draft (SCN-OVERDUE-NOTIFY). Empty: no draft.
     tenantEmail: "E-mail dlužníka",
     graceDays: "Tolerance (dny)",
     // The period alerted last, e.g. "2026-04", "2026-Q2", "2026"; written as text.
@@ -152,7 +152,7 @@ export function alertFlagFrom(value: unknown): AlertFlag {
   return ["ano", "yes", "true", "áno"].includes(text) ? "on" : "off";
 }
 
-// Only a receivable can be alerted; a liability is money the owner owes (ADR-0010, ADR-0014).
+// Only a receivable can be alerted; a liability is money the owner owes (ADR-0014).
 export const isAlertable = (t: Pick<Template, "itemType">) => t.itemType === ITEM_TYPES.receivable;
 
 export type Template = {
@@ -160,7 +160,7 @@ export type Template = {
   itemType: string;
   itemSubtype: string;
   counterparty: string;
-  // "Týkající se těchto nemovitostí" (ADR-0015); empty when the item concerns none, or the sheet
+  // "Týkající se těchto nemovitostí" (SCN-ITEM-IDENTITY); empty when the item concerns none, or the sheet
   // lacks the column.
   property: string;
   itemKind: string;
@@ -460,7 +460,7 @@ export type RecordedItem = {
   itemType: string;
   itemSubtype: string;
   counterparty: string;
-  // "Týkající se těchto nemovitostí"; empty without the column (ADR-0015).
+  // "Týkající se těchto nemovitostí"; empty without the column (SCN-ITEM-IDENTITY).
   property: string;
   itemKind: string;
   amount: number | null;
@@ -521,7 +521,7 @@ export function propertiesOf(items: readonly { property: string }[]): string[] {
 }
 
 // A row is an occurrence of a template when the type, counterparty, subtype and properties are the
-// same, exactly (ADR-0015): a template without properties matches only rows without them.
+// same, exactly (SCN-ITEM-IDENTITY): a template without properties matches only rows without them.
 export function isOccurrence(
   item: Pick<RecordedItem, "itemType" | "counterparty" | "itemSubtype" | "property">,
   t: Pick<Template, "itemType" | "counterparty" | "itemSubtype" | "property">,
@@ -657,15 +657,15 @@ const YEAR = /(?<![A-Za-z])(?:YYYY|RRRR)(?![A-Za-z])/g;
 const MONTH = /(?<![A-Za-z])MM(?![A-Za-z])/g;
 
 // The note of a template for one occurrence: YYYY and MM become the year and month paid for. RRRR,
-// which templates saved before ADR-0025 may hold, works as YYYY.
+// which older templates may hold, works as YYYY, so they need no edit.
 export function fillPlaceholders(text: string, dueDate: IsoDate, dueIn: DueIn = "same"): string {
   const index = monthIndex(dueDate) + (dueIn === "previous" ? 1 : 0);
   return text.replace(YEAR, String(Math.floor(index / 12))).replace(MONTH, String((index % 12) + 1).padStart(2, "0"));
 }
 
 // A document number from a pattern such as "CIO-SPR-YYYY-NNN": YYYY (or the older RRRR) is the year
-// of `entryDate`, the date the row arose (ADR-0026), the N's the highest number used with the same
-// rest plus one.
+// of `entryDate`, the date the row arose, because a series is numbered by the year a document is made,
+// not the year it is paid. The N's are the highest number used with the same rest plus one.
 export function nextDocumentNumber(pattern: string, used: readonly string[], entryDate: IsoDate): string {
   const text = pattern.replace(YEAR, String(parts(entryDate).year));
   const run = /N{2,}(?!.*N{2,})/.exec(text);
@@ -913,7 +913,7 @@ export const PAYMENT_MAPPING_RANGES = [
 const NOTE_MONTH = /(?<![\d./-])(?:(\d{4})[-/](0[1-9]|1[0-2])|(0?[1-9]|1[0-2])\/(\d{4}))(?![./-]?\d)/g;
 export const DEFAULT_TEMPLATE_NOTE = "Za YYYY-MM";
 
-// A row's note as its template's (ADR-0025): each month it names becomes YYYY-MM (or MM/YYYY), so
+// A row's note as its template's (SCN-TEMPLATE-SAVE): each month it names becomes YYYY-MM (or MM/YYYY), so
 // every recorded row names its own month ("Za 2026-12" becomes "Za YYYY-MM"). An empty note becomes
 // "Za YYYY-MM"; a note naming no month is kept. When the month named is the one after the due
 // date's, the rent is paid in advance: the due day is in the month before the one paid for.

@@ -22,6 +22,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
 import { a1Range, getRawValues, getSheetTitles } from "../google/sheets";
+import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
 import { useSession } from "../session";
 
 defineProps<{ title: string }>();
@@ -61,6 +62,8 @@ function load() {
     assets.value = titles.includes(ASSETS.sheetName)
       ? readDepreciationRows((await withToken((accessToken) => getRawValues(accessToken, id, a1Range(ASSETS.sheetName, "A1:ZZ")))).values)
       : "missing";
+    await loadProperties(withToken, id);
+    rememberProperties(entries.value.map((entry) => entry.property));
     if (year.value === null || !years.value.includes(year.value)) year.value = years.value[0] ?? null;
   });
 }
@@ -111,7 +114,7 @@ watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true 
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in overview.properties" :key="p.property">
+              <tr v-for="p in overview.properties" :key="p.property" :class="{ property: p.property !== '' }" :style="propertyStyle(p.property)">
                 <td>{{ p.property || t("tax.noProperty") }}</td>
                 <td v-for="bucket in TAX_BUCKETS" :key="bucket" class="num">{{ money(p.totals[bucket]) }}</td>
                 <td class="num">{{ money(p.totals.taxResult) }}</td>
@@ -139,7 +142,7 @@ watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true 
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="p in overview.depreciation.properties" :key="p.property">
+                <tr v-for="p in overview.depreciation.properties" :key="p.property" :class="{ property: p.property !== '' }" :style="propertyStyle(p.property)">
                   <td>{{ p.property || t("tax.noProperty") }}</td>
                   <td v-for="c in DEPRECIATION_COLUMNS" :key="c" class="num">{{ money(p[c]) }}</td>
                 </tr>

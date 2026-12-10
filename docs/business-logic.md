@@ -101,12 +101,31 @@ A list shows only what belongs to its records. The table ends at the first colum
 | Column | Field | Applied |
 |---|---|---|
 | "Interní číslo dokladu", "Externí číslo dokladu", "Variabilní symbol", "Poznámka", "Poznámky" | A text matched anywhere in the cell, ignoring case | After Enter |
-| A column named "Datum …" or "Splatnost" with some dates and some texts ("-", "suma") | A date column: "Přesně" takes a date or one of the texts ("Nebo textová hodnota"), "Rozmezí" dates only | While typing or picking |
-| Every filled cell is a date, or a number | "Rozmezí" (from and/or to, ends included) or "Přesně" | While typing |
+| A column named "Datum …" or "Splatnost" with some dates and some texts ("-", "suma") | A date column: "Přesně" takes a date or one of the texts ("Nebo textová hodnota"), "Rozmezí" dates only, or a period (SCN-DATE-PERIOD) | While typing or picking |
+| Every filled cell is a date, or a number | "Rozmezí" (from and/or to, ends included) or "Přesně"; a date column also a period (SCN-DATE-PERIOD) | While typing |
 | Otherwise, up to 100 distinct values | A dropdown that narrows to the values containing what is typed; picking one keeps the rows with that value | On picking |
 | Otherwise, more than 100 distinct values | A text matched anywhere in the cell, ignoring case | After Enter |
 
 Code: [`components/ColumnFilters.vue`](../app/src/components/ColumnFilters.vue), [`columnFilters.ts`](../app/src/columnFilters.ts).
+
+### SCN-DATE-PERIOD: Filter a date column by a period
+
+Besides "Rozmezí" and "Přesně", "Způsob filtrování" of a date column (e.g. "Datum" of "Příjmy a výdaje", "Datum evidence" of "Pohledávky a závazky") offers periods counted from today; a period hides the date fields, and its chip reads e.g. "Datum: tento kalendářní měsíc". A remembered period moves on with the days: it is stored as the period, not as its dates. Cells that are not dates never match.
+
+| Period | Dates kept (both ends included) |
+|---|---|
+| "Dnes" | today |
+| "Posledních 7 kalendářních dní" | today and the 6 days before it |
+| "Tento kalendářní měsíc" | the 1st to the last day of this month, also days after today |
+| "Tento a předchozí kalendářní měsíc" | the 1st of the previous month to the last day of this month |
+
+Code: [`columnFilters.ts`](../app/src/columnFilters.ts) (`periodRange`), [`components/ColumnFilters.vue`](../app/src/components/ColumnFilters.vue).
+
+### SCN-PROPERTY-COLOUR: A colour per property
+
+A row that concerns a property, or a group of properties, is tinted, with a stripe on its left, in that property's colour: the lists of records and of any other sheet with a property column (a header containing "nemovit" or "nehnute", e.g. "Nemovitost", "Týkající se těchto nemovitostí"), the templates of "Opakované položky", the saved and rejected alerts, and the rows of "Daňový přehled". Rows without a property, and faulty rows (SCN-VALIDATE-DATA, which keep their red), are not tinted.
+
+Each property text has its own colour: a group ("Byt A, Byt B") is a text of its own, and texts differing only in spaces are one. The colour is the same in every list and on every device, because it follows from all the property texts of "Příjmy a výdaje" and "Pohledávky a závazky" (read once per spreadsheet) and of the list shown, not from the order the lists are opened ([ADR-0024](adr/0024-a-colour-per-property.md)). Up to 24 texts get distinct colours; more share them. Code: [`propertyColours.ts`](../app/src/propertyColours.ts).
 
 ### SCN-PAGINATION: Pages of a list
 

@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 34
+    "Two or more layers" : 36
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -24,6 +24,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
 | [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 3 | — |
+| [SCN-DATE-PERIOD](business-logic.md#scn-date-period-filter-a-date-column-by-a-period): Filter a date column by a period | ✅ 1 | — | ✅ 1 | — |
+| [SCN-PROPERTY-COLOUR](business-logic.md#scn-property-colour-a-colour-per-property): A colour per property | ✅ 1 | — | ✅ 1 | — |
 | [SCN-PAGINATION](business-logic.md#scn-pagination-pages-of-a-list): Pages of a list | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
@@ -116,6 +118,16 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [filters are chips, removed one by one and remembered after a reload](../e2e/columnFilters.spec.ts#L38) (`e2e/columnFilters.spec.ts`)
 - End-to-end: [a due date column is matched exactly by a text or by a range of dates](../e2e/columnFilters.spec.ts#L61) (`e2e/columnFilters.spec.ts`)
 
+### SCN-DATE-PERIOD: Filter a date column by a period
+
+- Unit: [date periods](../app/src/columnFilters.test.ts#L61) (`app/src/columnFilters.test.ts`)
+- End-to-end: [a date column is filtered by a period counted back from today, also after a reload](../e2e/columnFilters.spec.ts#L74) (`e2e/columnFilters.spec.ts`)
+
+### SCN-PROPERTY-COLOUR: A colour per property
+
+- Unit: [property colours](../app/src/propertyColours.test.ts#L5) (`app/src/propertyColours.test.ts`)
+- End-to-end: [a property has one colour of its own in every list](../e2e/propertyColours.spec.ts#L6) (`e2e/propertyColours.spec.ts`)
+
 ### SCN-PAGINATION: Pages of a list
 
 - Unit: [pagination](../app/src/pagination.test.ts#L8) (`app/src/pagination.test.ts`)
@@ -140,7 +152,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-DUE-EXCEPTION: Approved due dates that are not dates
 
 - Unit: [due date exceptions](../packages/rules/src/validation.test.ts#L96) (`packages/rules/src/validation.test.ts`)
-- End-to-end: [a due date that is not a date can be approved for its document](../e2e/columnFilters.spec.ts#L74) (`e2e/columnFilters.spec.ts`)
+- End-to-end: [a due date that is not a date can be approved for its document](../e2e/columnFilters.spec.ts#L105) (`e2e/columnFilters.spec.ts`)
 
 ### SCN-ADD-ROW: Add a row
 

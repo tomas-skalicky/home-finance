@@ -722,6 +722,11 @@ form.add-row {
   color: var(--muted);
 }
 
+.cards li.property {
+  background: var(--property-bg);
+  border-left: 4px solid var(--property-edge);
+}
+
 .cards p {
   margin: 0;
 }
@@ -991,6 +996,34 @@ table.sheet tbody tr:nth-child(even) {
 
 table.sheet tbody tr:hover {
   background: var(--row-hover);
+}
+
+/* A row of a property (SCN-PROPERTY-COLOUR): a tint and a stripe of the property's hue, set by the app
+   as --property-hue. A faulty row keeps its own colours. */
+.property {
+  --property-bg: hsl(var(--property-hue) 70% 94%);
+  --property-bg-hover: hsl(var(--property-hue) 70% 89%);
+  --property-edge: hsl(var(--property-hue) 55% 42%);
+}
+
+@media (prefers-color-scheme: dark) {
+  .property {
+    --property-bg: hsl(var(--property-hue) 30% 16%);
+    --property-bg-hover: hsl(var(--property-hue) 30% 21%);
+    --property-edge: hsl(var(--property-hue) 55% 62%);
+  }
+}
+
+table.sheet tbody tr.property:not(.invalid) {
+  background: var(--property-bg);
+}
+
+table.sheet tbody tr.property:not(.invalid):hover {
+  background: var(--property-bg-hover);
+}
+
+table.sheet tr.property:not(.invalid) td:first-child {
+  box-shadow: inset 4px 0 0 var(--property-edge);
 }
 
 table.sheet tr.invalid,

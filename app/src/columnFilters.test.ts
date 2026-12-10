@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CHOICES, describeColumn, matchesFilter, tableWidth } from "./columnFilters";
+import { MAX_CHOICES, describeColumn, matchesFilter, periodRange, tableWidth } from "./columnFilters";
 
 // covers: SCN-LIST-COLUMNS
 describe("tableWidth", () => {
@@ -54,5 +54,27 @@ describe("column filters", () => {
   it("matches a chosen value whole and a typed text anywhere", () => {
     expect(matchesFilter("Nájemné za garáž", { kind: "value", value: "Nájemné" })).toBe(false);
     expect(matchesFilter("Nájemné za garáž", { kind: "text", text: "GARÁŽ" })).toBe(true);
+  });
+});
+
+// covers: SCN-DATE-PERIOD
+describe("date periods", () => {
+  it("counts the periods back from today, both ends included", () => {
+    expect(periodRange("today", "2026-03-04")).toEqual({ from: "2026-03-04", to: "2026-03-04" });
+    expect(periodRange("last7Days", "2026-03-04")).toEqual({ from: "2026-02-26", to: "2026-03-04" });
+    expect(periodRange("thisMonth", "2026-02-10")).toEqual({ from: "2026-02-01", to: "2026-02-28" });
+    expect(periodRange("thisAndLastMonth", "2026-03-04")).toEqual({ from: "2026-02-01", to: "2026-03-31" });
+  });
+
+  it("goes back into the previous year in January", () => {
+    expect(periodRange("last7Days", "2027-01-03")).toEqual({ from: "2026-12-28", to: "2027-01-03" });
+    expect(periodRange("thisAndLastMonth", "2027-01-15")).toEqual({ from: "2026-12-01", to: "2027-01-31" });
+  });
+
+  it("matches the dates of a period, which moves on with today, and never a text", () => {
+    const filter = { kind: "date", exact: false, from: "", to: "", period: "last7Days" } as const;
+    const cells = ["25. 2. 2026", "26.02.2026", "2026-03-04", "5. 3. 2026", "suma"];
+    expect(cells.map((cell) => matchesFilter(cell, filter, "2026-03-04"))).toEqual([false, true, true, false, false]);
+    expect(matchesFilter("26.02.2026", filter, "2026-03-05")).toBe(false);
   });
 });

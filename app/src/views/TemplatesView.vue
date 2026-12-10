@@ -40,6 +40,7 @@ import {
   saveTemplate,
   updateTemplate,
 } from "../templates/templatesData";
+import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
 
 defineProps<{ title: string }>();
 const { t } = useI18n();
@@ -82,10 +83,13 @@ function load() {
   const id = spreadsheet.value.id;
   return run(async () => {
     problem.value = null;
+    const properties = loadProperties(withToken, id);
     saved.value = await loadTemplates(withToken, id);
     items.value = await loadItems(withToken, id);
     lists.value = await loadTemplateLists(withToken, id);
     payments.value = await loadPayments(withToken, id).catch(() => ({ header: [], rows: [] }));
+    await properties;
+    rememberProperties(saved.value.templates.map((template) => template.property ?? ""));
   });
 }
 
@@ -279,7 +283,12 @@ watch(
             </tr>
           </thead>
           <tbody>
-            <tr v-for="s in ordered" :key="s.template.rowNumber" :class="{ inactive: !s.template.active }">
+            <tr
+              v-for="s in ordered"
+              :key="s.template.rowNumber"
+              :class="{ inactive: !s.template.active, property: !!s.template.property }"
+              :style="propertyStyle(s.template.property)"
+            >
               <td>
                 <strong>{{ templateTitle(s.template) }}</strong>
                 <br />

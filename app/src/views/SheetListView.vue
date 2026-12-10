@@ -4,6 +4,7 @@
 // editing, repeating ("Zopakovat") and deleting rows. A sheet without rules of its own (`sheet` null, see OtherSheetsView)
 // gets the same list without the rule check. Rows of "Pohledávky a závazky" also have "Uhrazeno"
 // (the payment goes into "Příjmy a výdaje") and "Uložit jako šablonu" (ADR-0013). Nothing is cached (ADR-0001).
+// Rows of a sheet with a property column have the property's colour (SCN-PROPERTY-COLOUR).
 import {
   type SavedTemplate,
   DEPENDENT_SHEETS,
@@ -18,6 +19,7 @@ import {
   columnNumberToLetter,
   czechDate,
   detectExtraColumns,
+  detectPropertyColumn,
   detectPaymentDateColumn,
   findColumns,
   guessPaymentMapping,
@@ -50,6 +52,7 @@ import TemplateForm from "../components/TemplateForm.vue";
 import { SheetsApiError, a1Range, deleteRow, getRangeLists, getRowFormulas, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
 import { approveDueException, loadDueExceptions } from "../dueExceptions";
 import { usePagination } from "../pagination";
+import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
 import { useStoredFilters } from "../storedFilters";
 import { useSession } from "../session";
 import { type SavedTemplates, loadItems, loadPayments, loadTemplateLists, loadTemplates, saveTemplate, updateTemplate } from "../templates/templatesData";
@@ -99,6 +102,13 @@ const itemOf = (row: Row): RecordedItem | null => {
   return result.ok ? (result.items[0] ?? null) : null;
 };
 const canPay = (row: Row) => paidColumn.value !== null && !parsePaid(row.cells[paidColumn.value]) && itemOf(row) !== null;
+
+// The property (or group of properties) a row concerns, for its colour.
+const propertyColumn = computed(() => {
+  const column = detectPropertyColumn(headerTexts.value);
+  return column !== null && column < width.value ? column : null;
+});
+const propertyOf = (row: Row) => (propertyColumn.value === null ? "" : row.cells[propertyColumn.value]!.trim());
 
 const invalidCount = computed(() => [...validation.value.values()].filter((issues) => issues.length > 0).length);
 
@@ -172,6 +182,8 @@ function load() {
     loaded.value = false;
     problem.value = null;
     validation.value = new Map();
+    // The colours of all properties, read alongside, so they do not change once the rows are shown.
+    const properties = loadProperties(withToken, id);
     let values: string[][];
     try {
       values = await withToken((accessToken) => getValues(accessToken, id, a1Range(sheetName, `A${headerRowNumber}:ZZ`)));
@@ -198,6 +210,8 @@ function load() {
     rows.value = dataRows
       .map((r, i) => ({ rowNumber: headerRowNumber + 1 + i, cells: Array.from({ length: sheetWidth }, (_, c) => String(r[c] ?? "")) }))
       .filter((r) => r.cells.slice(0, width.value).some((cell) => cell.trim() !== ""));
+    await properties;
+    rememberProperties(rows.value.map(propertyOf));
     loaded.value = true;
 
     const info = await withToken((accessToken) => getSheetInfo(accessToken, id, sheetName, headerRowNumber + 1));
@@ -582,7 +596,12 @@ watch(
             </tr>
           </thead>
           <tbody>
-            <tr v-for="row in pagination.visible.value" :key="row.rowNumber" :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0 }">
+            <tr
+              v-for="row in pagination.visible.value"
+              :key="row.rowNumber"
+              :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0, property: propertyOf(row) !== '' }"
+              :style="propertyStyle(propertyOf(row))"
+            >
               <td class="row-num">{{ row.rowNumber }}</td>
               <td v-for="c in shownColumns" :key="c" :class="{ num: numericColumns.has(c) }">{{ row.cells[c] }}</td>
               <td class="row-actions">

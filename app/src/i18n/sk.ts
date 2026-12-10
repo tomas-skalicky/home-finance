@@ -346,6 +346,12 @@ const sk: typeof cs = {
     from: "Od",
     to: "Do",
     noOption: "Žiadna hodnota nezodpovedá.",
+    period: {
+      today: "Dnes",
+      last7Days: "Posledných 7 kalendárnych dní",
+      thisMonth: "Tento kalendárny mesiac",
+      thisAndLastMonth: "Tento a predchádzajúci kalendárny mesiac",
+    },
   },
   list: {
     filter: "Hľadať",

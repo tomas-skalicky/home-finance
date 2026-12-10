@@ -31,6 +31,9 @@ npx vitest run --root test "${VITEST_ARGS[@]}"
 step "Test matrix (docs/test-matrix.md) is up to date"
 node scripts/generate-test-matrix.mjs --check
 
+step "ADR back-links (every \"Amends\" has its \"Amended by\")"
+node scripts/check-adr-links.mjs
+
 step "Web build"
 npm run build
 

@@ -18,7 +18,7 @@ Guide for Claude Code sessions in this repository. It points into `docs/` instea
 
 | What | Command |
 |---|---|
-| Everything CI runs (format check, lint, typecheck, bundle, tests, matrix check, builds, e2e, secret scan) | `npm run verify` |
+| Everything CI runs (format check, lint, typecheck, bundle, tests, matrix check, ADR back-links, builds, e2e, secret scan) | `npm run verify` |
 | Unit and Apps Script tests | `npm test` |
 | End-to-end tests (desktop and phone projects) | `npm run e2e` |
 | One e2e file | `npx playwright test -c e2e e2e/<file>.spec.ts --project=desktop` |

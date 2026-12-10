@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-08
 - **Amends:** [ADR-0001](0001-public-repository-data-only-in-google-sheets.md)
+- **Amended by:** [ADR-0024](0024-a-colour-per-property.md): a date filter may remember a period (such as this month) instead of dates
 
 ## Context
 

@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-10
 - **Amends:** [ADR-0014](0014-overdue-alert-as-a-template-flag.md) (empty "Tolerance (dny)") and [ADR-0023](0023-template-values-and-payment-form.md) (the placeholders of a template's values)
+- **Amended by:** [ADR-0026](0026-document-number-year-of-entry.md): YYYY in "Interní číslo dokladu" is the year the row arose
 
 ## Context
 

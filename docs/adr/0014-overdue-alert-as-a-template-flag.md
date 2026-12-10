@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-12-07
 - **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md) (where the definitions live, what the daily check reads), [ADR-0010](0010-tenant-emails-in-alert-definitions.md) (where the tenant's address lives), [ADR-0012](0012-rejected-alert-proposals.md) (what "Upozornění" holds, how proposals relate to templates) and [ADR-0013](0013-templates-for-recurring-items.md) (carries out its section 6)
+- **Amended by:** [ADR-0015](0015-properties-in-the-item-identity.md): which rows an alert checks and which items are proposed or rejected also depend on the properties. [ADR-0021](0021-record-columns-and-debtor-email.md): the tenant's address column is "E-mail dlužníka". [ADR-0025](0025-template-placeholders-and-no-default-grace.md): an empty "Tolerance (dny)" means 0 grace days, not 5
 
 ## Context
 

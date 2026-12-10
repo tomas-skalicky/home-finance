@@ -13,7 +13,7 @@ flowchart LR
         LS --> PD[Uhrazeno: payment into Příjmy a výdaje] & ST[Save as a template]
     end
     subgraph recurring[Opakované položky: templates]
-        OR[Ordered by next expected entry] --> ZA[Zapsat, Zapsat vše] & AU[Daily: fixed amounts]
+        OR[Ordered by next expected entry] --> ZA[Zapsat, Zapsat vybrané] & AU[Daily: fixed amounts]
     end
     subgraph tax[Daňový přehled: one year]
         TY[Pick a year] --> TP[Totals per property] & TF[Actual expenses or 30 % flat rate]
@@ -234,7 +234,7 @@ The menu opens under its button (above it near the bottom of the window) and lie
 
 Where records are deleted one by one, they can also be selected and deleted together: the rows of "Příjmy a výdaje", "Pohledávky a závazky" and "Další listy", the templates of "Opakované položky", and the items of a list in "Seznamy" (not of a list computed by formulas). The alerts have no selection: there are few of them, and deleting one only clears its flag on the template.
 
-A checkbox beside a record's number (beside its name for templates) selects it; the one in the header selects the records of the page shown, or lets them go when they are all selected. While something is selected, a bar shows "Vybráno: n" with "Smazat vybrané (n)" and "Zrušit výběr". A record a search or filter hides leaves the selection, so nothing unseen is deleted; loading the list again (also after any change) clears it, because row numbers may then name other records.
+A checkbox beside a record's number (beside its name for templates) selects it; the one in the header selects the records of the page shown, or lets them go when they are all selected. While something is selected, a bar shows "Vybráno: n" with "Smazat vybrané (n)" and "Zrušit výběr" ("Opakované položky" also "Zapsat vybrané (n)", SCN-TEMPLATE-RECORD). A record a search or filter hides leaves the selection, so nothing unseen is deleted; loading the list again (also after any change) clears it, because row numbers may then name other records.
 
 "Smazat vybrané" asks for confirmation, listing every selected record. Then, all or nothing: the owner chose the whole set, and deleting only part of it after the sheet changed underneath would be harder to understand and to undo than deleting nothing. Each list deletes in one request, so a failure cannot leave part of the selection deleted:
 
@@ -266,7 +266,7 @@ The templates are an ordinary sheet of the spreadsheet, not the app's storage or
 flowchart LR
     row[Row of Pohledávky a závazky] -->|Uložit jako šablonu| tpl[(Opakované položky)]
     add[Přidat šablonu] --> tpl
-    tpl -->|Zapsat, Zapsat vše za tento měsíc| item[New receivable or liability]
+    tpl -->|Zapsat, Zapsat vybrané| item[New receivable or liability]
     tpl -->|daily ~06:00, Pevná částka| item
     item -->|Uhrazeno, when the money arrives| pay[Row of Příjmy a výdaje + paid column filled]
 ```
@@ -386,7 +386,7 @@ Dates are written as if typed, as "10.05.2026" (DD.MM.YYYY), so the sheet stores
 
 The new row gets the dependent dropdowns, as an added row does. The sheet is read again first, and a period recorded meanwhile is skipped ("Nic nezapsáno: …").
 
-"Zapsat vše za tento měsíc (n)" does this for every active template due this month whose period has no row. Templates without an amount are skipped unless one was typed next to them, and the page names them. Code: [`itemRowValues`](../packages/rules/src/templates.ts), [`templates/templatesData.ts`](../app/src/templates/templatesData.ts).
+"Zapsat vybrané (n)" in the selection bar (SCN-BULK-DELETE) does this for every selected template, n being the selected active ones: switched-off templates cannot be recorded, as their menu has no "Zapsat". Each gets its next period without a row, whichever month it falls in: the owner chose the templates, so the page does not guess which ones are due. Templates without an amount are skipped unless one was typed next to them, and the page names them ("Bez částky, nezapsáno: …"). It asks no confirmation, as "Zapsat" does not: a wrong row is deleted like any other. Recording loads the list again, which clears the selection. Code: [`itemRowValues`](../packages/rules/src/templates.ts), [`templates/templatesData.ts`](../app/src/templates/templatesData.ts).
 
 ### SCN-TEMPLATE-PAID: Mark a receivable or liability as paid
 

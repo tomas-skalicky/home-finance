@@ -93,7 +93,7 @@ const sk: typeof cs = {
     saveAsTemplate: "Uložiť ako šablónu",
     record: "Zapísať",
     recordFor: "Zapísať {counterparty} za {period}",
-    recordAll: "Zapísať všetko za tento mesiac ({n})",
+    recordSelected: "Zapísať vybrané ({n})",
     recorded: "Nič nezapísané. | Zapísaná {n} položka: | Zapísané {n} položky: | Zapísaných {n} položiek:",
     recordedOne: "{counterparty} ({type}) za {period}",
     row: "riadok {row}",

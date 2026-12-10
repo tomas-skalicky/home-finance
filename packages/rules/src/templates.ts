@@ -623,12 +623,6 @@ export function orderTemplates<T extends Template>(templates: readonly T[], item
   return [...active, ...schedules.filter((s) => !s.template.active).sort(byName)];
 }
 
-// "Zapsat vše za tento měsíc": the active templates due this month whose period has no row yet.
-// Templates without an amount are returned too: the app asks for their amount.
-export function dueThisMonth<T extends Template>(templates: readonly T[], items: readonly RecordedItem[], today: IsoDate): TemplateSchedule<T>[] {
-  return orderTemplates(templates, items, today).filter((s) => s.template.active && !s.currentRecorded && monthIndex(s.next.dueDate) === monthIndex(today));
-}
-
 // The daily Apps Script job: occurrences of active fixed-amount templates that have no row yet and
 // whose expected entry date has come, from the current period on (a period entered ahead, e.g.
 // invoiced a month early, included). Each comes with its template.

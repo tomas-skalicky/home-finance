@@ -91,7 +91,7 @@ export default {
     saveAsTemplate: "Uložit jako šablonu",
     record: "Zapsat",
     recordFor: "Zapsat {counterparty} za {period}",
-    recordAll: "Zapsat vše za tento měsíc ({n})",
+    recordSelected: "Zapsat vybrané ({n})",
     recorded: "Nic nezapsáno. | Zapsána {n} položka: | Zapsány {n} položky: | Zapsáno {n} položek:",
     recordedOne: "{counterparty} ({type}) za {period}",
     row: "řádek {row}",

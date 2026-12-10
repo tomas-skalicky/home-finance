@@ -1,18 +1,17 @@
 <script setup lang="ts">
 // "Opakované položky" (SCN-TEMPLATE-ORDER): the templates of recurring receivables and liabilities, ordered by
 // how likely each is to be entered next (orderTemplates), with "Zapsat" per template and "Zapsat
-// vše za tento měsíc". Templates are made with "Uložit jako šablonu" on a row of "Pohledávky a
+// vybrané" for the selected ones. Templates are made with "Uložit jako šablonu" on a row of "Pohledávky a
 // závazky", or added here. A receivable's template may carry its overdue alert (SCN-ALERT-TEMPLATE), shown
 // here and edited in the form or on the "Upozornění" page. Nothing is cached (ADR-0001). The
 // operations on a template are in its menu (SCN-ROW-MENU); selected templates can be deleted at
-// once (SCN-BULK-DELETE).
+// once (SCN-BULK-DELETE) or recorded at once (SCN-TEMPLATE-RECORD).
 import {
   PERIODS,
   type SavedTemplate,
   type Template,
   type TemplateSchedule,
   czechDate,
-  dueThisMonth,
   isAlertable,
   isRecorded,
   itemLabel,
@@ -84,10 +83,11 @@ const edited = computed(() => {
 const today = () => parseDate(new Date())!;
 const recorded = computed(() => (items.value && "items" in items.value ? items.value.items : []));
 const ordered = computed(() => orderTemplates(saved.value?.templates ?? [], recorded.value, today()));
-const thisMonth = computed(() => dueThisMonth(saved.value?.templates ?? [], recorded.value, today()));
 // Every template is shown, so the page is the whole list.
 const shownRows = computed(() => ordered.value.map((s) => s.template.rowNumber));
 const selection = useSelection(shownRows, shownRows);
+// The selected templates "Zapsat vybrané" writes: switched-off ones cannot be recorded, as in their menu.
+const selectedActive = computed(() => ordered.value.filter((s) => s.template.active && selection.isSelected(s.template.rowNumber)));
 
 function load() {
   if (!ready.value || !spreadsheet.value) return;
@@ -158,10 +158,11 @@ function recordOne(schedule: TemplateSchedule<SavedTemplate>) {
   record([schedule]);
 }
 
-// "Zapsat vše za tento měsíc": every template due this month with an amount; the others are named.
-function recordAll() {
-  const withAmount = thisMonth.value.filter((s) => amountOf(s.template) !== null);
-  const without = thisMonth.value.filter((s) => amountOf(s.template) === null);
+// "Zapsat vybrané": the next unrecorded period of every selected active template with an amount, as
+// "Zapsat" would write it; those without an amount are named.
+function recordSelected() {
+  const withAmount = selectedActive.value.filter((s) => amountOf(s.template) !== null);
+  const without = selectedActive.value.filter((s) => amountOf(s.template) === null);
   record(withAmount, without.length > 0 ? t("templates.skippedNoAmount", { names: without.map((s) => s.template.counterparty).join(", ") }) : null);
 }
 
@@ -257,9 +258,6 @@ watch(
     <p class="hint">{{ t("templates.intro") }}</p>
     <div class="toolbar">
       <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>
-      <button type="button" class="primary" :disabled="busy || !saved || thisMonth.length === 0" @click="recordAll">
-        {{ t("templates.recordAll", { n: thisMonth.length }) }}
-      </button>
       <button type="button" :disabled="busy || !saved || saved.missingHeaders.length > 0" @click="(closeForms(), (adding = true))">
         {{ t("templates.add") }}
       </button>
@@ -320,7 +318,11 @@ watch(
         {{ t("templates.missingHeaders", { headers: saved.missingHeaders.join(", ") }) }}
       </p>
       <p v-else-if="ordered.length === 0" class="hint">{{ t("templates.none") }}</p>
-      <SelectionBar :count="selection.count.value" :busy="busy" @delete="startBulkDelete" @clear="selection.clear()" />
+      <SelectionBar :count="selection.count.value" :busy="busy" @delete="startBulkDelete" @clear="selection.clear()">
+        <button type="button" class="primary" :disabled="busy || selectedActive.length === 0" @click="recordSelected">
+          {{ t("templates.recordSelected", { n: selectedActive.length }) }}
+        </button>
+      </SelectionBar>
       <div v-if="saved.exists && saved.missingHeaders.length === 0 && ordered.length > 0" class="table-wrap">
         <table class="sheet templates">
           <thead>

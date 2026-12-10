@@ -52,6 +52,7 @@ const field = (page: Page, form: string, label: string) =>
     .locator("select, input");
 const sheetRow = (page: Page, rowNumber: number) =>
   page.locator("table.sheet tbody tr").filter({ has: page.locator("td:first-child", { hasText: new RegExp(`^${rowNumber}$`) }) });
+const selectionBar = (page: Page) => page.getByRole("region", { name: "Výběr" });
 const templateRows = (page: Page) => page.locator("table.templates tbody tr");
 const templateRow = (page: Page, counterparty: string) => templateRows(page).filter({ has: page.locator("strong", { hasText: counterparty }) });
 
@@ -235,12 +236,16 @@ test("lists templates by the next expected entry and records them", async ({ pag
   ]);
   await expect(templateRow(page, "Nájemce B (demo)")).toContainText("zapsáno za toto období");
 
-  // Energy has no amount: "Zapsat vše" writes the rest and names it.
+  // Energy has no amount: "Zapsat vybrané" writes the other selected templates and names it.
   await rowAction(templateRow(page, "Energie Demo s.r.o."), "Zapsat Energie Demo s.r.o. za 2026-05");
   await expect(page.getByRole("alert")).toHaveText("Zadejte částku pro Energie Demo s.r.o..");
-  await page.getByRole("button", { name: "Zapsat vše za tento měsíc (3)" }).click();
+  for (const name of ["Energie Demo s.r.o. || Krátkodobý", "Nájemce C (demo) || Krátkodobá", "Nájemce A (demo) || Krátkodobá"])
+    await page.getByRole("checkbox", { name: `Vybrat šablonu ${name}` }).check();
+  await selectionBar(page).getByRole("button", { name: "Zapsat vybrané (3)" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Zapsány 2 položky:" })).toBeVisible();
   await expect(page.getByRole("alert")).toHaveText("Bez částky, nezapsáno: Energie Demo s.r.o.. Doplňte částku a klikněte na „Zapsat“.");
+  // The list was loaded again, so the selection is gone.
+  await expect(selectionBar(page)).toHaveCount(0);
   expect(sheets.row(demoId, "Pohledávky a závazky", 20).slice(3, 7)).toEqual(["Nájemce C (demo)", "Krátkodobá", 9000, dateSerial("2026-05-05")]);
   expect(sheets.row(demoId, "Pohledávky a závazky", 21).slice(3, 7)).toEqual(["Nájemce A (demo)", "Krátkodobá", 15000, dateSerial("2026-05-15")]);
 
@@ -256,7 +261,25 @@ test("lists templates by the next expected entry and records them", async ({ pag
     1950,
     dateSerial("2026-05-10"),
   ]);
-  await expect(page.getByRole("button", { name: "Zapsat vše za tento měsíc (0)" })).toBeDisabled();
+
+  // A selected template already recorded this month gets its next period.
+  await page.getByRole("checkbox", { name: "Vybrat šablonu Nájemce B (demo) || Krátkodobá" }).check();
+  await selectionBar(page).getByRole("button", { name: "Zapsat vybrané (1)" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Zapsána 1 položka: Nájemce B (demo) (Nájemné) za 2026-06 (řádek 23)" })).toBeVisible();
+  expect(sheets.row(demoId, "Pohledávky a závazky", 23).slice(3, 7)).toEqual(["Nájemce B (demo)", "Krátkodobá", 12000, dateSerial("2026-06-10")]);
+});
+
+// covers: SCN-TEMPLATE-RECORD
+test("does not count switched-off templates in Zapsat vybrané", async ({ page, app, sheets, demoId }) => {
+  const off = rentTemplate("Nájemce D (demo)", 8000, 20);
+  off[0] = "ne";
+  sheets.addSheet(demoId, "Opakované položky", [TEMPLATES_HEADER, rentTemplate("Nájemce A (demo)", 15000, 15), off]);
+  await open(page, app, "Opakované položky");
+  await page.getByRole("checkbox", { name: "Vybrat všechny šablony" }).check();
+  await expect(selectionBar(page)).toContainText("Vybráno: 2");
+  await expect(selectionBar(page).getByRole("button", { name: "Zapsat vybrané (1)" })).toBeEnabled();
+  await page.getByRole("checkbox", { name: "Vybrat šablonu Nájemce A (demo) || Krátkodobá" }).uncheck();
+  await expect(selectionBar(page).getByRole("button", { name: "Zapsat vybrané (0)" })).toBeDisabled();
 });
 
 // covers: SCN-TEMPLATE-SAVE, SCN-TEMPLATE-ORDER
@@ -345,7 +368,7 @@ test("chooses the item, due day and tax category from select boxes", async ({ pa
 test("explains how to make the first template", async ({ page, app }) => {
   await open(page, app, "Opakované položky");
   await expect(page.getByText("Zatím žádné šablony.", { exact: false })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Zapsat vše za tento měsíc/ })).toBeDisabled();
+  await expect(page.getByRole("button", { name: /Zapsat vybrané/ })).toHaveCount(0);
 });
 
 // covers: SCN-TEMPLATE-PAID

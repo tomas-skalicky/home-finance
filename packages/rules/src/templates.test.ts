@@ -5,7 +5,6 @@ import {
   TEMPLATE_HEADER_ROW,
   detectEntryDateColumn,
   dueForAutoRecording,
-  dueThisMonth,
   guessPaymentMapping,
   itemRowValues,
   orderTemplates,
@@ -232,17 +231,6 @@ describe("when an item is expected next", () => {
     ]);
     // A row without a due date counts by the date it arose.
     expect(scheduleOf(template(), [item({ dueDate: null, entryDate: "2026-12-01" })], "2026-12-12").currentRecorded).toBe(true);
-  });
-
-  // covers: SCN-TEMPLATE-RECORD
-  it("lists what to record this month: active, due this month, not recorded", () => {
-    const a = template({ counterparty: "Nájemce A" });
-    const b = template({ counterparty: "Nájemce B" });
-    const energy = template({ itemType: "Závazek", itemSubtype: "Energie", counterparty: "Energie s.r.o.", amount: null, fixedAmount: false });
-    const yearly = template({ counterparty: "Pojišťovna", itemType: "Závazek", itemSubtype: "Pojištění", period: "yearly", dueMonth: 3 });
-    const off = template({ counterparty: "Nájemce D", active: false });
-    const items = [item({ counterparty: "Nájemce B", dueDate: "2026-12-15" })];
-    expect(dueThisMonth([a, b, energy, yearly, off], items, "2026-12-07").map((s) => s.template.counterparty)).toEqual(["Energie s.r.o.", "Nájemce A"]);
   });
 
   // covers: SCN-TEMPLATE-AUTO

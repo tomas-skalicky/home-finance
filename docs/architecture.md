@@ -99,7 +99,7 @@ flowchart LR
 
 ## Pages and sheets
 
-Every sheet of the spreadsheet can be read, added to, edited and deleted from in the app; each list shows the last page of 10 rows first, with 10, 20, 50 or 100 rows per page. The operations on a record are in a menu at its end, and selected records can be deleted at once ([ADR-0026](adr/0026-row-menu-and-deleting-selected-records.md)).
+Every sheet of the spreadsheet can be read, added to, edited and deleted from in the app; each list shows the last page of 10 rows first, with 10, 20, 50 or 100 rows per page. The operations on a record are in a menu at its end, and selected records can be deleted at once ([ADR-0027](adr/0027-row-menu-and-deleting-selected-records.md)).
 
 | Page | Sheet | How it is edited |
 |---|---|---|
@@ -144,5 +144,5 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Tax overview: income and expense amounts in their own column groups | [0017](adr/0017-tax-overview-split-amount-columns.md) |
 | Tax overview: depreciation from "Zásoby a majetek", both sheets counted | [0018](adr/0018-tax-overview-depreciation-from-assets.md) |
 | Tax overview: group labels in any row above the header | [0019](adr/0019-tax-overview-group-labels-in-any-row-above-the-header.md) |
-| A record's operations in a menu; selected records deleted at once, all or nothing | [0026](adr/0026-row-menu-and-deleting-selected-records.md) |
+| A record's operations in a menu; selected records deleted at once, all or nothing | [0027](adr/0027-row-menu-and-deleting-selected-records.md) |
 | Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

@@ -1226,8 +1226,8 @@ var HomeFinanceRules = (() => {
     const index = monthIndex(dueDate) + (dueIn === "previous" ? 1 : 0);
     return text.replace(YEAR, String(Math.floor(index / 12))).replace(MONTH, String(index % 12 + 1).padStart(2, "0"));
   }
-  function nextDocumentNumber(pattern, used, dueDate) {
-    const text = pattern.replace(YEAR, String(parts(dueDate).year));
+  function nextDocumentNumber(pattern, used, entryDate) {
+    const text = pattern.replace(YEAR, String(parts(entryDate).year));
     const run = /N{2,}(?!.*N{2,})/.exec(text);
     if (!run) return text;
     const before = text.slice(0, run.index);
@@ -1251,7 +1251,7 @@ var HomeFinanceRules = (() => {
     const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
     if (property !== null) values[property] = t.property;
     if (extra.amount !== null && amount !== null) values[extra.amount] = amount;
-    const documentNumber = t.documentNumber ? nextDocumentNumber(t.documentNumber, used, occurrence.dueDate) : "";
+    const documentNumber = t.documentNumber ? nextDocumentNumber(t.documentNumber, used, occurrence.entryDate) : "";
     const texts = { documentNumber, issuer: t.issuer, externalNumber: t.externalNumber, variableSymbol: t.variableSymbol };
     for (const key of ITEM_TEXT_KEYS) {
       const index = findOptionalColumn(headerRow, TEMPLATES.extraHeaders[key]);

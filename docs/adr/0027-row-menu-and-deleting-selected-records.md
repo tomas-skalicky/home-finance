@@ -1,4 +1,4 @@
-# ADR-0026: A record's operations in a menu; selected records deleted at once, all or nothing
+# ADR-0027: A record's operations in a menu; selected records deleted at once, all or nothing
 
 - **Status:** Accepted
 - **Date:** 2026-12-10

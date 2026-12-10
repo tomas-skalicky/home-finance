@@ -144,7 +144,7 @@ export default {
     },
     form: {
       nameHint: "Prázdný: ukáže se odběratel / dodavatel a druh.",
-      documentNumberHint: "Např. CIO-SPR-YYYY-NNN: YYYY je rok splatnosti, NNN další neobsazené číslo.",
+      documentNumberHint: "Např. CIO-SPR-YYYY-NNN: YYYY je rok vzniku, NNN další neobsazené číslo.",
       noteHint: "YYYY a MM se při zápisu nahradí rokem a měsícem, za který se platí.",
       title: "Nová šablona",
       editTitle: "Úprava šablony: {counterparty}",

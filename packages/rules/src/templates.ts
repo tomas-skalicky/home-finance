@@ -663,10 +663,11 @@ export function fillPlaceholders(text: string, dueDate: IsoDate, dueIn: DueIn = 
   return text.replace(YEAR, String(Math.floor(index / 12))).replace(MONTH, String((index % 12) + 1).padStart(2, "0"));
 }
 
-// A document number from a pattern such as "CIO-SPR-YYYY-NNN": YYYY (or the older RRRR) is the year of
-// the due date, the N's the highest number used with the same rest plus one.
-export function nextDocumentNumber(pattern: string, used: readonly string[], dueDate: IsoDate): string {
-  const text = pattern.replace(YEAR, String(parts(dueDate).year));
+// A document number from a pattern such as "CIO-SPR-YYYY-NNN": YYYY (or the older RRRR) is the year
+// of `entryDate`, the date the row arose (ADR-0026), the N's the highest number used with the same
+// rest plus one.
+export function nextDocumentNumber(pattern: string, used: readonly string[], entryDate: IsoDate): string {
+  const text = pattern.replace(YEAR, String(parts(entryDate).year));
   const run = /N{2,}(?!.*N{2,})/.exec(text);
   if (!run) return text;
   const before = text.slice(0, run.index);
@@ -708,7 +709,7 @@ export function itemRowValues(
   const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
   if (property !== null) values[property] = t.property;
   if (extra.amount !== null && amount !== null) values[extra.amount] = amount;
-  const documentNumber = t.documentNumber ? nextDocumentNumber(t.documentNumber, used, occurrence.dueDate) : "";
+  const documentNumber = t.documentNumber ? nextDocumentNumber(t.documentNumber, used, occurrence.entryDate) : "";
   const texts = { documentNumber, issuer: t.issuer, externalNumber: t.externalNumber, variableSymbol: t.variableSymbol };
   for (const key of ITEM_TEXT_KEYS) {
     const index = findOptionalColumn(headerRow, TEMPLATES.extraHeaders[key]);

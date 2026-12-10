@@ -2,7 +2,7 @@
 // "Daňový přehled" (SCN-TAX-OVERVIEW, ADR-0016): the rows of "Příjmy a výdaje" summed for one year,
 // per property and per tax category, and the actual expenses compared with the 30 % flat rate for
 // rental income (SCN-TAX-FLAT-RATE). Depreciation on "Zásoby a majetek" counts too, when the sheet and
-// its columns are there (SCN-TAX-DEPRECIATION, ADR-0018). Read only, read fresh each time (ADR-0001);
+// its columns are there (SCN-TAX-DEPRECIATION). Read only, read fresh each time (ADR-0001);
 // the sums are in @home-finance/rules.
 import {
   ASSETS,
@@ -52,7 +52,7 @@ function load() {
   void run(async () => {
     const { sheetName, headerRowNumber } = INCOME_EXPENSES;
     // From row 1: the labels "Příjem" and "Výdaj" in a row above the header tell the split amount
-    // columns apart (ADR-0019).
+    // columns apart (SCN-TAX-OVERVIEW).
     const { values } = await withToken((accessToken) => getRawValues(accessToken, id, a1Range(sheetName, "A1:ZZ")));
     const above = values.slice(0, headerRowNumber - 1);
     const header = values[headerRowNumber - 1] ?? [];

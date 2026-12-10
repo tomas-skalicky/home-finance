@@ -1,5 +1,6 @@
-// ESLint configuration for the whole repository (ADR-0011). Formatting is Prettier's job:
-// eslint-config-prettier, last in the list, switches off every rule that would fight it.
+// ESLint configuration for the whole repository (docs/workflows.md, Formatting and lint). Formatting
+// is Prettier's job: eslint-config-prettier, last in the list, switches off every rule that would
+// fight it.
 import { readdirSync, readFileSync } from "node:fs";
 import js from "@eslint/js";
 import prettier from "eslint-config-prettier";

@@ -7,9 +7,9 @@ test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date("2026-04-25T10:00:00+02:00"));
 });
 
-// "Opakované položky" before ADR-0015, without the property column; as #25 made it, also without
-// the alert columns.
-// Without the columns of ADR-0023 either ("Interní číslo dokladu" and the others).
+// "Opakované položky" before properties were part of an item, without the property column; as #25
+// made it, also without the alert columns.
+// Without the columns of SCN-TEMPLATE-VALUES either ("Interní číslo dokladu" and the others).
 const EXTRA = [
   "Den splatnosti je dnem",
   "Interní číslo dokladu",

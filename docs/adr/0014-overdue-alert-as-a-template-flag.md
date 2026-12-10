@@ -2,8 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md) (where the definitions live, what the daily check reads), [ADR-0010](0010-tenant-emails-in-alert-definitions.md) (where the tenant's address lives), [ADR-0012](0012-rejected-alert-proposals.md) (what "Upozornění" holds, how proposals relate to templates) and [ADR-0013](0013-templates-for-recurring-items.md) (carries out its section 6)
-- **Amended by:** [ADR-0015](0015-properties-in-the-item-identity.md): which rows an alert checks and which items are proposed or rejected also depend on the properties. [ADR-0021](0021-record-columns-and-debtor-email.md): the tenant's address column is "E-mail dlužníka". [ADR-0025](0025-template-placeholders-and-no-default-grace.md): an empty "Tolerance (dny)" means 0 grace days, not 5
+- **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md) (where the definitions live, what the daily check reads), ADR-0010 (removed; where the tenant's address lives), ADR-0012 (removed; what "Upozornění" holds, how proposals relate to templates) and [ADR-0013](0013-templates-for-recurring-items.md) (carries out its section 6)
 
 ## Context
 
@@ -11,11 +10,11 @@
 
 What has to carry over:
 
-- the alert's own values: on or off, the grace days, the tenant's e-mail address ([ADR-0010](0010-tenant-emails-in-alert-definitions.md)) and the period alerted last;
-- the proposals of the "Upozornění" page ([ADR-0006](0006-overdue-receivable-alerts.md)) and the rejected ones ([ADR-0012](0012-rejected-alert-proposals.md)), which never come back;
+- the alert's own values: on or off, the grace days, the tenant's e-mail address ([ADR-0010](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0010-tenant-emails-in-alert-definitions.md)) and the period alerted last;
+- the proposals of the "Upozornění" page ([ADR-0006](0006-overdue-receivable-alerts.md)) and the rejected ones ([ADR-0012](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0012-rejected-alert-proposals.md)), which never come back;
 - existing spreadsheets, whose "Upozornění" already holds approved definitions and rejected proposals. The daily check must not silently stop alerting them.
 
-Liabilities ("Závazek") are money the owner owes. They must never cause an overdue alert ([ADR-0010](0010-tenant-emails-in-alert-definitions.md) point 6), although they now share the templates sheet with receivables.
+Liabilities ("Závazek") are money the owner owes. They must never cause an overdue alert ([ADR-0010](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0010-tenant-emails-in-alert-definitions.md) point 6), although they now share the templates sheet with receivables.
 
 ## Decision
 
@@ -40,7 +39,7 @@ An alert is checked when the template is a "Pohledávka", "Aktivní" is "ano" an
 
 ### 3. "Upozornění" keeps only the rejected proposals
 
-The sheet "Upozornění" holds only rejected proposals: rows with "Stav" "zamítnuto", in the format of [ADR-0012](0012-rejected-alert-proposals.md). A rejection is about an item that may have no template at all (a series the analysis found, or a "starting point" from one receivable), so it cannot live on a template without creating templates the owner never asked for. The sheet is created when the first proposal is rejected. Rows without "Stav" "zamítnuto" are definitions from before this change, waiting for the migration (point 5).
+The sheet "Upozornění" holds only rejected proposals: rows with "Stav" "zamítnuto", in the format of [ADR-0012](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0012-rejected-alert-proposals.md). A rejection is about an item that may have no template at all (a series the analysis found, or a "starting point" from one receivable), so it cannot live on a template without creating templates the owner never asked for. The sheet is created when the first proposal is rejected. Rows without "Stav" "zamítnuto" are definitions from before this change, waiting for the migration (point 5).
 
 ### 4. Proposals and templates
 
@@ -55,11 +54,11 @@ An item is a tenant and a receivable type, as before. Its state:
 Pending proposals come from two sources:
 
 - **A receivable template without a decision** ("Upozornit" empty, template active): its own values, marked "šablona". The owner described the item already, so it is pre-selected.
-- **The analysis of "Pohledávky a závazky"** ([ADR-0006](0006-overdue-receivable-alerts.md), [ADR-0010](0010-tenant-emails-in-alert-definitions.md)) for items without any template: recurring series, and starting points for tenants without anything else.
+- **The analysis of "Pohledávky a závazky"** ([ADR-0006](0006-overdue-receivable-alerts.md), [ADR-0010](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0010-tenant-emails-in-alert-definitions.md)) for items without any template: recurring series, and starting points for tenants without anything else.
 
 Confirming a proposal ("Uložit vybrané", or the form) **flags the item's template**: it writes "Upozornit" "ano", the address, the grace days and the values edited in the proposal. Without a template it **creates one** from the proposal: "Pohledávka", the tenant and type, the kind of the item's latest receivable, the amount, repetition and due day, the payment side guessed as for "Uložit jako šablonu" ("Příjem", the first tax category whose list holds the type), and **"Pevná částka" "ne"**, so confirming an alert never makes the daily job start writing rows. The owner can tick it on the templates page.
 
-On the alerts page, "Vypnout" / "Zapnout" sets "Upozornit" "ne" / "ano". "Smazat" there clears "Upozornit" and leaves the template: the recurring item is still recorded, and the item is proposed again. Deleting the template on the templates page removes its alert too. "Zamítnout" and "Obnovit" work as in [ADR-0012](0012-rejected-alert-proposals.md). The form refuses an item that already has an alert decision, or is rejected.
+On the alerts page, "Vypnout" / "Zapnout" sets "Upozornit" "ne" / "ano". "Smazat" there clears "Upozornit" and leaves the template: the recurring item is still recorded, and the item is proposed again. Deleting the template on the templates page removes its alert too. "Zamítnout" and "Obnovit" work as in [ADR-0012](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0012-rejected-alert-proposals.md). The form refuses an item that already has an alert decision, or is rejected.
 
 ### 5. Migration: "Převést do šablon"
 
@@ -75,7 +74,7 @@ The spreadsheet's version history can undo it. Nothing else changes in "Upozorn�
 
 `checkOverdueReceivables` reads "Opakované položky" and checks every alerted template (point 2), as before ([ADR-0006](0006-overdue-receivable-alerts.md)). It writes the alerted period, as text, into the template's "Upozorněno za období".
 
-While "Upozornění" still holds definitions to migrate, it **tells the owner instead of checking them**: "V listu „Upozornění“ jsou upozornění, která ještě nejsou převedená do šablon …". That is the rule of [ADR-0010](0010-tenant-emails-in-alert-definitions.md): a missing piece is reported, not skipped silently. Templates that are migrated already are checked meanwhile. A sheet "Opakované položky" with some alert columns but not all is reported the same way; one with none has nothing to check.
+While "Upozornění" still holds definitions to migrate, it **tells the owner instead of checking them**: "V listu „Upozornění“ jsou upozornění, která ještě nejsou převedená do šablon …". That is the rule of [ADR-0010](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0010-tenant-emails-in-alert-definitions.md): a missing piece is reported, not skipped silently. Templates that are migrated already are checked meanwhile. A sheet "Opakované položky" with some alert columns but not all is reported the same way; one with none has nothing to check.
 
 ## Migration of an existing spreadsheet
 

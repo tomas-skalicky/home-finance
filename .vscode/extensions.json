@@ -1,4 +1,4 @@
 {
-  // Recommended when the repository is opened in VS Code (ADR-0011).
+  // Recommended when the repository is opened in VS Code (docs/workflows.md, Formatting and lint).
   "recommendations": ["Vue.volar", "dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "EditorConfig.EditorConfig"]
 }

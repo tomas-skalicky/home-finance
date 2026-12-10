@@ -3,8 +3,8 @@
 // receivable in "Opakované položky" (ADR-0014). The page proposes alerts: for receivable templates
 // without a decision, and from the owner's receivables in "Pohledávky a závazky" (never from
 // liabilities) for items without a template. Confirming one flags the item's template, or creates
-// one. The saved alerts can be edited (including the tenant's e-mail address, ADR-0010), switched
-// off, or deleted (the template stays). Rejected proposals are kept in "Upozornění" (ADR-0012) and
+// one. The saved alerts can be edited (including the tenant's e-mail address), switched
+// off, or deleted (the template stays). Rejected proposals are kept in "Upozornění" (SCN-ALERT-REJECT) and
 // can be restored. Definitions left in "Upozornění" from before are moved onto templates with
 // "Převést do šablon". It shows what the daily Apps Script job would do today for each saved alert.
 import {
@@ -137,7 +137,7 @@ function remove(template: SavedTemplate) {
   manage(() => setAlertFlag(withToken, id, templates.value.header, template, "undecided"), t("alerts.deleted", { tenant: template.counterparty }));
 }
 
-// Dismisses a proposal: stored in "Upozornění" as rejected, so it is not proposed again (ADR-0012).
+// Dismisses a proposal: stored in "Upozornění" as rejected, so it is not proposed again (SCN-ALERT-REJECT).
 function reject(item: Editable) {
   const id = spreadsheet.value!.id;
   const header = saved.value.exists ? saved.value.header : null;
@@ -312,7 +312,7 @@ function toDefinition(item: Editable): AlertDefinition | null {
   return result.ok ? result.definition : null;
 }
 
-// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail dlužníka", ADR-0010), so its
+// Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail dlužníka"), so its
 // rejected proposals and definitions can be read.
 function fixHeaders() {
   if (!spreadsheet.value) return;

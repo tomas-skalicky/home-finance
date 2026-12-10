@@ -1,5 +1,5 @@
 // The colour of a property, or of a group of properties, in every list (SCN-PROPERTY-COLOUR,
-// ADR-0024). A property's text ("Byt A", or a group such as "Byt A, Byt B") gets a hue of its own:
+// SCN-PROPERTY-COLOUR). A property's text ("Byt A", or a group such as "Byt A, Byt B") gets a hue of its own:
 // each text prefers a hue derived from the text and takes the next free one when an earlier text
 // (by name) has it, so no two texts share a colour while there are no more texts than hues. The
 // texts are those of "Příjmy a výdaje" and "Pohledávky a závazky", read once per spreadsheet, and

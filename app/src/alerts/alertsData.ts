@@ -1,6 +1,6 @@
 // Loads and writes what the alerts view needs. The alert is a flag on the template of a recurring
 // receivable (ADR-0014), written through templatesData. The old sheet "Upozornění" holds the
-// rejected proposals (ADR-0012) and, until "Převést do šablon", the definitions from before. All
+// rejected proposals (SCN-ALERT-REJECT) and, until "Převést do šablon", the definitions from before. All
 // parsing and decisions are in @home-finance/rules.
 import {
   ALERTS,
@@ -62,7 +62,7 @@ export type SavedDefinitions = {
   // The definitions from before ADR-0014, waiting for "Převést do šablon"; the daily check reports
   // them instead of checking them.
   definitions: (AlertDefinition & { rowNumber: number })[];
-  // The proposals the owner rejected ("Stav" = "zamítnuto", ADR-0012).
+  // The proposals the owner rejected ("Stav" = "zamítnuto", SCN-ALERT-REJECT).
   rejected: RejectedProposal[];
   missingHeaders: string[];
   header: string[];
@@ -94,7 +94,7 @@ export async function loadTenants(withToken: Call, spreadsheetId: string): Promi
 }
 
 // Adds missing headers at the end of the header row of "Upozornění", e.g. "E-mail dlužníka" in a
-// sheet made before ADR-0010. Existing columns stay where they are; columns are found by header.
+// sheet made before the column existed. Existing columns stay where they are; columns are found by header.
 // Returns the new header row.
 export async function addMissingHeaders(withToken: Call, spreadsheetId: string, header: string[], missing: string[]): Promise<string[]> {
   let width = header.length;
@@ -122,10 +122,10 @@ async function createAlertsSheet(withToken: Call, spreadsheetId: string): Promis
   return ALERT_HEADER_ROW;
 }
 
-// Records a rejected proposal as a row of "Upozornění" with "Stav" = "zamítnuto" (ADR-0012), so it
+// Records a rejected proposal as a row of "Upozornění" with "Stav" = "zamítnuto" (SCN-ALERT-REJECT), so it
 // is not proposed again on any device. Creates the sheet if needed (`header` null), and adds the
 // optional columns "Stav" and, for a proposal with properties, "Týkající se těchto nemovitostí"
-// (ADR-0015) at the end of an older sheet's header row.
+// (SCN-ITEM-IDENTITY) at the end of an older sheet's header row.
 export async function rejectProposal(withToken: Call, spreadsheetId: string, header: string[] | null, proposal: AlertDefinition) {
   let columns = header ?? (await createAlertsSheet(withToken, spreadsheetId));
   const missing = [

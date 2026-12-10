@@ -320,7 +320,7 @@ var HomeFinanceRules = (() => {
       counterparty: "Odběratel / Dodavatel",
       itemKind: "Druh pohledávky / závazku"
     },
-    // Optional: the properties the item concerns. Part of the item's identity (ADR-0015), so a tenant
+    // Optional: the properties the item concerns. Part of the item's identity (SCN-ITEM-IDENTITY), so a tenant
     // of two flats has two recurring rents. A sheet without the column has no property on any row.
     optionalHeaders: {
       property: "Týkající se těchto nemovitostí"
@@ -376,7 +376,7 @@ var HomeFinanceRules = (() => {
     headers: {
       active: "Aktivní",
       counterparty: "Odběratel",
-      // The tenant's address for the reminder draft (ADR-0010). May be empty: then no draft is made.
+      // The tenant's address for the reminder draft (SCN-OVERDUE-NOTIFY). May be empty: then no draft is made.
       tenantEmail: "E-mail dlužníka",
       itemSubtype: "Typ pohledávky",
       amount: "Částka",
@@ -387,11 +387,11 @@ var HomeFinanceRules = (() => {
       lastAlertedPeriod: "Upozorněno za období",
       note: "Poznámka"
     },
-    // Optional columns (ADR-0012): a sheet without them still works. "Stav" marks a dismissed
+    // Optional columns (SCN-ALERT-REJECT): a sheet without them still works. "Stav" marks a dismissed
     // proposal ("zamítnuto"); empty means a definition the owner approved.
     optionalHeaders: {
       state: "Stav",
-      // The properties the item concerns (ADR-0015); part of the item's identity.
+      // The properties the item concerns (SCN-ITEM-IDENTITY); part of the item's identity.
       property: PROPERTY_HEADER
     }
   };
@@ -848,12 +848,12 @@ var HomeFinanceRules = (() => {
       transactionType: "Popis transakce",
       note: "Poznámka"
     },
-    // Optional: the properties the item concerns (ADR-0015), part of the item's identity. A sheet
+    // Optional: the properties the item concerns (SCN-ITEM-IDENTITY), part of the item's identity. A sheet
     // made before it gets the column at the end of its header row when a template needs it.
     optionalHeaders: {
       property: PROPERTY_HEADER
     },
-    // Optional too (ADR-0023), added when a template needs them: the template's own name, how the due
+    // Optional too (SCN-TEMPLATE-VALUES), added when a template needs them: the template's own name, how the due
     // day relates to the month paid for, and the values its rows get.
     extraHeaders: {
       name: "Název",
@@ -869,7 +869,7 @@ var HomeFinanceRules = (() => {
     alertHeaders: {
       // "ano": alert on; "ne": switched off; empty: not decided yet (the item may be proposed).
       alert: "Upozornit",
-      // The tenant's address for the reminder draft (ADR-0010). Empty: no draft.
+      // The tenant's address for the reminder draft (SCN-OVERDUE-NOTIFY). Empty: no draft.
       tenantEmail: "E-mail dlužníka",
       graceDays: "Tolerance (dny)",
       // The period alerted last, e.g. "2026-04", "2026-Q2", "2026"; written as text.

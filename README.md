@@ -29,9 +29,6 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 - [ADR-0004](docs/adr/0004-vue-instead-of-react.md): Vue instead of React
 - [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md): the Android app picks spreadsheets in the phone's browser
 - [ADR-0006](docs/adr/0006-overdue-receivable-alerts.md): alerts for overdue receivables
-- [ADR-0007](docs/adr/0007-push-notifications-via-ntfy.md): push notifications through ntfy (superseded by ADR-0008)
-- [ADR-0008](docs/adr/0008-push-notifications-via-telegram-bot.md): push notifications through a Telegram bot
-- [ADR-0011](docs/adr/0011-linting-and-formatting.md): linting with ESLint, formatting with Prettier
 - [ADR-0014](docs/adr/0014-overdue-alert-as-a-template-flag.md): the overdue alert is a flag on the template of a recurring receivable
 - [ADR-0016](docs/adr/0016-annual-tax-overview.md): the annual tax overview is computed in the app, from "Příjmy a výdaje"
 
@@ -51,7 +48,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 
 3. **Use a GitHub noreply email address** for commits in this repository. The pre-commit hook enforces it, and the pre-push hook and CI check the whole history. Merge pull requests with a **merge commit** (preferred) or **"Rebase and merge"**; squash merging is turned off (see [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md)).
 
-4. **Run the app locally** with exactly the Node.js version in [`.nvmrc`](.nvmrc); `npm install` refuses any other ([ADR-0009](docs/adr/0009-exact-version-pins.md)). With nvm:
+4. **Run the app locally** with exactly the Node.js version in [`.nvmrc`](.nvmrc); `npm install` refuses any other ([dependency policy](docs/workflows.md#scn-dep-policy-dependency-policy)). With nvm:
 
    ```bash
    nvm install
@@ -62,7 +59,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 
    Then open `http://localhost:5173/home-finance/`. Fill in `app/.env` as described in [Google credentials](docs/google-credentials.md).
 
-   **Editor:** `.editorconfig` sets UTF-8, LF, two spaces and 160 characters for any editor. In VS Code, install the recommended extensions when asked (Vue, ESLint, Prettier, EditorConfig; listed in `.vscode/extensions.json`). `.vscode/settings.json` formats with Prettier on save. See [ADR-0011](docs/adr/0011-linting-and-formatting.md).
+   **Editor:** `.editorconfig` sets UTF-8, LF, two spaces and 160 characters for any editor. In VS Code, install the recommended extensions when asked (Vue, ESLint, Prettier, EditorConfig; listed in `.vscode/extensions.json`). `.vscode/settings.json` formats with Prettier on save. See [Formatting and lint](docs/workflows.md#formatting-and-lint).
 
 5. **Android app (optional)** needs JDK 21 and the Android SDK (platform 36). Set `JAVA_HOME` and `ANDROID_HOME`, and set `VITE_WEB_APP_URL` in `app/.env` (see [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md)). Then:
 
@@ -92,7 +89,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 
    Then, once, in the Apps Script editor: run `installDailyOverdueCheck` and allow the access it asks for. It creates the daily check of overdue receivables ([ADR-0006](docs/adr/0006-overdue-receivable-alerts.md)).
 
-7. **Checks:** `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm test` (`npm run format` fixes the formatting; [ADR-0011](docs/adr/0011-linting-and-formatting.md)). End-to-end tests: `npm run e2e`. Locally they use the installed Google Chrome; otherwise run `npx playwright install chromium` first. CI runs all of them and fails if `apps-script/generated-rules.js` is out of date.
+7. **Checks:** `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm test` (`npm run format` fixes the formatting; [Formatting and lint](docs/workflows.md#formatting-and-lint)). End-to-end tests: `npm run e2e`. Locally they use the installed Google Chrome; otherwise run `npx playwright install chromium` first. CI runs all of them and fails if `apps-script/generated-rules.js` is out of date.
 
 ## Privacy
 

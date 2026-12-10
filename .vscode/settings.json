@@ -1,5 +1,5 @@
 {
-  // Prettier formats on save, with the repository's .prettierrc.json and .prettierignore (ADR-0011).
+  // Prettier formats on save, with the repository's .prettierrc.json and .prettierignore (docs/workflows.md, Formatting and lint).
   "editor.defaultFormatter": "esbenp.prettier-vscode",
   "editor.formatOnSave": true,
   "prettier.requireConfig": true

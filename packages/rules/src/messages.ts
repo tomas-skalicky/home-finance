@@ -88,8 +88,9 @@ export function legacyDefinitionsProblem(items: readonly string[]): string {
   ].join(" ");
 }
 
-// Push notifications (ADR-0008), sent by a Telegram bot to the owner's chat. Telegram sees the
-// text, so by default it names no tenant and no amount; with `details` it does.
+// Push notifications (SCN-PUSH), sent by a Telegram bot to the owner's chat; why Telegram:
+// docs/push-notifications.md. Telegram sees the text, so by default it names no tenant and no
+// amount; with `details` it does.
 export type Push = { emoji: string; title: string; message: string; silent: boolean; link?: { label: string; url: string } };
 
 export function overduePush(definition: AlertDefinition, result: Overdue, context: { details: boolean; spreadsheetUrl: string }): Push {

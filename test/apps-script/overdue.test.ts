@@ -123,7 +123,7 @@ function setup(
   }
   // The old place of the definitions (before ADR-0014): only given when a test needs it.
   if (options.alerts) sheets["Upozornění"] = options.alerts;
-  // The old place of the tenants' e-mails ("Seznamy", column K, before ADR-0010): no longer read.
+  // The old place of the tenants' e-mails ("Seznamy", column K, before they moved to the alerts): no longer read.
   sheets["Seznamy"] = [
     ["Odběratelé", "E-mail"],
     ["Nájemce A", "old-a@example.com"],

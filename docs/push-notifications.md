@@ -1,6 +1,6 @@
 # Push notifications: setup
 
-Step by step, how to get the daily overdue alerts as push notifications on your phone through a Telegram bot. Why Telegram, and what it means for privacy: [ADR-0008](adr/0008-push-notifications-via-telegram-bot.md). (The earlier ntfy setup, [ADR-0007](adr/0007-push-notifications-via-ntfy.md), did not work from Apps Script: ntfy.sh rejected its requests with HTTP 429.)
+Step by step, how to get the daily overdue alerts as push notifications on your phone through a Telegram bot. Why Telegram, and what it means for privacy: [below](#why-telegram).
 
 ```mermaid
 flowchart LR
@@ -96,3 +96,13 @@ Each overdue period is reported once.
 | Pushes arrive without sound | The draft notice is silent on purpose. For the others: the bot's chat is not muted in Telegram. |
 | You want to stop pushes | Set `NOTIFY_CHANNELS` to `email`, or delete it. |
 | The token leaked | In BotFather, send `/revoke` and choose the bot, then put the new token into `TELEGRAM_BOT_TOKEN`. |
+
+## Why Telegram
+
+There is no server ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)), so the sender is Apps Script, which can make HTTPS requests but has no push SDK.
+
+- **ntfy.sh** was the first channel. It answered every request from Apps Script with HTTP 429 ("Too Many Requests"), while the same request from the owner's computer went through: ntfy.sh limits anonymous senders per IP address, and Apps Script sends from Google servers shared with many other scripts. A free account is still counted per IP address. Only a paid plan or a self-hosted server would help.
+- **A Telegram bot** has its limits per bot, not per IP address, and is free. A bot can only write to someone who started a chat with it, and the script sends only to `TELEGRAM_CHAT_ID`.
+- **Firebase Cloud Messaging or Web Push** would need stored device tokens and signed server calls, or payload encryption that Apps Script cannot do. **Pushover** is a paid app with an account per user.
+
+Privacy: bot chats are not end-to-end encrypted, Telegram stores the text. So by default a push names no tenant and no amount (`NOTIFY_DETAILS`), and the details stay in the spreadsheet and the e-mail. The token and chat ID live in Script Properties, never in the repository.

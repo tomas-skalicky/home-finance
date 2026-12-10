@@ -99,7 +99,7 @@ flowchart LR
 
 ## Pages and sheets
 
-Every sheet of the spreadsheet can be read, added to, edited and deleted from in the app; each list shows the last page of 10 rows first, with 10, 20, 50 or 100 rows per page. The operations on a record are in a menu at its end, and selected records can be deleted at once ([ADR-0027](adr/0027-row-menu-and-deleting-selected-records.md)).
+Every sheet of the spreadsheet can be read, added to, edited and deleted from in the app; each list shows the last page of 10 rows first, with 10, 20, 50 or 100 rows per page. The operations on a record are in a menu at its end, and selected records can be deleted at once.
 
 | Page | Sheet | How it is edited |
 |---|---|---|
@@ -117,13 +117,14 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | All records | The spreadsheet | Read fresh on every screen; never cached |
 | Templates of recurring items | Sheet "Opakované položky" in the same spreadsheet | Created by the app, read by the daily recording ([ADR-0013](adr/0013-templates-for-recurring-items.md)) |
 | Overdue alerts | Sheet "Opakované položky", columns "Upozornit", "E-mail dlužníka", "Tolerance (dny)", "Upozorněno za období" | A flag on a receivable's template; written by the app, read by the daily check ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
-| Tenants' e-mail addresses | Sheet "Opakované položky", column "E-mail dlužníka" | One per receivable template ([ADR-0010](adr/0010-tenant-emails-in-alert-definitions.md), [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
-| Rejected alert proposals | Sheet "Upozornění", rows with "Stav" "zamítnuto" | Created by the app when the first proposal is rejected ([ADR-0012](adr/0012-rejected-alert-proposals.md)) |
+| Tenants' e-mail addresses | Sheet "Opakované položky", column "E-mail dlužníka" | One per receivable template ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
+| Rejected alert proposals | Sheet "Upozornění", rows with "Stav" "zamítnuto" | Created by the app when the first proposal is rejected, so a rejection holds on every device ([SCN-ALERT-REJECT](business-logic.md#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones)) |
 | Old alert definitions | Sheet "Upozornění", rows without "Stav" "zamítnuto" | Only in spreadsheets from before ADR-0014; reported by the daily check until "Převést do šablon" moves them |
 | Dropdown lists | Sheet "Seznamy", one named range (`bereich__…`) per list | Edited by the app through the named ranges |
 | Access token | App memory only | About 1 hour; no refresh token ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)) |
-| Selected spreadsheet (ID, name), language | The device's local storage | The only things the app stores |
-| Telegram bot token and chat ID | Apps Script Script Properties | Never in the repository ([ADR-0008](adr/0008-push-notifications-via-telegram-bot.md)) |
+| Selected spreadsheet (ID, name), language | The device's local storage | |
+| List filters, per spreadsheet and list | The device's local storage | May hold a value of a record that the owner typed or chose (e.g. a counterparty), never a row: the one exception to "no browser storage of records" of [ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md). Not shared between devices ([SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns)) |
+| Telegram bot token and chat ID | Apps Script Script Properties | Never in the repository ([push notifications](push-notifications.md#why-telegram)) |
 | Client ID, API key, project number | Build-time variables | Public by design ([Google credentials](google-credentials.md)) |
 
 ## Key decisions
@@ -136,13 +137,6 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Vue instead of React | [0004](adr/0004-vue-instead-of-react.md) |
 | Android picks spreadsheets in the phone's browser | [0005](adr/0005-android-picks-spreadsheets-in-the-browser.md) |
 | Alerts for overdue receivables | [0006](adr/0006-overdue-receivable-alerts.md) |
-| Tenants' e-mail addresses in the alert definitions; proposals only for receivables | [0010](adr/0010-tenant-emails-in-alert-definitions.md) |
-| Rejected alert proposals kept in "Upozornění" | [0012](adr/0012-rejected-alert-proposals.md) |
 | Templates of recurring receivables and liabilities | [0013](adr/0013-templates-for-recurring-items.md) |
 | The overdue alert is a flag on a receivable's template | [0014](adr/0014-overdue-alert-as-a-template-flag.md) |
 | Annual tax overview, read only | [0016](adr/0016-annual-tax-overview.md) |
-| Tax overview: income and expense amounts in their own column groups | [0017](adr/0017-tax-overview-split-amount-columns.md) |
-| Tax overview: depreciation from "Zásoby a majetek", both sheets counted | [0018](adr/0018-tax-overview-depreciation-from-assets.md) |
-| Tax overview: group labels in any row above the header | [0019](adr/0019-tax-overview-group-labels-in-any-row-above-the-header.md) |
-| A record's operations in a menu; selected records deleted at once, all or nothing | [0027](adr/0027-row-menu-and-deleting-selected-records.md) |
-| Push notifications through a Telegram bot (replaced ntfy, [0007](adr/0007-push-notifications-via-ntfy.md)) | [0008](adr/0008-push-notifications-via-telegram-bot.md) |

@@ -3,7 +3,7 @@
 //   - Use only versions published at least MIN_AGE_DAYS days ago,
 //   - unless the version fixes a vulnerability with a CVSS score of SECURITY_SCORE or more.
 // Every version it writes is exact ("1.2.3", no "~" or "^"): direct dependencies in the workspace
-// manifests and overrides alike (ADR-0009).
+// manifests and overrides alike (SCN-DEP-POLICY).
 //
 // Usage:
 //   node scripts/dependency-policy.mjs audit   [--dry-run]              fix vulnerabilities

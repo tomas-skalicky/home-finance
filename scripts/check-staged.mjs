@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Pre-commit check of the staged files with Prettier and ESLint (ADR-0011). It checks the staged
-// version of each file (what the commit will contain), not the working tree, and changes nothing:
+// Pre-commit check of the staged files with Prettier and ESLint (docs/workflows.md, Formatting and
+// lint). It checks the staged version of each file (what the commit will contain), not the working
+// tree, and changes nothing:
 // on a problem the commit fails and the message says how to fix it.
 // npm run verify and CI check the whole repository; this checks only what is being committed.
 import { execFileSync } from "node:child_process";

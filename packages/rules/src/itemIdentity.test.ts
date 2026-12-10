@@ -1,5 +1,5 @@
 // The properties an item concerns ("Týkající se těchto nemovitostí") are part of its identity
-// (ADR-0015): two flats of one tenant with the same type are two items, for templates and alerts.
+// (SCN-ITEM-IDENTITY): two flats of one tenant with the same type are two items, for templates and alerts.
 import { describe, expect, it } from "vitest";
 import { type AlertDefinition, type ReceivableRow, checkOverdue, itemLabel, parseDefinitionInput, proposeRecurring, readReceivables } from "./alerts";
 import { ownerAlert, tenantDraft } from "./messages";

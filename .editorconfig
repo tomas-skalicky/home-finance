@@ -1,4 +1,4 @@
-# Editor settings matching Prettier's (ADR-0011): .prettierrc.json and Prettier's defaults.
+# Editor settings matching Prettier's (docs/workflows.md, Formatting and lint): .prettierrc.json and Prettier's defaults.
 root = true
 
 [*]

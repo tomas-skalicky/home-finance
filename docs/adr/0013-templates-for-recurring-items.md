@@ -2,8 +2,8 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-07
-- **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md) and [ADR-0010](0010-tenant-emails-in-alert-definitions.md): a receivable that is entered on time can no longer cause a false overdue alert, and the template is to become the one place that describes a recurring item
-- **Amended by:** [ADR-0014](0014-overdue-alert-as-a-template-flag.md): carries out section 6, the alert columns of the template. [ADR-0015](0015-properties-in-the-item-identity.md): the properties an item concerns are part of its identity. [ADR-0020](0020-sorted-lists-and-template-select-boxes.md): the template form chooses the item, due day and tax category from select boxes. [ADR-0023](0023-template-values-and-payment-form.md): templates carry the document values (number pattern, issuer, symbols, account), and the payment form is derived from the item
+- **Amends:** [ADR-0006](0006-overdue-receivable-alerts.md) and ADR-0010 (removed): a receivable that is entered on time can no longer cause a false overdue alert, and the template is to become the one place that describes a recurring item
+- **Amended by:** [ADR-0014](0014-overdue-alert-as-a-template-flag.md): carries out section 6, the alert columns of the template
 
 ## Context
 
@@ -59,7 +59,7 @@ Apps Script's `recordRecurringItems` runs daily at about 6:00, before the overdu
 
 ### 6. The alert is meant to become a flag on the template
 
-A rent template and an alert definition in "Upozornění" describe the same thing: tenant, type, amount, repetition and due day. The template is to be the one source, and the overdue alert a flag on it, with the grace days, the tenant's e-mail address ([ADR-0010](0010-tenant-emails-in-alert-definitions.md)) and the alerted period as template columns. That rework also has to carry over the rejected proposals of [ADR-0012](0012-rejected-alert-proposals.md), which landed while this was built. The owner chose to keep it out of this change, so the templates can be reviewed on their own. It follows in a separate change, which will amend this ADR. Until then the alert definitions stay in "Upozornění" as before.
+A rent template and an alert definition in "Upozornění" describe the same thing: tenant, type, amount, repetition and due day. The template is to be the one source, and the overdue alert a flag on it, with the grace days, the tenant's e-mail address ([ADR-0010](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0010-tenant-emails-in-alert-definitions.md)) and the alerted period as template columns. That rework also has to carry over the rejected proposals of [ADR-0012](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0012-rejected-alert-proposals.md), which landed while this was built. The owner chose to keep it out of this change, so the templates can be reviewed on their own. It follows in a separate change, which will amend this ADR. Until then the alert definitions stay in "Upozornění" as before.
 
 ## Consequences
 

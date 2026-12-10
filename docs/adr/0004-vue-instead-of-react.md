@@ -22,7 +22,7 @@ Nothing else in the architecture depends on the UI framework:
 
 - **UI framework:** Vue 3, using single-file components with `<script setup lang="ts">`.
 - **Type checking:** `vue-tsc`, which also checks expressions inside templates. It runs before every build, locally and in CI.
-- **TypeScript stays on 6.x** (pinned at `6.0.3`, see [ADR-0009](0009-exact-version-pins.md)) for now. `vue-tsc` builds on TypeScript's JavaScript API, which TypeScript 7 (the Go-based compiler) no longer provides: with TypeScript 7.0.2, `vue-tsc` 3.3.14 crashes on start (`Package subpath './lib/tsc' is not defined by "exports"`). Upgrade once `vue-tsc` supports TypeScript 7.
+- **TypeScript stays on 6.x** (pinned at `6.0.3`, see [ADR-0009](https://github.com/tomas-skalicky/home-finance/blob/38ce36f385119f8ca843e219fc4dcaa4d521685c/docs/adr/0009-exact-version-pins.md)) for now. `vue-tsc` builds on TypeScript's JavaScript API, which TypeScript 7 (the Go-based compiler) no longer provides: with TypeScript 7.0.2, `vue-tsc` 3.3.14 crashes on start (`Package subpath './lib/tsc' is not defined by "exports"`). Upgrade once `vue-tsc` supports TypeScript 7.
 
 ## Consequences
 

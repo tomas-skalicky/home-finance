@@ -52,3 +52,22 @@ test("colours the rows of another sheet whose header is below a title, as Zásob
     expect(await hueOf(row)).toBe(hueB);
   }
 });
+
+// covers: SCN-PROPERTY-COLOUR, SCN-OTHER-SHEETS
+test("colours the rows of another sheet by a column of property names without a property header", async ({ page, app, sheets, demoId }) => {
+  // As "Zásoby a majetek" of the owner, which names the property in "Název".
+  sheets.setCell(demoId, "Zásoby a majetek", 2, 4, "Umístění");
+  await app.ready();
+  await app.goto("prijmy-vydaje");
+  await page.getByLabel("Na stránku").selectOption("100");
+  const hueB = await hueOf(page.getByRole("table").locator("tbody tr").filter({ hasText: "Byt B (demo)" }).first());
+
+  await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
+  await expect(page.locator("table.sheet thead th").nth(4)).toHaveText("Umístění");
+  const rows = page.locator("table.sheet tbody tr");
+  await expect(rows).toHaveCount(3);
+  for (const row of await rows.all()) {
+    await expect(row).toHaveClass(/property/);
+    expect(await hueOf(row)).toBe(hueB);
+  }
+});

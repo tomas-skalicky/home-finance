@@ -19,7 +19,7 @@ import {
   type RowIssue,
   type RowValidation,
   columnNumberToLetter,
-  czechDate,
+  sheetDate,
   detectExtraColumns,
   detectPropertyColumn,
   detectPaymentDateColumn,
@@ -68,7 +68,7 @@ import {
 import { approveDueException, loadDueExceptions } from "../dueExceptions";
 import { usePagination } from "../pagination";
 import { useSelection } from "../selection";
-import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
+import { knownProperties, loadProperties, propertyColumnByValues, propertyStyle, rememberProperties } from "../propertyColours";
 import { useStoredFilters } from "../storedFilters";
 import { useSession } from "../session";
 import { type SavedTemplates, loadItems, loadPayments, loadTemplateLists, loadTemplates, saveTemplate, updateTemplate } from "../templates/templatesData";
@@ -121,10 +121,16 @@ const itemOf = (row: Row): RecordedItem | null => {
 };
 const canPay = (row: Row) => paidColumn.value !== null && !parsePaid(row.cells[paidColumn.value]) && itemOf(row) !== null;
 
-// The property (or group of properties) a row concerns, for its colour.
+// The property (or group of properties) a row concerns, for its colour: the column with a property
+// header, or else the one whose values are known properties ("Název" on "Zásoby a majetek").
 const propertyColumn = computed(() => {
   const column = detectPropertyColumn(headerTexts.value);
-  return column !== null && column < width.value ? column : null;
+  if (column !== null) return column < width.value ? column : null;
+  return propertyColumnByValues(
+    rows.value.map((row) => row.cells),
+    width.value,
+    knownProperties.value,
+  );
 });
 const propertyOf = (row: Row) => (propertyColumn.value === null ? "" : row.cells[propertyColumn.value]!.trim());
 
@@ -349,7 +355,7 @@ function onPaid(incomeRowNumber: number, values: string[]) {
   if (!target || !spreadsheet.value || paidColumn.value === null) return;
   const id = spreadsheet.value.id;
   const dateIndex = detectPaymentDateColumn(target.headers);
-  const paidOn = (dateIndex === null ? "" : values[dateIndex]) || czechDate(parseDate(new Date())!);
+  const paidOn = (dateIndex === null ? "" : values[dateIndex]) || sheetDate(parseDate(new Date())!);
   closeForms();
   void run(async () => {
     const [current = []] = await withToken((accessToken) =>

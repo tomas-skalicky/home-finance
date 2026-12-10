@@ -30,7 +30,7 @@ import {
   readPeriodKey,
 } from "./alerts";
 import { findColumns, findOptionalColumn, headerKey, normalizeHeader } from "./columns";
-import { type IsoDate, addDays, daysBetween, monthIndex, parseAmount, parseDate, parts, toIso } from "./dates";
+import { type IsoDate, addDays, daysBetween, monthIndex, parseAmount, parseDate, parts, sheetDate, toIso } from "./dates";
 import { INCOME_EXPENSES, PROPERTY_HEADER, RECEIVABLES_PAYABLES } from "./sheets";
 
 export const TEMPLATES = {
@@ -684,8 +684,9 @@ export function nextDocumentNumber(pattern: string, used: readonly string[], ent
 // subtype, counterparty, properties (if the sheet has the column), kind, amount, due date and the
 // date it arose, each under its header; also the template's document number (the next free one, given
 // the numbers `used`), issuer, external number, variable symbol and note, if the sheet has them.
-// Dates are ISO text ("2026-12-15"), which Sheets reads as a date in any locale; `dateIndexes`
-// says which cells they are (Apps Script writes them as Date objects). Null when a required column
+// Dates are ISO text ("2026-12-15"); `dateIndexes` says which cells they are, for the writer to
+// turn them into what the sheet should store: Date objects in Apps Script, "15.12.2026" in the app
+// (sheetDate), as ISO text would give the cell the format "2026-12-15". Null when a required column
 // or the due date column is missing.
 export function itemRowValues(
   headerRow: readonly unknown[],
@@ -785,7 +786,7 @@ export function paymentRowValues(
     values[lookup.columns.transactionType.index] = t?.transactionType ?? "";
   }
   const date = detectPaymentDateColumn(incomeHeaderRow);
-  if (date !== null) values[date] = czechDate(paymentDate);
+  if (date !== null) values[date] = sheetDate(paymentDate);
   if (splitAmountColumns(incomeHeaderRow)) {
     const columns = paymentAmountColumns(incomeHeaderRow, t?.taxCategoryCode ?? "");
     if (columns) {

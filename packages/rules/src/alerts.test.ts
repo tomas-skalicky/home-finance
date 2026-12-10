@@ -58,6 +58,22 @@ describe("detectExtraColumns and readReceivables", () => {
     expect(detectPaymentColumns(HEADER)).toEqual({ paidAmount: null, shortfall: null });
   });
 
+  // covers: SCN-OVERDUE-CHECK, SCN-PAY-FORM
+  it("takes the payment date column for the paid column, not for the amount paid", () => {
+    const header = [
+      "Datum evidence",
+      "Pohledávka / Závazek",
+      "Datum splatnosti",
+      "Částka pohledávky / závazku",
+      "Datum inkasa / úhrady",
+      "Částka inkasa / úhrady",
+      "Nedoplatek pohledávky / závazku",
+    ];
+    expect(detectExtraColumns(header)).toEqual({ dueDate: 2, amount: 3, paid: 4 });
+    expect(detectPaymentColumns(header)).toEqual({ paidAmount: 5, shortfall: 6 });
+    expect(detectExtraColumns(["Splatnost", "Částka", "Datum inkasa"]).paid).toBe(2);
+  });
+
   it("reads only receivables, with parsed values", () => {
     const result = readReceivables(
       HEADER,

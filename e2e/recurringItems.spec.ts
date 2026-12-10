@@ -222,6 +222,9 @@ test("lists templates by the next expected entry and records them", async ({ pag
     12000,
     dateSerial("2026-05-10"),
   ]);
+  // Dates typed as DD.MM.YYYY, so the sheet shows them so, not as "2026-05-10".
+  const shown = sheets.shownRow(demoId, "Pohledávky a závazky", 19);
+  expect([shown[0], shown[6]]).toEqual(["01.05.2026", "10.05.2026"]);
   expect(sheets.validation(demoId, "Pohledávky a závazky", "D19")).toBe("ONE_OF_RANGE =bereich__odberatelia");
   // Recorded: B is next expected in June, so it moves to the end.
   await expect(templateRows(page).locator("strong")).toHaveText([
@@ -355,7 +358,7 @@ test("marks a receivable as paid and writes the income row", async ({ page, app,
   await rowAction(sheetRow(page, 14), "Uhrazeno");
   const form = "Úhrada řádku 14";
   await expect(page.getByRole("heading", { name: form })).toBeVisible();
-  await expect(field(page, form, "Datum")).toHaveValue("3. 5. 2026");
+  await expect(field(page, form, "Datum")).toHaveValue("03.05.2026");
   await expect(field(page, form, "Druh dokladu")).toHaveValue("Příjem");
   await expect(field(page, form, "Daňový / Nedaňový")).toHaveValue("PD");
   await expect(field(page, form, "Popis transakce")).toHaveValue("Nájemné");

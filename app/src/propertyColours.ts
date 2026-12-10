@@ -40,6 +40,21 @@ export function assignHues(texts: Iterable<string>): Map<string, number> {
 const known = ref<string[]>([]);
 let loadedFor: string | null = null;
 const hues = computed(() => assignHues(known.value));
+// The property texts known so far, for finding a property column by its values.
+export const knownProperties = computed(() => new Set(known.value));
+
+// The property column of a sheet whose header names none, found by its values: the column holding
+// the most known property texts, if at least half of its filled cells are such texts. "Zásoby a
+// majetek" names the property in "Název" ("Byt č. 13 …", as in "Příjmy a výdaje").
+export function propertyColumnByValues(rows: readonly (readonly string[])[], width: number, known: ReadonlySet<string>): number | null {
+  let best: { column: number; matches: number } | null = null;
+  for (let column = 0; column < width; column++) {
+    const filled = rows.map((row) => propertyKey(row[column] ?? "")).filter(Boolean);
+    const matches = filled.filter((text) => known.has(text)).length;
+    if (matches > 0 && matches * 2 >= filled.length && matches > (best?.matches ?? 0)) best = { column, matches };
+  }
+  return best?.column ?? null;
+}
 
 // Adds the property texts of a list shown.
 export function rememberProperties(texts: Iterable<string>) {

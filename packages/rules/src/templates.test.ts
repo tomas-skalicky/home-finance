@@ -290,10 +290,10 @@ describe("writing rows", () => {
   // covers: SCN-TEMPLATE-PAID
   it("prefills the income row of a payment from the template", () => {
     const paid = item({ amount: 15000.5 });
-    expect(paymentRowValues(INCOME_HEADER, paid, template(), "2026-12-07")).toEqual(["7. 12. 2026", "", "Příjem", "PD", "Nájemné", "", "15000,5", ""]);
+    expect(paymentRowValues(INCOME_HEADER, paid, template(), "2026-12-07")).toEqual(["07.12.2026", "", "Příjem", "PD", "Nájemné", "", "15000,5", ""]);
     // Without a template: the document type that fits a liability, the rest chosen in the form.
     expect(paymentRowValues(INCOME_HEADER, item({ itemType: "Závazek", amount: null }), null, "2026-12-07")).toEqual([
-      "7. 12. 2026",
+      "07.12.2026",
       "",
       "Výdaj",
       "",
@@ -456,7 +456,7 @@ describe("the payment of an item", () => {
 
   it("books the amount and total of the tax category and copies the item's values", () => {
     expect(paymentRowValues(header, paid, mapping, "2026-12-07", "Pokladna")).toEqual(
-      ["7. 12. 2026", "ABC-SPR-2026-001", "Výdaj", "VN", "Pokladna", "VN – Jiné", "Za 2026-12", "Byt A"].concat(["", "", "", "", "500", "500"]),
+      ["07.12.2026", "ABC-SPR-2026-001", "Výdaj", "VN", "Pokladna", "VN – Jiné", "Za 2026-12", "Byt A"].concat(["", "", "", "", "500", "500"]),
     );
   });
 

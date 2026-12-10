@@ -123,7 +123,7 @@ Code: [`columnFilters.ts`](../app/src/columnFilters.ts) (`periodRange`), [`compo
 
 ### SCN-PROPERTY-COLOUR: A colour per property
 
-A row that concerns a property, or a group of properties, is tinted, with a stripe on its left, in that property's colour: the lists of records and of any other sheet with a property column (a header containing "nemovit" or "nehnute", e.g. "Nemovitost", "Týkající se těchto nemovitostí"), the templates of "Opakované položky", the saved and rejected alerts, and the rows of "Daňový přehled". Rows without a property, and faulty rows (SCN-VALIDATE-DATA, which keep their red), are not tinted.
+A row that concerns a property, or a group of properties, is tinted, with a stripe on its left, in that property's colour: the lists of records and of any other sheet with a property column (a header containing "nemovit" or "nehnute", e.g. "Nemovitost", "Týkající se těchto nemovitostí"; without such a header, the column with the most known property texts, if at least half of its filled cells are one, as "Název" on "Zásoby a majetek"), the templates of "Opakované položky", the saved and rejected alerts, and the rows of "Daňový přehled". Rows without a property, and faulty rows (SCN-VALIDATE-DATA, which keep their red), are not tinted.
 
 Each property text has its own colour: a group ("Byt A, Byt B") is a text of its own, and texts differing only in spaces are one. The colour is the same in every list and on every device, because it follows from all the property texts of "Příjmy a výdaje" and "Pohledávky a závazky" (read once per spreadsheet) and of the list shown, not from the order the lists are opened. Each text prefers a hue from a hash of the text, and the texts take their hues in alphabetical order, so two properties rarely share one. Nothing about the colours is stored. Up to 24 texts get distinct colours; more share them. Code: [`propertyColours.ts`](../app/src/propertyColours.ts).
 
@@ -248,7 +248,7 @@ Undo is possible only through the spreadsheet's version history. Code: [`selecti
 
 ### SCN-OTHER-SHEETS: Any other sheet
 
-"Další listy" offers every sheet that has no page of its own (all but "Příjmy a výdaje", "Pohledávky a závazky", "Opakované položky", "Seznamy" and "Upozornění"). The chosen sheet gets the same list as the records: pages, search, add, edit and delete with the same safeguards (formula cells read-only, a changed row is not overwritten, deletion after confirmation). The header row is guessed from the top 10 rows when the sheet is picked: the first row with at least two filled cells and at least half as many as the fullest of those rows, so a title above the table (as on "Zásoby a majetek", whose header is in row 2) is passed over; without such a row it is row 1. The owner can enter another. With the right header row a property column is found and the rows get their property's colour (SCN-PROPERTY-COLOUR). The app knows no rules for such a sheet: a column with a dropdown in the sheet (its own data validation) is offered as that dropdown, every other column as free text. Code: [`views/OtherSheetsView.vue`](../app/src/views/OtherSheetsView.vue), [`headerRow.ts`](../app/src/headerRow.ts).
+"Další listy" offers every sheet that has no page of its own (all but "Příjmy a výdaje", "Pohledávky a závazky", "Opakované položky", "Seznamy" and "Upozornění"). The chosen sheet gets the same list as the records: pages, search, add, edit and delete with the same safeguards (formula cells read-only, a changed row is not overwritten, deletion after confirmation). The header row is guessed from the top 10 rows when the sheet is picked: the first row with at least two filled cells and at least half as many as the fullest of those rows, so a title above the table (as on "Zásoby a majetek", whose header is in row 2) is passed over; without such a row it is row 1. The owner can enter another. With the right header row a property column is found and the rows get their property's colour (SCN-PROPERTY-COLOUR): by its header, or, without such a header, by its values (on "Zásoby a majetek" the property is in "Název"). The app knows no rules for such a sheet: a column with a dropdown in the sheet (its own data validation) is offered as that dropdown, every other column as free text. Code: [`views/OtherSheetsView.vue`](../app/src/views/OtherSheetsView.vue), [`headerRow.ts`](../app/src/headerRow.ts).
 
 ## Recurring items
 
@@ -374,6 +374,8 @@ The list is short and ordered by relevance, so it is not paged. Code: [`orderTem
 | Datum vzniku (a header with "vznik", or the first other "Datum…") | The expected entry date |
 | Everything else, including the paid column | Empty |
 
+Dates are written as if typed, as "10.05.2026" (DD.MM.YYYY), so the sheet stores a date and shows it as the owner's rows do. ISO text ("2026-05-10") would also be read as a date, but the cell would show it as "2026-05-10". The daily recording (SCN-TEMPLATE-AUTO) writes dates as date values instead.
+
 The new row gets the dependent dropdowns, as an added row does. The sheet is read again first, and a period recorded meanwhile is skipped ("Nic nezapsáno: …").
 
 "Zapsat vše za tento měsíc (n)" does this for every active template due this month whose period has no row. Templates without an amount are skipped unless one was typed next to them, and the page names them. Code: [`itemRowValues`](../packages/rules/src/templates.ts), [`templates/templatesData.ts`](../app/src/templates/templatesData.ts).
@@ -384,7 +386,7 @@ The new row gets the dependent dropdowns, as an added row does. The sheet is rea
 
 ### SCN-PAY-FORM: What the payment form holds
 
-- today's date in "Datum",
+- today's date in "Datum", as "03.05.2026" (DD.MM.YYYY, as SCN-TEMPLATE-RECORD writes dates),
 - the document type, tax category and transaction type from the item's template, or guessed as in SCN-TEMPLATE-SAVE without one,
 - the item's "Poznámka" and "Týkající se těchto nemovitostí",
 - "Banka / Interní doklad / Pokladna" from the template, or from the item's last payment (found by its document numbers),
@@ -397,7 +399,7 @@ The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", th
 - the amount saved in the form (the amount fields, not "Dohromady") in "Částka inkasa / úhrady", added to what the cell already holds, for an item paid in parts,
 - the item's amount less that in "Nedoplatek pohledávky / závazku" (0 when paid in full).
 
-The two amount columns are optional and found by header text ("inkas", "nedoplat"); they are never taken for the item's amount or paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to mark the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to mark the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 
@@ -644,7 +646,7 @@ flowchart TD
     rec -->|unpaid, or none recorded| od[Overdue]
 ```
 
-Looking at the latest passed deadline, not just the current month, means a deadline that falls into the next month (due on the 28th, 5 days' grace) is not missed. A payment date or "ano" in the paid column counts as paid. A fixed rent written by the daily recording ([SCN-TEMPLATE-AUTO](#scn-template-auto-daily-recording-of-fixed-amounts)) an hour earlier counts as recorded. Code: [`checkOverdue`](../packages/rules/src/alerts.ts), [`alertDefinitions`](../packages/rules/src/templates.ts).
+Looking at the latest passed deadline, not just the current month, means a deadline that falls into the next month (due on the 28th, 5 days' grace) is not missed. A payment date or "ano" in the paid column counts as paid. The paid column is the first header with "uhrazen", "zaplacen", "úhrad", "platba" or "inkas" that is not an amount ("Uhrazeno", "Datum úhrady", "Datum inkasa / úhrady"); "Částka inkasa / úhrady" is the amount paid, never the paid column. Without a paid column every receivable would look unpaid. A fixed rent written by the daily recording ([SCN-TEMPLATE-AUTO](#scn-template-auto-daily-recording-of-fixed-amounts)) an hour earlier counts as recorded. Code: [`checkOverdue`](../packages/rules/src/alerts.ts), [`alertDefinitions`](../packages/rules/src/templates.ts).
 
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
 

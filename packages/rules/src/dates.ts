@@ -44,6 +44,14 @@ export function daysBetween(from: IsoDate, to: IsoDate): number {
   return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 86_400_000);
 }
 
+// A date as the app writes it into a sheet: "05.01.2027" (DD.MM.YYYY), as the owner's sheets show
+// dates. Written as if typed, a Czech or Slovak spreadsheet reads it as a date and gives the cell
+// that format; ISO text would get the format "2027-01-05" instead (SCN-TEMPLATE-RECORD).
+export function sheetDate(date: IsoDate): string {
+  const { year, month, day } = parts(date);
+  return `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
+}
+
 // Months since year 0, for comparing periods.
 export function monthIndex(date: IsoDate): number {
   const { year, month } = parts(date);

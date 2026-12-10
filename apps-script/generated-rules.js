@@ -157,6 +157,7 @@ var HomeFinanceRules = (() => {
     rejectionToSheetRow: () => rejectionToSheetRow,
     repeatRowValues: () => repeatRowValues,
     scheduleOf: () => scheduleOf,
+    sheetDate: () => sheetDate,
     shiftDateText: () => shiftDateText,
     sortListItems: () => sortListItems,
     splitAmountColumns: () => splitAmountColumns,
@@ -258,6 +259,10 @@ var HomeFinanceRules = (() => {
     const a = parts(from);
     const b = parts(to);
     return Math.round((Date.UTC(b.year, b.month - 1, b.day) - Date.UTC(a.year, a.month - 1, a.day)) / 864e5);
+  }
+  function sheetDate(date) {
+    const { year, month, day } = parts(date);
+    return `${String(day).padStart(2, "0")}.${String(month).padStart(2, "0")}.${year}`;
   }
   function monthIndex(date) {
     const { year, month } = parts(date);
@@ -423,22 +428,21 @@ var HomeFinanceRules = (() => {
   var EXTRA_PATTERNS = {
     dueDate: /splatn/i,
     amount: AMOUNT_HEADER_PATTERN,
-    paid: /uhrazen|zaplacen|úhrad|uhrad|platba/i
+    paid: /uhrazen|zaplacen|úhrad|uhrad|platba|inkas/i
   };
-  var PAID_AMOUNT_PATTERN = /inkas|(částk|castk).*(úhrad|uhrad)/i;
+  var PAYMENT_PATTERN = /inkas|úhrad|uhrad/i;
+  var isPaidAmount = (header) => PAYMENT_PATTERN.test(header) && AMOUNT_HEADER_PATTERN.test(header);
   var SHORTFALL_PATTERN = /nedoplat/i;
   function detectPaymentColumns(headerRow) {
     const headers = headerRow.map(normalizeHeader);
-    const find = (pattern) => {
-      const index = headers.findIndex((h) => pattern.test(h));
-      return index === -1 ? null : index;
-    };
-    return { paidAmount: find(PAID_AMOUNT_PATTERN), shortfall: find(SHORTFALL_PATTERN) };
+    const paidAmount = headers.findIndex(isPaidAmount);
+    const shortfall = headers.findIndex((h) => SHORTFALL_PATTERN.test(h));
+    return { paidAmount: paidAmount === -1 ? null : paidAmount, shortfall: shortfall === -1 ? null : shortfall };
   }
   function detectExtraColumns(headerRow) {
     const headers = headerRow.map(normalizeHeader);
     const find = (pattern) => {
-      const index = headers.findIndex((h) => pattern.test(h) && !PAID_AMOUNT_PATTERN.test(h) && !SHORTFALL_PATTERN.test(h));
+      const index = headers.findIndex((h) => pattern.test(h) && !isPaidAmount(h) && !SHORTFALL_PATTERN.test(h));
       return index === -1 ? null : index;
     };
     return { dueDate: find(EXTRA_PATTERNS.dueDate), amount: find(EXTRA_PATTERNS.amount), paid: find(EXTRA_PATTERNS.paid) };
@@ -1303,7 +1307,7 @@ var HomeFinanceRules = (() => {
       values[lookup2.columns.transactionType.index] = t?.transactionType ?? "";
     }
     const date = detectPaymentDateColumn(incomeHeaderRow);
-    if (date !== null) values[date] = czechDate(paymentDate);
+    if (date !== null) values[date] = sheetDate(paymentDate);
     if (splitAmountColumns(incomeHeaderRow)) {
       const columns = paymentAmountColumns(incomeHeaderRow, t?.taxCategoryCode ?? "");
       if (columns) {

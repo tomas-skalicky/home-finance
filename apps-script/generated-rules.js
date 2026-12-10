@@ -88,7 +88,6 @@ var HomeFinanceRules = (() => {
     draftPush: () => draftPush,
     dueDateInPeriod: () => dueDateInPeriod,
     dueForAutoRecording: () => dueForAutoRecording,
-    dueThisMonth: () => dueThisMonth,
     extraColumnIndexes: () => extraColumnIndexes,
     fillPlaceholders: () => fillPlaceholders,
     finalDependentRanges: () => finalDependentRanges,
@@ -1207,9 +1206,6 @@ var HomeFinanceRules = (() => {
     const byName = (a, b) => compareItems(a.template, b.template);
     const active = schedules.filter((s) => s.template.active).sort((a, b) => a.next.entryDate.localeCompare(b.next.entryDate) || a.next.dueDate.localeCompare(b.next.dueDate) || byName(a, b));
     return [...active, ...schedules.filter((s) => !s.template.active).sort(byName)];
-  }
-  function dueThisMonth(templates, items, today) {
-    return orderTemplates(templates, items, today).filter((s) => s.template.active && !s.currentRecorded && monthIndex(s.next.dueDate) === monthIndex(today));
   }
   function dueForAutoRecording(templates, items, today) {
     const result = [];

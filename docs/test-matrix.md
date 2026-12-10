@@ -37,7 +37,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | — | — | ✅ 3 | ✅ |
 | [SCN-ITEM-IDENTITY](business-logic.md#scn-item-identity-which-rows-are-one-item): Which rows are one item | ✅ 3 | ✅ 1 | ✅ 1 | — |
 | [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 10 | — | ✅ 5 | ✅ |
-| [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 1 | — | ✅ 2 | — |
+| [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 2 | — | ✅ 2 | — |
 | [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 2 | — | ✅ 3 | ✅ |
@@ -205,12 +205,12 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [names the columns a sheet lacks](../packages/rules/src/templates.test.ts#L95) (`packages/rules/src/templates.test.ts`)
 - Unit: [checks a template the owner entered](../packages/rules/src/templates.test.ts#L101) (`packages/rules/src/templates.test.ts`)
 - Unit: [refuses a second template for the same item, but not the one being edited](../packages/rules/src/templates.test.ts#L119) (`packages/rules/src/templates.test.ts`)
-- Unit: [guesses the income side from the spreadsheet](../packages/rules/src/templates.test.ts#L332) (`packages/rules/src/templates.test.ts`)
-- Unit: [makes a template from a row and the item](../packages/rules/src/templates.test.ts#L345) (`packages/rules/src/templates.test.ts`)
-- Unit: [names the template after the counterparty and the kind, and takes the row](../packages/rules/src/templates.test.ts#L358) (`packages/rules/src/templates.test.ts`)
-- Unit: [turns the month in the row](../packages/rules/src/templates.test.ts#L369) (`packages/rules/src/templates.test.ts`)
-- Unit: [finds the months a note names, but not whole dates](../packages/rules/src/templates.test.ts#L380) (`packages/rules/src/templates.test.ts`)
-- Unit: [takes the payment side and the account from the payment with the same document number](../packages/rules/src/templates.test.ts#L390) (`packages/rules/src/templates.test.ts`)
+- Unit: [guesses the income side from the spreadsheet](../packages/rules/src/templates.test.ts#L343) (`packages/rules/src/templates.test.ts`)
+- Unit: [makes a template from a row and the item](../packages/rules/src/templates.test.ts#L356) (`packages/rules/src/templates.test.ts`)
+- Unit: [names the template after the counterparty and the kind, and takes the row](../packages/rules/src/templates.test.ts#L369) (`packages/rules/src/templates.test.ts`)
+- Unit: [turns the month in the row](../packages/rules/src/templates.test.ts#L380) (`packages/rules/src/templates.test.ts`)
+- Unit: [finds the months a note names, but not whole dates](../packages/rules/src/templates.test.ts#L391) (`packages/rules/src/templates.test.ts`)
+- Unit: [takes the payment side and the account from the payment with the same document number](../packages/rules/src/templates.test.ts#L401) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [saves a receivable as a template, with the repetition and the income side guessed](../e2e/recurringItems.spec.ts#L64) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L111) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [tells two flats of one tenant apart by the column Týkající se těchto nemovitostí](../e2e/recurringItems.spec.ts#L162) (`e2e/recurringItems.spec.ts`)
@@ -219,7 +219,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-TEMPLATE-VALUES: A template's name and the values of its rows
 
-- Unit: [values a template gives its rows](../packages/rules/src/templates.test.ts#L407) (`packages/rules/src/templates.test.ts`)
+- Unit: [numbers the document in the year the row arose, not the year it is due (ADR-0026)](../packages/rules/src/templates.test.ts#L280) (`packages/rules/src/templates.test.ts`)
+- Unit: [values a template gives its rows](../packages/rules/src/templates.test.ts#L418) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L111) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
 
@@ -244,7 +245,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-TEMPLATE-PAID: Mark a receivable or liability as paid
 
 - Unit: [finds the template a row belongs to](../packages/rules/src/templates.test.ts#L166) (`packages/rules/src/templates.test.ts`)
-- Unit: [prefills the income row of a payment from the template](../packages/rules/src/templates.test.ts#L280) (`packages/rules/src/templates.test.ts`)
+- Unit: [prefills the income row of a payment from the template](../packages/rules/src/templates.test.ts#L291) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [marks a receivable as paid and writes the income row](../e2e/recurringItems.spec.ts#L351) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L377) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L393) (`e2e/recurringItems.spec.ts`)
@@ -252,9 +253,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-PAY-FORM: What the payment form holds
 
 - Unit: [tells the amount paid and the shortfall apart from the amount and paid columns](../packages/rules/src/alerts.test.ts#L54) (`packages/rules/src/alerts.test.ts`)
-- Unit: [reads the amount of a saved payment row](../packages/rules/src/templates.test.ts#L297) (`packages/rules/src/templates.test.ts`)
-- Unit: [writes the date, the amount paid and the shortfall to the paid item](../packages/rules/src/templates.test.ts#L307) (`packages/rules/src/templates.test.ts`)
-- Unit: [the payment of an item](../packages/rules/src/templates.test.ts#L426) (`packages/rules/src/templates.test.ts`)
+- Unit: [reads the amount of a saved payment row](../packages/rules/src/templates.test.ts#L308) (`packages/rules/src/templates.test.ts`)
+- Unit: [writes the date, the amount paid and the shortfall to the paid item](../packages/rules/src/templates.test.ts#L318) (`packages/rules/src/templates.test.ts`)
+- Unit: [the payment of an item](../packages/rules/src/templates.test.ts#L437) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts

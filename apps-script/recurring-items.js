@@ -1,4 +1,4 @@
-// Daily recording of recurring items (ADR-0013): for every active template in the sheet
+// Daily recording of recurring items (SCN-TEMPLATE-AUTO): for every active template in the sheet
 // "Opakované položky" marked "Pevná částka", writes the receivable or liability of the period into
 // "Pohledávky a závazky" once its usual entry date has come, unless the period is recorded already.
 // So a rent nobody entered cannot cause a false overdue alert. Templates whose amount varies

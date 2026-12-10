@@ -3,7 +3,7 @@
 // 10 rows first), a check of every row against the dropdown rules (@home-finance/rules), and adding,
 // editing, repeating ("Zopakovat") and deleting rows. A sheet without rules of its own (`sheet` null, see OtherSheetsView)
 // gets the same list without the rule check. Rows of "Pohledávky a závazky" also have "Uhrazeno"
-// (the payment goes into "Příjmy a výdaje") and "Uložit jako šablonu" (ADR-0013). Nothing is cached (ADR-0001).
+// (the payment goes into "Příjmy a výdaje") and "Uložit jako šablonu" (SCN-TEMPLATE-SAVE). Nothing is cached (ADR-0001).
 // Rows of a sheet with a property column have the property's colour (SCN-PROPERTY-COLOUR). The
 // operations on a row are in its menu (SCN-ROW-MENU); selected rows can be deleted at once
 // (SCN-BULK-DELETE).

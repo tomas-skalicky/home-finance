@@ -1,4 +1,4 @@
-// Templates for recurring receivables and liabilities (ADR-0013): one row of the sheet
+// Templates for recurring receivables and liabilities (docs/business-logic.md, "Recurring items"): one row of the sheet
 // "Opakované položky" per recurring item. A template holds the values of the item in "Pohledávky a
 // závazky" and of its payment in "Příjmy a výdaje", so two actions need nothing typed:
 // - "Zapsat" writes the receivable or liability of a period, unless that period is recorded;
@@ -69,7 +69,7 @@ export const TEMPLATES = {
     variableSymbol: "Variabilní symbol",
     account: "Banka / Interní doklad / Pokladna",
   },
-  // The overdue alert of a receivable (ADR-0014). Optional: a sheet without them has templates but
+  // The overdue alert of a receivable (SCN-ALERT-TEMPLATE). Optional: a sheet without them has templates but
   // no alerts. The app adds them at the end of the header row when they are first needed.
   alertHeaders: {
     // "ano": alert on; "ne": switched off; empty: not decided yet (the item may be proposed).
@@ -152,7 +152,7 @@ export function alertFlagFrom(value: unknown): AlertFlag {
   return ["ano", "yes", "true", "áno"].includes(text) ? "on" : "off";
 }
 
-// Only a receivable can be alerted; a liability is money the owner owes (ADR-0014).
+// Only a receivable can be alerted; a liability is money the owner owes (SCN-ALERT-TEMPLATE).
 export const isAlertable = (t: Pick<Template, "itemType">) => t.itemType === ITEM_TYPES.receivable;
 
 export type Template = {
@@ -176,7 +176,7 @@ export type Template = {
   taxCategoryCode: string;
   transactionType: string;
   note: string;
-  // The overdue alert (ADR-0014), only ever for a receivable: a liability is always "undecided",
+  // The overdue alert (SCN-ALERT-TEMPLATE), only ever for a receivable: a liability is always "undecided",
   // without an address or alerted period.
   alert: AlertFlag;
   tenantEmail: string;
@@ -347,7 +347,7 @@ const CODE_PREFIX: Record<string, string> = { Příjem: "P", Výdaj: "V", Závě
 // Checks a template the owner entered: required fields, numbers in range, a fixed amount that is
 // given, a tax category that fits the document type, and no second template for the same item
 // (type, counterparty, subtype and properties) among `existing` except the row being edited. For a receivable
-// also the alert's values (ADR-0014): the address, the grace days and the alerted period; a
+// also the alert's values (SCN-ALERT-TEMPLATE): the address, the grace days and the alerted period; a
 // liability gets no alert, whatever was typed.
 export function parseTemplateInput(
   input: TemplateInput,
@@ -984,7 +984,7 @@ export function templateFromItem(
 }
 
 // ---------------------------------------------------------------------------------------------
-// The overdue alert as a flag on a receivable's template (ADR-0014)
+// The overdue alert as a flag on a receivable's template (SCN-ALERT-TEMPLATE)
 
 // The alert of a template in the shape the overdue check and the e-mail texts use. `active` is the
 // alert's own switch ("Upozornit"); whether the template is active is not part of it.
@@ -1083,7 +1083,7 @@ export function latestItemKind(items: readonly RecordedItem[], d: ItemIdentity):
 export type MigrationDifference = "amount" | "period" | "dueDay" | "dueMonth";
 
 // "Převést do šablon": an approved definition of the old "Upozornění" moved onto its item's
-// receivable template (ADR-0014). An existing template keeps its item values (it is the newer
+// receivable template (SCN-ALERT-MIGRATE). An existing template keeps its item values (it is the newer
 // description) and its alert values; the definition fills what is empty, and an undecided alert
 // takes the definition's on or off. `differences` names the item values in which they differed.
 // Without a template, a new one is made from the definition ("Pevná částka" "ne").
@@ -1118,7 +1118,7 @@ export function migrateDefinition<T extends Template>(
 // A proposal of the "Upozornění" page, and the template it would flag (null: one is created).
 export type AlertProposal = Proposal & { templateRowNumber: number | null };
 
-// The pending proposals of the "Upozornění" page (ADR-0014):
+// The pending proposals of the "Upozornění" page (SCN-ALERT-PROPOSE):
 // - every active receivable template without an alert decision, with its own values, marked
 //   "high" (the owner described the item already);
 // - the analysis of the receivables (proposeAlerts) for items without any template.

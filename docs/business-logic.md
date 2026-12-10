@@ -252,7 +252,15 @@ Undo is possible only through the spreadsheet's version history. Code: [`selecti
 
 ## Recurring items
 
-Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". A receivable's template also carries its overdue alert. See [ADR-0013](adr/0013-templates-for-recurring-items.md) and [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md).
+Templates of recurring receivables and liabilities in the sheet "Opakované položky", page "Opakované položky". A receivable's template also carries its overdue alert (SCN-ALERT-TEMPLATE).
+
+Why templates, and not only "Zopakovat" (SCN-REPEAT-ROW), which copies whatever row the owner picks:
+
+- **The payment side is not 1:1.** The receivable "Nájemné" of a tenant becomes the income "Příjem / PD / Nájemné" when the money arrives. Which document type, tax category and transaction type belong to an item cannot be inferred reliably from the records, so the owner confirms it once, on the template.
+- **A receivable nobody entered looks overdue.** The overdue check cannot confirm a payment without the receivable's row (SCN-OVERDUE-CHECK). The daily recording writes fixed amounts in time (SCN-TEMPLATE-AUTO).
+- **The income row is written when the money arrives** ("Uhrazeno"), not together with the receivable: income is taxable when it is received, so writing it ahead would put unpaid rent into the records.
+
+The templates are an ordinary sheet of the spreadsheet, not the app's storage or Script Properties, so the owner sees and edits them, and every device and Apps Script read the same ones ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). The rules are pure functions in [`templates.ts`](../packages/rules/src/templates.ts), shared by the app and Apps Script, and ready for a bank import.
 
 ```mermaid
 flowchart LR
@@ -419,11 +427,11 @@ sequenceDiagram
     end
 ```
 
-It runs before the overdue check, so a fixed rent is recorded before its deadline is judged. Without the sheet "Opakované položky" it does nothing; with missing columns it logs them and stops. It only logs what it wrote. Code: [`apps-script/recurring-items.js`](../apps-script/recurring-items.js), [`dueForAutoRecording`](../packages/rules/src/templates.ts).
+It runs before the overdue check, so a fixed rent is recorded before its deadline is judged. It sets the dependent dropdowns itself, because rows written by a script trigger no onEdit (SCN-ONEDIT). It writes only templates with "Pevná částka": a varying amount (energy bills) would be written wrong or empty, so those stay one click in the app (SCN-TEMPLATE-RECORD). Without the sheet "Opakované položky" it does nothing; with missing columns it logs them and stops. It only logs what it wrote. Code: [`apps-script/recurring-items.js`](../apps-script/recurring-items.js), [`dueForAutoRecording`](../packages/rules/src/templates.ts).
 
 ## Tax overview
 
-The page "Daňový přehled" sums the rows of "Příjmy a výdaje", and the depreciation of "Zásoby a majetek" (SCN-TAX-DEPRECIATION), for one year. It only reads: nothing is written to the spreadsheet and nothing is kept ([ADR-0016](adr/0016-annual-tax-overview.md)). It is a guide for the tax return, not tax advice. Code: [`taxOverview.ts`](../packages/rules/src/taxOverview.ts), [`views/TaxOverviewView.vue`](../app/src/views/TaxOverviewView.vue).
+The page "Daňový přehled" sums the rows of "Příjmy a výdaje", and the depreciation of "Zásoby a majetek" (SCN-TAX-DEPRECIATION), for one year. It only reads, fresh each time: no summary sheet, no formulas, no cached totals, because the spreadsheet is the only store of the data ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). So the overview always matches the sheet: correcting a row and pressing "Načíst znovu" is enough. The sums are pure functions in `packages/rules`, so Apps Script could use them later. It is a guide for the tax return, not tax advice: the page says it does not replace the tax return or a tax adviser, and it does not take into account other income, deductions or the other conditions of the flat rate. Code: [`taxOverview.ts`](../packages/rules/src/taxOverview.ts), [`views/TaxOverviewView.vue`](../app/src/views/TaxOverviewView.vue).
 
 ```mermaid
 flowchart LR
@@ -450,7 +458,7 @@ The year is picked from the years that have rows, the newest first. Each row cou
 
 "Výsledek" is PD − VD − VDZ, the tax base with the actual expenses. "Celkem" sums every property.
 
-The columns are found by header text, as elsewhere: the date is "Datum" or the first header starting with "Datum" (as "Uhrazeno" writes it), the property the first header with "nemovit" or "nehnuteľ" ("Nemovitost", "Týkající se těchto nemovitostí"). Without a property column every row is in one total, and the page says so; rows with an empty property are listed as "Bez nemovitosti". A cell naming several properties is its own group: the app does not split amounts between properties.
+The columns are found by header text, as elsewhere: the date is "Datum" or the first header starting with "Datum" (as "Uhrazeno" writes it), the property the first header with "nemovit" or "nehnuteľ" ("Nemovitost", "Týkající se těchto nemovitostí"). Without a property column every row is in one total, and the page says so; rows with an empty property are listed as "Bez nemovitosti". A cell naming several properties is its own group: the app does not split amounts between properties. Splitting them would need the shares from the owner (a column with shares, or one row per property).
 
 The amount is in one of two layouts:
 
@@ -486,7 +494,7 @@ Rental income may be reduced by 30 % instead of the actual expenses, at most by 
 | Výdaje | VD + VDZ | 30 % of PD, at most 600 000 |
 | Základ daně | PD − VD − VDZ | PD − paušál |
 
-The lower tax base wins: "Výhodnější jsou skutečné výdaje…" or "Výhodnější je paušál 30 %…", with the difference in Kč, or "Obě možnosti dávají stejný základ daně." The page says when the cap applied, and that a year without taxable income gives no flat rate. With the flat rate, depreciation and other actual expenses cannot be claimed, which is why VDZ counts only on the actual side.
+The lower tax base wins: "Výhodnější jsou skutečné výdaje…" or "Výhodnější je paušál 30 %…", with the difference in Kč, or "Obě možnosti dávají stejný základ daně." The page says when the cap applied, and that a year without taxable income gives no flat rate. With the flat rate, depreciation and other actual expenses cannot be claimed, which is why VDZ counts only on the actual side. The rate and the cap are constants in the rules (`FLAT_RATE_RENTAL` in [`taxOverview.ts`](../packages/rules/src/taxOverview.ts)): a change in the law is a change there. Slovak rental income has no such flat rate; Slovak tax records would need a rule per country.
 
 ## Lists
 
@@ -524,7 +532,13 @@ When the owner edits the spreadsheet directly, Apps Script keeps the chain consi
 
 ## Overdue receivables
 
-See [ADR-0006](adr/0006-overdue-receivable-alerts.md) and [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md).
+The owner learns by e-mail (or a push, SCN-PUSH) when a recurring receivable is overdue, with a reminder to the tenant prepared as a draft. How it is built, and why:
+
+- **The daily check runs in Apps Script**, bound to the spreadsheet, under the owner's account: the app has no server ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)), so anything scheduled runs there. The rules (recurrence, overdue check, e-mail texts) are in `packages/rules`, shared with the app.
+- **The app proposes, the owner confirms.** The amount, due day and repetition of each receivable are in the records already, so they are inferred and shown for the owner to check, not typed in from scratch.
+- **Nothing reaches a tenant without the owner.** The reminder is only a Gmail draft: a wrong alert (a payment that arrived but is not marked as paid yet) would otherwise go to the tenant.
+- **Least privilege.** `appsscript.json` lists its scopes: `spreadsheets.currentonly` (the bound spreadsheet, not all of the owner's), `script.send_mail` (the owner's alerts), `gmail.compose` (drafts through the Gmail API advanced service; `GmailApp` would need the whole mailbox), `script.scriptapp` (the daily trigger) and `userinfo.email` (the owner's address).
+- **Overdue is judged from the spreadsheet only.** A payment that arrived but is not marked as paid, or a receivable that is not recorded, triggers an alert. Only the latest period whose deadline has passed is checked: if the trigger did not run for longer than a whole period, the older periods are not alerted.
 
 The overdue alert is a flag on the template of a recurring receivable in "Opakované položky". An item (tenant, receivable type and properties, [SCN-ITEM-IDENTITY](#scn-item-identity-which-rows-are-one-item)) is in one of these states:
 
@@ -534,7 +548,7 @@ The overdue alert is a flag on the template of a recurring receivable in "Opakov
 | Approved, on | The alert the daily check watches | The receivable template, "Upozornit" "ano" | "Uložená upozornění" |
 | Approved, off | An alert the owner switched off | The receivable template, "Upozornit" "ne" | "Uložená upozornění", "vypnuto" |
 | Rejected | A proposal the owner dismissed | A row of "Upozornění", "Stav" "zamítnuto" | "Zamítnuté návrhy" |
-| Waiting for the migration | A definition from before ADR-0014 | A row of "Upozornění" without "Stav" "zamítnuto" | "Upozornění k převodu do šablon" |
+| Waiting for the migration | A definition from before alerts moved onto templates (December 2026) | A row of "Upozornění" without "Stav" "zamítnuto" | "Upozornění k převodu do šablon" |
 
 ```mermaid
 stateDiagram-v2
@@ -561,9 +575,9 @@ stateDiagram-v2
 | Tolerance (dny) | Grace days, 0–60; empty means 0, so the owner learns of a missed payment the day after (5 until December 2026). An alert turned on in the template form, or proposed, starts with 0 |
 | Upozorněno za období | The period alerted last, as text ("2026-04", "2026-Q2", "2026") |
 
-The alert's other values are the template's: tenant, receivable type, properties, amount (empty: the alert names no amount), repetition, due day and month, note. The columns are optional: a sheet without them still has templates, and no alerts. A new sheet gets them in its header row; an older one gets the missing ones at the end of its header row as soon as a template with alert values is saved. A template without a decision leaves the alert cells empty.
+The alert's other values are the template's: tenant, receivable type, properties, amount (empty: the alert names no amount), repetition, due day and month, note. The template is the one description of a recurring item: when alerts had their own definitions in "Upozornění", a rent was described twice, and a new amount or due day in one was not seen by the other. The columns are optional, so templates made before them keep working without columns only alerts need: a sheet without them still has templates, and no alerts. A new sheet gets them in its header row; an older one gets the missing ones at the end of its header row as soon as a template with alert values is saved. A template without a decision leaves the alert cells empty.
 
-**Only a receivable is alerted.** The daily check takes a template only when it is a "Pohledávka", "Aktivní" "ano" and "Upozornit" "ano". A liability is never alerted, even with "ano" typed into its cell: it is read and written without alert values. The template form shows the part "Upozornění na platbu po splatnosti" only for a receivable: "Upozornit, když platba nepřijde", and when ticked, "E-mail dlužníka", "Tolerance (dny)" and "Upozorněno za období", checked as in SCN-ALERT-ADD. Unticking a saved alert switches it off ("ne"); unticking an undecided one leaves it undecided. The templates page marks a template "upozornění zapnuto" or "upozornění vypnuto". Code: [`alertDefinitions`, `readTemplates`, `templateToSheetRow`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
+**Only a receivable is alerted.** The daily check takes a template only when it is a "Pohledávka", "Aktivní" "ano" and "Upozornit" "ano". A switched-off template is a recurring item that ended, so its alert stops too. A liability is never alerted, even with "ano" typed into its cell: it is read and written without alert values. The template form shows the part "Upozornění na platbu po splatnosti" only for a receivable: "Upozornit, když platba nepřijde", and when ticked, "E-mail dlužníka", "Tolerance (dny)" and "Upozorněno za období", checked as in SCN-ALERT-ADD. Unticking a saved alert switches it off ("ne"); unticking an undecided one leaves it undecided. The templates page marks a template "upozornění zapnuto" or "upozornění vypnuto". Code: [`alertDefinitions`, `readTemplates`, `templateToSheetRow`](../packages/rules/src/templates.ts), [`components/TemplateForm.vue`](../app/src/components/TemplateForm.vue).
 
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
@@ -612,13 +626,13 @@ Each value goes under its header, wherever the column is. For each saved alert t
 
 ### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
 
-"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto", so it stays rejected after a reload and on other devices. "Upozornění" holds only these rows (and definitions waiting for the migration): a rejection is about an item that may have no template, so it does not live on a template ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)). The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row, and so does "Týkající se těchto nemovitostí" when the proposal has properties. Without that column every row is a definition waiting for the migration. "Stav" is optional, unlike the other columns, so an older sheet is not stopped for a column that only marks rejections; "Aktivní" "ne" keeps an older Apps Script from checking the row.
+"Zamítnout" on a proposal stores it as a row of "Upozornění" with the proposal's values, "Aktivní" "ne" and "Stav" "zamítnuto", so it stays rejected after a reload and on other devices. "Upozornění" holds only these rows (and definitions waiting for the migration): a rejection is about an item that may have no template, so it does not live on a template. Stored on a template, a rejection would create a switched-off template for every rejected proposal, also for one-off "starting points" such as a deposit, and fill the templates page with items that do not recur. The sheet is created if needed; an older sheet without the column "Stav" gets it at the end of its header row, and so does "Týkající se těchto nemovitostí" when the proposal has properties. Without that column every row is a definition waiting for the migration. "Stav" is optional, unlike the other columns, so an older sheet is not stopped for a column that only marks rejections; "Aktivní" "ne" keeps an older Apps Script from checking the row.
 
 A rejected item is never proposed again, also not from its template, and a tenant with a rejected item gets no starting point; the tenant's other recurring series are still proposed. The rejected proposals are listed under "Zamítnuté návrhy" on the same page, paged; "Obnovit" deletes the row (only if it is still the same item), and the item is proposed again. The form refuses to add a rejected item ("Návrh pro … je zamítnutý. Obnovte ho v části „Zamítnuté návrhy“."). The daily check never checks a rejected row. Code: [`proposeTemplateAlerts`](../packages/rules/src/templates.ts), [`readDefinitions`, `rejectionToSheetRow`](../packages/rules/src/alerts.ts).
 
 ### SCN-ALERT-MIGRATE: Move the old alert definitions onto templates
 
-A spreadsheet from before [ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md) has its definitions in "Upozornění". The page lists them under "Upozornění k převodu do šablon"; they are neither saved alerts nor proposals, and the daily check reports them instead of checking them (SCN-OVERDUE-NOTIFY). "Převést do šablon (n)" does, for each:
+A spreadsheet from before alerts moved onto templates (December 2026) has its definitions in "Upozornění". The page lists them under "Upozornění k převodu do šablon"; they are neither saved alerts nor proposals, and the daily check reports them instead of checking them (SCN-OVERDUE-NOTIFY). "Převést do šablon (n)" does, for each:
 
 ```mermaid
 flowchart TD
@@ -629,6 +643,8 @@ flowchart TD
     new --> del
     fill --> del[Delete the definition's row,<br/>if it still holds the same item]
 ```
+
+An existing template keeps its values because it is the newer description of the item. The migration runs in the app, not in Apps Script by itself, so the owner sees the created templates and the differences. The definition's row is deleted, not kept marked as migrated, so the item is not described twice again; the spreadsheet's version history can undo the migration. Until it is done, the daily check reports the old definitions instead of checking them: checking both would mean two sources and two code paths, and an old definition and a template of the same item could both alert. A missing piece is reported, never skipped silently. The owner's steps: [manual testing](manual-testing.md#migrating-the-alert-definitions).
 
 An alerted period of another repetition than the template's is dropped. The alert columns are added to an older "Opakované položky" first. Rows are deleted from the bottom up; rejected proposals stay. The page then says "Převedeno do šablon: n." and, per definition, whether a template was created (check its kind and payment side) or flagged, and which values differed. If a row changed meanwhile, the migration stops and says so; the rest can be migrated after a reload. A sheet "Upozornění" that lacks a column (such as "E-mail dlužníka") is reported first, and "Doplnit chybějící sloupce" adds it, so its rows can be read. Code: [`migrateDefinition`](../packages/rules/src/templates.ts), `migrateDefinitions` in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts).
 

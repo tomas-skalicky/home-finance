@@ -1,4 +1,4 @@
-// Texts of the overdue e-mails (ADR-0006), in Czech. The draft to the tenant is never sent
+// Texts of the overdue e-mails (SCN-OVERDUE-NOTIFY), in Czech. The draft to the tenant is never sent
 // automatically: the owner reviews and sends it.
 import type { AlertDefinition, OverdueResult } from "./alerts";
 import { ALERTS, PERIODS, itemLabel } from "./alerts";
@@ -79,7 +79,7 @@ export function draftNotice(definition: AlertDefinition, result: Overdue, contex
   };
 }
 
-// Why the daily check skips the definitions still in the old "Upozornění" (ADR-0014): they wait for
+// Why the daily check skips the definitions still in the old "Upozornění" (SCN-ALERT-MIGRATE): they wait for
 // "Převést do šablon" in the app. `items` are "tenant (type)".
 export function legacyDefinitionsProblem(items: readonly string[]): string {
   return [

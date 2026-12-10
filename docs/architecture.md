@@ -115,11 +115,11 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Data | Where it lives | Notes |
 |---|---|---|
 | All records | The spreadsheet | Read fresh on every screen; never cached |
-| Templates of recurring items | Sheet "Opakované položky" in the same spreadsheet | Created by the app, read by the daily recording ([ADR-0013](adr/0013-templates-for-recurring-items.md)) |
-| Overdue alerts | Sheet "Opakované položky", columns "Upozornit", "E-mail dlužníka", "Tolerance (dny)", "Upozorněno za období" | A flag on a receivable's template; written by the app, read by the daily check ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
-| Tenants' e-mail addresses | Sheet "Opakované položky", column "E-mail dlužníka" | One per receivable template ([ADR-0014](adr/0014-overdue-alert-as-a-template-flag.md)) |
+| Templates of recurring items | Sheet "Opakované položky" in the same spreadsheet | Created by the app, read by the daily recording ([Recurring items](business-logic.md#recurring-items)) |
+| Overdue alerts | Sheet "Opakované položky", columns "Upozornit", "E-mail dlužníka", "Tolerance (dny)", "Upozorněno za období" | A flag on a receivable's template; written by the app, read by the daily check, so a recurring item is described once ([SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template)) |
+| Tenants' e-mail addresses | Sheet "Opakované položky", column "E-mail dlužníka" | One per receivable template ([SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template)) |
 | Rejected alert proposals | Sheet "Upozornění", rows with "Stav" "zamítnuto" | Created by the app when the first proposal is rejected, so a rejection holds on every device ([SCN-ALERT-REJECT](business-logic.md#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones)) |
-| Old alert definitions | Sheet "Upozornění", rows without "Stav" "zamítnuto" | Only in spreadsheets from before ADR-0014; reported by the daily check until "Převést do šablon" moves them |
+| Old alert definitions | Sheet "Upozornění", rows without "Stav" "zamítnuto" | Only in spreadsheets from before alerts moved onto templates; reported by the daily check until "Převést do šablon" moves them ([SCN-ALERT-MIGRATE](business-logic.md#scn-alert-migrate-move-the-old-alert-definitions-onto-templates)) |
 | Dropdown lists | Sheet "Seznamy", one named range (`bereich__…`) per list | Edited by the app through the named ranges |
 | Access token | App memory only | About 1 hour; no refresh token ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | Selected spreadsheet (ID, name), language | The device's local storage | |
@@ -136,7 +136,3 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | GitHub Pages, sign-in without a server, `drive.file` | [0003](adr/0003-github-pages-and-google-sign-in-without-server.md) |
 | Vue instead of React | [0004](adr/0004-vue-instead-of-react.md) |
 | Android picks spreadsheets in the phone's browser | [0005](adr/0005-android-picks-spreadsheets-in-the-browser.md) |
-| Alerts for overdue receivables | [0006](adr/0006-overdue-receivable-alerts.md) |
-| Templates of recurring receivables and liabilities | [0013](adr/0013-templates-for-recurring-items.md) |
-| The overdue alert is a flag on a receivable's template | [0014](adr/0014-overdue-alert-as-a-template-flag.md) |
-| Annual tax overview, read only | [0016](adr/0016-annual-tax-overview.md) |

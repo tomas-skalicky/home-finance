@@ -1,11 +1,11 @@
 <script setup lang="ts">
-// Adds a template of a recurring item, or edits a saved one (sheet "Opakované položky", ADR-0013).
+// Adds a template of a recurring item, or edits a saved one (sheet "Opakované položky", SCN-TEMPLATE-SAVE).
 // The upper part is the item in "Pohledávky a závazky", the lower part its payment in "Příjmy a
 // výdaje". The item's type, counterparty, properties and kind, the due day and the tax category are
 // chosen from select boxes: the spreadsheet's lists for the chosen type (the properties used in
 // "Pohledávky a závazky", the days 1–31). A saved value that is not in the list stays offered,
 // marked, so opening a template never changes it. The transaction type takes free text with
-// suggestions. A receivable has a third part, its overdue alert (ADR-0014); a liability never has one.
+// suggestions. A receivable has a third part, its overdue alert (SCN-ALERT-TEMPLATE); a liability never has one.
 // The checks are the rules' (parseTemplateInput).
 import {
   type AlertFlag,

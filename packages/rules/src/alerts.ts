@@ -1,4 +1,4 @@
-// Overdue receivables (ADR-0006): find recurring receivables in "Pohledávky a závazky", let the
+// Overdue receivables (SCN-ALERT-PROPOSE, SCN-OVERDUE-CHECK): find recurring receivables in "Pohledávky a závazky", let the
 // user confirm them as alert definitions, and decide each day which are overdue.
 import { type Column, findColumns, findOptionalColumn, normalizeHeader } from "./columns";
 import { type IsoDate, addDays, daysBetween, daysInMonth, monthIndex, parseAmount, parseDate, parts, toIso } from "./dates";

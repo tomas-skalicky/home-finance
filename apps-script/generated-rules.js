@@ -868,7 +868,7 @@ var HomeFinanceRules = (() => {
       variableSymbol: "Variabilní symbol",
       account: "Banka / Interní doklad / Pokladna"
     },
-    // The overdue alert of a receivable (ADR-0014). Optional: a sheet without them has templates but
+    // The overdue alert of a receivable (SCN-ALERT-TEMPLATE). Optional: a sheet without them has templates but
     // no alerts. The app adds them at the end of the header row when they are first needed.
     alertHeaders: {
       // "ano": alert on; "ne": switched off; empty: not decided yet (the item may be proposed).

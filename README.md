@@ -28,9 +28,6 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 - [ADR-0003](docs/adr/0003-github-pages-and-google-sign-in-without-server.md): GitHub Pages hosting and Google sign-in without a server
 - [ADR-0004](docs/adr/0004-vue-instead-of-react.md): Vue instead of React
 - [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md): the Android app picks spreadsheets in the phone's browser
-- [ADR-0006](docs/adr/0006-overdue-receivable-alerts.md): alerts for overdue receivables
-- [ADR-0014](docs/adr/0014-overdue-alert-as-a-template-flag.md): the overdue alert is a flag on the template of a recurring receivable
-- [ADR-0016](docs/adr/0016-annual-tax-overview.md): the annual tax overview is computed in the app, from "Příjmy a výdaje"
 
 ## Setup after cloning
 
@@ -87,7 +84,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
    clasp push
    ```
 
-   Then, once, in the Apps Script editor: run `installDailyOverdueCheck` and allow the access it asks for. It creates the daily check of overdue receivables ([ADR-0006](docs/adr/0006-overdue-receivable-alerts.md)).
+   Then, once, in the Apps Script editor: run `installDailyOverdueCheck` and allow the access it asks for. It creates the daily check of overdue receivables ([SCN-OVERDUE-NOTIFY](docs/business-logic.md#scn-overdue-notify-daily-overdue-notifications-and-draft-to-the-tenant)).
 
 7. **Checks:** `npm run format:check`, `npm run lint`, `npm run typecheck` and `npm test` (`npm run format` fixes the formatting; [Formatting and lint](docs/workflows.md#formatting-and-lint)). End-to-end tests: `npm run e2e`. Locally they use the installed Google Chrome; otherwise run `npx playwright install chromium` first. CI runs all of them and fails if `apps-script/generated-rules.js` is out of date.
 

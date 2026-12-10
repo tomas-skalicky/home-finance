@@ -93,7 +93,7 @@ test("adds the column Stav to an alerts sheet made before it existed when a prop
   ];
   sheets.write(spreadsheet, "'Upozornění'!A1", [older, ["ano", "Nájemce A (demo)", "", "Nájemné", 15000, "měsíčně", 15, "", 5, "", ""]], false);
   await openAlerts(page, app);
-  // Without "Stav" every row is a definition from before ADR-0014, waiting for the migration.
+  // Without "Stav" every row is a definition from before alerts moved onto templates (SCN-ALERT-MIGRATE), waiting for the migration.
   await expect(page.locator("section[aria-labelledby=alert-legacy] li")).toHaveText(["Nájemce A (demo) (Nájemné)"]);
   await expect(page.locator("section[aria-labelledby=alert-saved] .cards li")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);

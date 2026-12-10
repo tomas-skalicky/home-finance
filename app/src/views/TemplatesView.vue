@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// "Opakované položky" (ADR-0013): the templates of recurring receivables and liabilities, ordered by
+// "Opakované položky" (SCN-TEMPLATE-ORDER): the templates of recurring receivables and liabilities, ordered by
 // how likely each is to be entered next (orderTemplates), with "Zapsat" per template and "Zapsat
 // vše za tento měsíc". Templates are made with "Uložit jako šablonu" on a row of "Pohledávky a
-// závazky", or added here. A receivable's template may carry its overdue alert (ADR-0014), shown
+// závazky", or added here. A receivable's template may carry its overdue alert (SCN-ALERT-TEMPLATE), shown
 // here and edited in the form or on the "Upozornění" page. Nothing is cached (ADR-0001). The
 // operations on a template are in its menu (SCN-ROW-MENU); selected templates can be deleted at
 // once (SCN-BULK-DELETE).

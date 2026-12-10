@@ -94,7 +94,7 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 - [ ] [SCN-ALERT-MANAGE] "Vypnout" → "vypnuto", the template says "Upozornit" "ne"; "Smazat" → confirmation says the template stays → the alert is gone, the template's "Upozornit" is empty, and the item is proposed again "ze šablony".
 - [ ] [SCN-ALERT-TEMPLATE] "Opakované položky" → "Upravit" on a rent template: the part "Upozornění na platbu po splatnosti" with "Upozornit, když platba nepřijde"; tick it, enter an address and grace days, save: "upozornění zapnuto" in the list, the alert on the "Upozornění" page. Change "Pohledávka / Závazek" to "Závazek" in a new template: the alert part disappears. Type "ano" into "Upozornit" of a liability template directly in the sheet: neither page nor the daily check treats it as an alert.
 - [ ] [SCN-ALERT-REJECT] "Zamítnout" on C's proposal: "Návrh pro Nájemce C (demo) (Nájemné) byl zamítnut…"; C leaves "Návrhy" and appears under "Zamítnuté návrhy"; the sheet "Upozornění" is created, C's row has "Aktivní" "ne" and "Stav" "zamítnuto". "Načíst znovu", or open the app on another device: C is still rejected and not proposed. "Přidat upozornění" for C with type "Nájemné": "Návrh pro Nájemce C (demo) (Nájemné) je zamítnutý…". "Obnovit": the row is gone and C is proposed again. Save A, reject B: only C is left in "Návrhy", once.
-- [ ] [SCN-ALERT-MIGRATE] See [Migrating the alert definitions](#migrating-the-alert-definitions-adr-0014) below.
+- [ ] [SCN-ALERT-MIGRATE] See [Migrating the alert definitions](#migrating-the-alert-definitions) below.
 - [ ] [SCN-OVERDUE-CHECK] The status shown under each saved alert matches the table: an unpaid receivable after due date + grace days is "… dní po splatnosti"; a switched-off template says the check does not watch it.
 - [ ] [SCN-OVERDUE-NOTIFY] See [Apps Script](#apps-script) below.
 - [ ] [SCN-PUSH] See [Apps Script](#apps-script) below.
@@ -129,7 +129,7 @@ The script is bound to the real spreadsheet, so test on a **copy**: in Google Sh
 
 The automated harness (`test/apps-script/`) covers the same logic with fake services; this manual run checks the real Google services, scopes and permissions.
 
-## Migrating the alert definitions (ADR-0014)
+## Migrating the alert definitions
 
 [SCN-ALERT-MIGRATE] What the owner does once with an existing spreadsheet, and how to test it on a copy:
 

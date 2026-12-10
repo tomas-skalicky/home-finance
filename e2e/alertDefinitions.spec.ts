@@ -48,7 +48,7 @@ test("adds an alert with every field, checking the values first", async ({ page,
   await form(page).getByRole("checkbox").uncheck();
   await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Upozornění pro Nájemce C (demo) bylo přidáno.")).toBeVisible();
-  // C has no template for "Služby": one is created (ADR-0014), with the alert switched off as
+  // C has no template for "Služby": one is created (SCN-ALERT-ADD), with the alert switched off as
   // entered. Stored as given: the period stays text, the amount a number.
   expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(TEMPLATE_HEADER_ROW);
   expect(sheets.row(demoId, "Opakované položky", 2)).toEqual([

@@ -43,7 +43,7 @@ test("saves confirmed proposals and shows today's status", async ({ page, app, s
   await page.getByRole("button", { name: "Uložit vybrané (2)" }).click();
 
   await expect(page.getByText("Uloženo: 2")).toBeVisible();
-  // Each confirmed proposal creates the item's template with the alert on (ADR-0014): the payment
+  // Each confirmed proposal creates the item's template with the alert on (SCN-ALERT-SAVE): the payment
   // side guessed, "Pevná částka" "ne", so the daily job does not start writing rows.
   expect(sheets.row(demoId, "Opakované položky", 1)).toEqual(TEMPLATE_HEADER_ROW);
   const rent = ["Pohledávka", "Nájemné"];

@@ -2,7 +2,7 @@
 // made-up data only. Required headers and named ranges come from @home-finance/rules, so the demo
 // always matches the rules. The other columns (date, amount, …) are an assumed layout for testing.
 // The sheets "Opakované položky" and "Upozornění" are not part of the demo: the app creates the first
-// when a template or alert is saved (the tenants' e-mail addresses are entered there, ADR-0014), the
+// when a template or alert is saved (the tenants' e-mail addresses are entered there, SCN-ALERT-TEMPLATE), the
 // second when a proposal is rejected (SCN-ALERT-REJECT).
 import { ASSETS, INCOME_EXPENSES, LISTS, RECEIVABLES_PAYABLES } from "@home-finance/rules";
 

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, rowAction } from "./fixtures";
 
 // 25 April 2026, as in alerts.spec.ts. The demo proposes alerts for tenants A, B and C.
 test.beforeEach(async ({ page }) => {
@@ -20,7 +20,7 @@ test("rejects a proposal, keeps it rejected after a reload and restores it", asy
   await expect(rejectedSection(page)).toContainText("Žádné zamítnuté návrhy.");
   await expect(page.locator(".add-row")).toHaveCount(3);
 
-  await page.getByRole("button", { name: "Zamítnout návrh pro Nájemce C (demo) (Nájemné)" }).click();
+  await rowAction(proposal(page, "Nájemce C (demo)"), "Zamítnout návrh pro Nájemce C (demo) (Nájemné)");
   await expect(page.getByText("Návrh pro Nájemce C (demo) (Nájemné) byl zamítnut a už se nebude navrhovat.")).toBeVisible();
   await expect(proposal(page, "Nájemce C (demo)")).toHaveCount(0);
   await expect(page.locator(".add-row")).toHaveCount(2);
@@ -44,7 +44,7 @@ test("rejects a proposal, keeps it rejected after a reload and restores it", asy
   await expect(rejectedSection(page).locator(".cards li")).toHaveCount(1);
   await expect(page.locator(".add-row")).toHaveCount(2);
 
-  await rejectedSection(page).getByRole("button", { name: "Obnovit" }).click();
+  await rowAction(rejectedSection(page), "Obnovit");
   await expect(page.getByText("Návrh pro Nájemce C (demo) (Nájemné) je zpět mezi návrhy.")).toBeVisible();
   await expect(proposal(page, "Nájemce C (demo)")).toBeVisible();
   await expect(rejectedSection(page)).toContainText("Žádné zamítnuté návrhy.");
@@ -57,7 +57,7 @@ test("never proposes an item that is approved or rejected, and refuses to add a 
   await proposal(page, "Nájemce A (demo)").getByRole("checkbox").check();
   await page.getByRole("button", { name: "Uložit vybrané (1)" }).click();
   await expect(page.getByText("Uloženo: 1")).toBeVisible();
-  await page.getByRole("button", { name: "Zamítnout návrh pro Nájemce B (demo) (Nájemné)" }).click();
+  await rowAction(proposal(page, "Nájemce B (demo)"), "Zamítnout návrh pro Nájemce B (demo) (Nájemné)");
   await expect(page.getByText("Návrh pro Nájemce B (demo) (Nájemné) byl zamítnut a už se nebude navrhovat.")).toBeVisible();
 
   // A is approved, B rejected: only C is still pending, once.
@@ -98,7 +98,7 @@ test("adds the column Stav to an alerts sheet made before it existed when a prop
   await expect(page.locator("section[aria-labelledby=alert-saved] .cards li")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Zamítnout návrh pro Nájemce B (demo) (Nájemné)" }).click();
+  await rowAction(proposal(page, "Nájemce B (demo)"), "Zamítnout návrh pro Nájemce B (demo) (Nájemné)");
   await expect(rejectedSection(page).locator(".cards li")).toContainText("Nájemce B (demo)");
   expect(sheets.row(demoId, "Upozornění", 1)).toEqual([...older, "Stav"]);
   expect(sheets.row(demoId, "Upozornění", 2).slice(0, 2)).toEqual(["ano", "Nájemce A (demo)"]);

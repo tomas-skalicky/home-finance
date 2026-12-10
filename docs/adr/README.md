@@ -27,3 +27,4 @@
 | [0023](0023-template-values-and-payment-form.md) | Templates carry the document values; the payment form is derived from the item | Accepted; placeholders amended by 0025 |
 | [0024](0024-a-colour-per-property.md) | A colour per property, from all property texts; date filter periods | Accepted |
 | [0025](0025-template-placeholders-and-no-default-grace.md) | YYYY as the year placeholder, the note's month as a placeholder, no default grace days | Accepted |
+| [0026](0026-row-menu-and-deleting-selected-records.md) | A record's operations in a menu; selected records deleted at once, all or nothing | Accepted |

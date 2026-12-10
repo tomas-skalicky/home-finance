@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, rowAction, rowActions } from "./fixtures";
 
 // A form field by its exact label (option texts must not match).
 const field = (page: Page, label: string) =>
@@ -14,7 +14,7 @@ test("repeats a receivable a month later in two clicks", async ({ page, app, she
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
   // Row 15: Nájemce B's April rent, paid.
-  await row(page, 15).getByRole("button", { name: "Zopakovat" }).click();
+  await rowAction(row(page, 15), "Zopakovat");
   await expect(page.getByRole("heading", { name: "Nový řádek podle řádku 15" })).toBeVisible();
   await expect(field(page, "Datum vzniku")).toHaveValue("1. 5. 2026");
   await expect(field(page, "Pohledávka / Závazek")).toHaveValue("Pohledávka");
@@ -39,7 +39,7 @@ test("repeats an income row without its document number and formula cells", asyn
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
   // Row 6: February's rent, P-2026-002.
-  await row(page, 6).getByRole("button", { name: "Zopakovat" }).click();
+  await rowAction(row(page, 6), "Zopakovat");
   await expect(field(page, "Datum")).toHaveValue("5. 3. 2026");
   await expect(field(page, "Číslo dokladu")).toHaveValue("");
   await expect(field(page, "Druh dokladu")).toHaveValue("Příjem");
@@ -64,6 +64,5 @@ test("offers no repeat on a sheet without rules of its own", async ({ page, app,
   await app.ready();
   await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
   await page.getByLabel("List").selectOption("Nájemní smlouvy");
-  await expect(row(page, 2).getByRole("button", { name: "Upravit" })).toBeVisible();
-  await expect(row(page, 2).getByRole("button", { name: "Zopakovat" })).toHaveCount(0);
+  expect(await rowActions(row(page, 2))).toEqual(["Upravit", "Smazat"]);
 });

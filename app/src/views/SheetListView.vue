@@ -4,7 +4,9 @@
 // editing, repeating ("Zopakovat") and deleting rows. A sheet without rules of its own (`sheet` null, see OtherSheetsView)
 // gets the same list without the rule check. Rows of "Pohledávky a závazky" also have "Uhrazeno"
 // (the payment goes into "Příjmy a výdaje") and "Uložit jako šablonu" (ADR-0013). Nothing is cached (ADR-0001).
-// Rows of a sheet with a property column have the property's colour (SCN-PROPERTY-COLOUR).
+// Rows of a sheet with a property column have the property's colour (SCN-PROPERTY-COLOUR). The
+// operations on a row are in its menu (SCN-ROW-MENU); selected rows can be deleted at once
+// (SCN-BULK-DELETE).
 import {
   type SavedTemplate,
   DEPENDENT_SHEETS,
@@ -46,12 +48,26 @@ import { useI18n } from "vue-i18n";
 import { activeFilters, describeColumn, matchesFilters, tableWidth } from "../columnFilters";
 import ColumnFilters from "../components/ColumnFilters.vue";
 import Pager from "../components/Pager.vue";
+import RowMenu from "../components/RowMenu.vue";
+import SelectionBar from "../components/SelectionBar.vue";
 import RowForm, { type EditTarget, type Prefill, type RepeatSource } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
 import TemplateForm from "../components/TemplateForm.vue";
-import { SheetsApiError, a1Range, deleteRow, getRangeLists, getRowFormulas, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
+import {
+  SheetsApiError,
+  a1Range,
+  deleteRow,
+  deleteRows,
+  getRangeLists,
+  getRowFormulas,
+  getSheetInfo,
+  getValues,
+  updateCells,
+  validationSource,
+} from "../google/sheets";
 import { approveDueException, loadDueExceptions } from "../dueExceptions";
 import { usePagination } from "../pagination";
+import { useSelection } from "../selection";
 import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
 import { useStoredFilters } from "../storedFilters";
 import { useSession } from "../session";
@@ -88,6 +104,8 @@ const adding = ref(false);
 const editing = ref<EditTarget | null>(null);
 const repeating = ref<RepeatSource | null>(null);
 const confirmDelete = ref<Row | null>(null);
+// The selected rows to delete, in the order of the list, while their deletion awaits confirmation.
+const confirmBulk = ref<Row[] | null>(null);
 const status = ref<string | null>(null);
 // "Uhrazeno": the receivable or liability being paid, and the "Příjmy a výdaje" form for its payment.
 const paying = ref<{ row: Row; headers: string[]; prefill: Prefill; saved: SavedTemplates; template: SavedTemplate | null } | null>(null);
@@ -142,6 +160,16 @@ const filtered = computed(() => {
   );
 });
 const pagination = usePagination(filtered);
+const selection = useSelection(
+  computed(() => filtered.value.map((row) => row.rowNumber)),
+  computed(() => pagination.visible.value.map((row) => row.rowNumber)),
+);
+// A row's values in one line, for the confirmation of a deletion.
+const rowSummary = (row: Row) =>
+  row.cells
+    .slice(0, width.value)
+    .filter((c) => c.trim())
+    .join(" · ");
 const samples = computed(() => rows.value.map((row) => row.cells));
 
 // Columns whose filled cells are all numbers (amounts, counts, years) are right-aligned, like in a
@@ -182,6 +210,8 @@ function load() {
     loaded.value = false;
     problem.value = null;
     validation.value = new Map();
+    // Row numbers may name other rows once loaded again.
+    selection.clear();
     // The colours of all properties, read alongside, so they do not change once the rows are shown.
     const properties = loadProperties(withToken, id);
     let values: string[][];
@@ -245,6 +275,7 @@ function closeForms() {
   editing.value = null;
   repeating.value = null;
   confirmDelete.value = null;
+  confirmBulk.value = null;
   paying.value = null;
   templating.value = null;
 }
@@ -442,6 +473,38 @@ function doDelete() {
   });
 }
 
+function startBulkDelete() {
+  closeForms();
+  status.value = null;
+  const chosen = new Set(selection.keys.value);
+  confirmBulk.value = rows.value.filter((row) => chosen.has(row.rowNumber));
+}
+
+// Deletes the selected rows in one request, only if every one of them still holds what the user
+// saw; otherwise nothing is deleted and the list is loaded again.
+function doBulkDelete() {
+  const chosen = confirmBulk.value;
+  if (!chosen || chosen.length === 0 || !spreadsheet.value || sheetId.value === null) return;
+  const id = spreadsheet.value.id;
+  const targetSheetId = sheetId.value;
+  const numbers = chosen.map((row) => row.rowNumber);
+  const first = Math.min(...numbers);
+  const last = Math.max(...numbers);
+  void run(async () => {
+    const current = await withToken((accessToken) => getValues(accessToken, id, a1Range(definition.value.sheetName, `A${first}:ZZ${last}`)));
+    const changed = chosen.filter((row) => !sameRow(current[row.rowNumber - first] ?? [], row.cells)).map((row) => row.rowNumber);
+    confirmBulk.value = null;
+    if (changed.length > 0) {
+      await load();
+      problem.value = t("list.bulkConflict", { rows: changed.join(", ") });
+      return;
+    }
+    await withToken((accessToken) => deleteRows(accessToken, id, targetSheetId, numbers));
+    await load();
+    status.value = t("list.bulkDeleted", { rows: numbers.join(", ") });
+  });
+}
+
 function onSaved(rowNumber: number) {
   closeForms();
   void (async () => {
@@ -538,17 +601,21 @@ watch(
     />
     <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
       <p>{{ t("list.confirmDelete", { row: confirmDelete.rowNumber }) }}</p>
-      <p class="hint">
-        {{
-          confirmDelete.cells
-            .slice(0, width)
-            .filter((c) => c.trim())
-            .join(" · ")
-        }}
-      </p>
+      <p class="hint">{{ rowSummary(confirmDelete) }}</p>
       <p class="actions">
         <button type="button" class="danger" :disabled="busy" @click="doDelete">{{ t("list.delete") }}</button>
         <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
+      </p>
+    </div>
+
+    <div v-if="confirmBulk" class="add-row" role="alertdialog" :aria-label="t('selection.delete', { n: confirmBulk.length })">
+      <p>{{ t("list.confirmBulkDelete", { n: confirmBulk.length }) }}</p>
+      <ul class="hint bulk-list">
+        <li v-for="row in confirmBulk" :key="row.rowNumber">{{ row.rowNumber }}: {{ rowSummary(row) }}</li>
+      </ul>
+      <p class="actions">
+        <button type="button" class="danger" :disabled="busy" @click="doBulkDelete">{{ t("list.delete") }}</button>
+        <button type="button" :disabled="busy" @click="confirmBulk = null">{{ t("common.cancel") }}</button>
       </p>
     </div>
 
@@ -584,13 +651,23 @@ watch(
         <template v-if="filtering">{{ t("list.shown", { shown: filtered.length, total: rows.length }) }}</template>
         <template v-else>{{ t("list.count", rows.length) }}</template>
       </p>
+      <SelectionBar :count="selection.count.value" :busy="busy" @delete="startBulkDelete" @clear="selection.clear()" />
       <p v-if="rows.length === 0" class="hint">{{ t("list.empty") }}</p>
       <p v-else-if="filtered.length === 0" class="hint">{{ t("list.noMatch") }}</p>
       <div v-else class="table-wrap">
         <table class="sheet">
           <thead>
             <tr>
-              <th scope="col">#</th>
+              <th scope="col" class="row-num">
+                <input
+                  type="checkbox"
+                  :checked="selection.allVisible.value"
+                  :indeterminate="selection.someVisible.value"
+                  :disabled="busy"
+                  :aria-label="t('list.selectPage')"
+                  @change="selection.toggleVisible()"
+                />#
+              </th>
               <th v-for="i in shownColumns" :key="i" scope="col" :class="{ num: numericColumns.has(i) }">{{ headers[i] }}</th>
               <th scope="col" class="row-actions">{{ t("list.actions") }}</th>
             </tr>
@@ -602,15 +679,25 @@ watch(
               :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0, property: propertyOf(row) !== '' }"
               :style="propertyStyle(propertyOf(row))"
             >
-              <td class="row-num">{{ row.rowNumber }}</td>
+              <td class="row-num">
+                <input
+                  type="checkbox"
+                  :checked="selection.isSelected(row.rowNumber)"
+                  :disabled="busy"
+                  :aria-label="t('list.select', { row: row.rowNumber })"
+                  @change="selection.toggle(row.rowNumber)"
+                />{{ row.rowNumber }}
+              </td>
               <td v-for="c in shownColumns" :key="c" :class="{ num: numericColumns.has(c) }">{{ row.cells[c] }}</td>
               <td class="row-actions">
                 <div>
-                  <button type="button" :disabled="busy" @click="startEdit(row)">{{ t("list.edit") }}</button>
-                  <button v-if="sheet" type="button" :disabled="busy" @click="startRepeat(row)">{{ t("list.repeat") }}</button>
-                  <button v-if="itemsSheet && canPay(row)" type="button" :disabled="busy" @click="startPay(row)">{{ t("pay.button") }}</button>
-                  <button v-if="itemsSheet" type="button" :disabled="busy" @click="startTemplate(row)">{{ t("templates.saveAsTemplate") }}</button>
-                  <button type="button" class="ghost-danger" :disabled="busy" @click="startDelete(row)">{{ t("list.delete") }}</button>
+                  <RowMenu :label="t('list.rowMenu', { row: row.rowNumber })" :disabled="busy">
+                    <button type="button" role="menuitem" @click="startEdit(row)">{{ t("list.edit") }}</button>
+                    <button v-if="sheet" type="button" role="menuitem" @click="startRepeat(row)">{{ t("list.repeat") }}</button>
+                    <button v-if="itemsSheet && canPay(row)" type="button" role="menuitem" @click="startPay(row)">{{ t("pay.button") }}</button>
+                    <button v-if="itemsSheet" type="button" role="menuitem" @click="startTemplate(row)">{{ t("templates.saveAsTemplate") }}</button>
+                    <button type="button" role="menuitem" class="ghost-danger" @click="startDelete(row)">{{ t("list.delete") }}</button>
+                  </RowMenu>
                 </div>
               </td>
             </tr>

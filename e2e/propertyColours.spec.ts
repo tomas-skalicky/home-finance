@@ -32,3 +32,23 @@ test("a property has one colour of its own in every list", async ({ page, app, s
   // A row without a property has no colour.
   await expect(receivables.filter({ hasNotText: "Byt A (demo)" }).first()).not.toHaveClass(/property/);
 });
+
+// covers: SCN-PROPERTY-COLOUR, SCN-OTHER-SHEETS
+test("colours the rows of another sheet whose header is below a title, as Zásoby a majetek", async ({ page, app }) => {
+  await app.ready();
+  await app.goto("prijmy-vydaje");
+  await page.getByLabel("Na stránku").selectOption("100");
+  const hueB = await hueOf(page.getByRole("table").locator("tbody tr").filter({ hasText: "Byt B (demo)" }).first());
+
+  await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
+  await expect(page.getByLabel("List")).toHaveValue("Zásoby a majetek");
+  // The title "Zásoby a majetek (demo)" is in row 1, the header in row 2.
+  await expect(page.getByLabel("Řádek záhlaví")).toHaveValue("2");
+  await expect(page.locator("table.sheet thead th")).toHaveText(["#", "Datum", "Název", "Druh", "Nemovitost", "Peněžní suma", "Poznámka", "Akce"]);
+  const rows = page.locator("table.sheet tbody tr");
+  await expect(rows).toHaveCount(3);
+  for (const row of await rows.all()) {
+    await expect(row).toHaveClass(/property/);
+    expect(await hueOf(row)).toBe(hueB);
+  }
+});

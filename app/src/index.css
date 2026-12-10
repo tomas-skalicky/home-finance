@@ -736,6 +736,7 @@ form.add-row {
 }
 
 .cards .actions {
+  justify-content: flex-end;
   margin-top: auto;
   padding-top: var(--sp-3);
 }
@@ -830,12 +831,6 @@ form.add-row {
 .proposal-head .choice {
   font-size: var(--fs-md);
   flex-wrap: wrap;
-}
-
-.proposal-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-2) var(--sp-4);
 }
 
 .add-row:has(.proposal-head input:checked) {
@@ -1080,6 +1075,7 @@ table.sheet td.row-actions {
 
 .row-actions > div {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--sp-1);
 }
@@ -1468,4 +1464,88 @@ form.rename small {
 .combobox li[aria-selected="true"],
 .combobox li[role="option"]:hover {
   background: var(--zebra);
+}
+
+/* ---------- Row menu (SCN-ROW-MENU) and selection (SCN-BULK-DELETE) ---------- */
+
+/* The button with three lines at the end of a record; its menu is moved to <body> (RowMenu.vue). */
+button.row-menu-trigger {
+  min-height: 2rem;
+  width: 2rem;
+  padding: 0;
+}
+
+button.row-menu-trigger[aria-expanded="true"] {
+  background: var(--surface-3);
+  border-color: var(--muted);
+}
+
+.row-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  max-width: calc(100vw - 2 * var(--sp-2));
+  padding: var(--sp-1);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+}
+
+.row-menu [role="menuitem"] {
+  justify-content: flex-start;
+  width: 100%;
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+.row-menu [role="menuitem"]:hover:not(:disabled),
+.row-menu [role="menuitem"]:focus-visible {
+  background: var(--surface-2);
+  border-color: transparent;
+}
+
+.row-menu [role="menuitem"].ghost-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+}
+
+/* The checkbox that selects a record sits beside its number, so the number stays the first cell. */
+table.sheet .row-num input[type="checkbox"],
+.card-select input[type="checkbox"] {
+  width: 1rem;
+  height: 1rem;
+  margin: 0 var(--sp-2) 0 0;
+  vertical-align: middle;
+}
+
+/* Shown while records are selected: how many, and what can be done with them. */
+.selection-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-3);
+  margin: var(--sp-3) 0;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--accent-soft);
+  border-radius: var(--r-md);
+}
+
+.selection-bar strong {
+  margin-right: auto;
+}
+
+.card-select {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.bulk-list {
+  max-height: 14rem;
+  overflow: auto;
+  margin: 0;
+  padding-left: var(--sp-5);
 }

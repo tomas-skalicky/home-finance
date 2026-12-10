@@ -24,6 +24,7 @@ import {
   readItems,
   readTemplates,
   receivablesPayablesChanges,
+  sheetDate,
   templateToSheetRow,
 } from "@home-finance/rules";
 import {
@@ -210,9 +211,9 @@ export async function loadPayments(withToken: Call, spreadsheetId: string): Prom
 
 export type Recording = { template: Template; occurrence: Occurrence; amount: number | null };
 
-// "Zapsat": appends one row per occurrence to "Pohledávky a závazky", as if typed (dates are ISO
-// text, which Sheets reads as dates), and gives each new row the dependent dropdowns, as the add
-// form does. Returns the row numbers written.
+// "Zapsat": appends one row per occurrence to "Pohledávky a závazky", as if typed (dates as
+// "05.01.2027", which the sheet reads as dates in the owner's format, see sheetDate), and gives each
+// new row the dependent dropdowns, as the add form does. Returns the row numbers written.
 export async function recordOccurrences(
   withToken: Call,
   spreadsheetId: string,
@@ -230,7 +231,8 @@ export async function recordOccurrences(
     const row = itemRowValues(header, template, occurrence, amount, used);
     if ("missingHeaders" in row) throw new Error(`Missing columns: ${row.missingHeaders.join(", ")}`);
     used.push(row.documentNumber);
-    const rowNumber = await withToken((t) => appendRow(t, spreadsheetId, sheetName, headerRowNumber, row.values));
+    const values = row.values.map((value, index) => (row.dateIndexes.includes(index) ? sheetDate(String(value)) : value));
+    const rowNumber = await withToken((t) => appendRow(t, spreadsheetId, sheetName, headerRowNumber, values));
     const changesFor = receivablesPayablesChanges as (key: string, value: unknown) => DependentChange<string>[];
     const ranges = finalDependentRanges(changesFor, "itemType", {
       itemType: template.itemType,

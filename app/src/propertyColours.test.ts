@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HUES, assignHues, propertyKey } from "./propertyColours";
+import { HUES, assignHues, propertyColumnByValues, propertyKey } from "./propertyColours";
 
 // covers: SCN-PROPERTY-COLOUR
 describe("property colours", () => {
@@ -26,5 +26,25 @@ describe("property colours", () => {
     const hues = assignHues(names(HUES.length + 3));
     expect(hues.size).toBe(HUES.length + 3);
     expect(new Set(hues.values()).size).toBe(HUES.length);
+  });
+});
+
+// covers: SCN-PROPERTY-COLOUR, SCN-OTHER-SHEETS
+describe("propertyColumnByValues", () => {
+  const known = new Set(["Byt A", "Garáž 1"]);
+
+  it("finds the column whose values are known properties, whatever its header", () => {
+    const rows = [
+      ["31.12.2026", "Odpisy", "Byt A", "-1000"],
+      ["31.12.2026", "Odpisy", " Garáž  1", "-500"],
+      ["31.12.2026", "Odpisy", "Kuchyňská linka", "-200"],
+    ];
+    expect(propertyColumnByValues(rows, 4, known)).toBe(2);
+  });
+
+  it("finds none when fewer than half of a column's values are properties", () => {
+    const rows = [["Byt A"], ["Kuchyňská linka"], ["Automobil"], [""]];
+    expect(propertyColumnByValues(rows, 1, known)).toBeNull();
+    expect(propertyColumnByValues([["x", "y"]], 2, known)).toBeNull();
   });
 });

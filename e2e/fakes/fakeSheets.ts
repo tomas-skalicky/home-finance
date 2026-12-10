@@ -8,7 +8,9 @@ import type { Route } from "@playwright/test";
 export const TEST_TOKEN = "e2e-token";
 
 type CellValue = string | number | boolean;
-type Cell = { value: CellValue; format?: "date" | "number"; formula?: string };
+// `shown`: how a date typed into a cell without a format is shown afterwards. Sheets gives the cell
+// the format of what was typed: "2026-05-10" stays ISO, "10.05.2026" stays DD.MM.YYYY.
+type Cell = { value: CellValue; format?: "date" | "number"; shown?: "iso" | "padded"; formula?: string };
 type Rule = { condition: { type: string; values?: { userEnteredValue?: string }[] }; strict?: boolean };
 type Grid = { r1: number; c1: number; r2: number; c2: number };
 
@@ -56,9 +58,12 @@ function parseUserEntered(value: unknown): Cell {
   if (typeof value === "number" || typeof value === "boolean") return { value };
   const text = String(value ?? "").trim();
   const local = /^(\d{1,2})\.\s*(\d{1,2})\.\s*(\d{4})$/.exec(text);
-  if (local) return { value: partsToSerial(Number(local[3]), Number(local[2]), Number(local[1])), format: "date" };
+  if (local) {
+    const padded = /^\d{2}\.\d{2}\.\d{4}$/.test(text);
+    return { value: partsToSerial(Number(local[3]), Number(local[2]), Number(local[1])), format: "date", ...(padded ? { shown: "padded" as const } : {}) };
+  }
   const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
-  if (iso) return { value: partsToSerial(Number(iso[1]), Number(iso[2]), Number(iso[3])), format: "date" };
+  if (iso) return { value: partsToSerial(Number(iso[1]), Number(iso[2]), Number(iso[3])), format: "date", shown: "iso" };
   const number = text.replace(/[\s ]/g, "");
   if (/^-?\d+(,\d+)?$/.test(number) || /^-?\d+(\.\d+)?$/.test(number)) return { value: Number(number.replace(",", ".")) };
   return { value: String(value ?? "") };
@@ -68,6 +73,9 @@ function formatted(cell: Cell | undefined): CellValue {
   if (!cell) return "";
   if (cell.format === "date" && typeof cell.value === "number") {
     const { y, m, d } = serialToParts(cell.value);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    if (cell.shown === "iso") return `${y}-${pad(m)}-${pad(d)}`;
+    if (cell.shown === "padded") return `${pad(d)}.${pad(m)}.${y}`;
     return `${d}. ${m}. ${y}`;
   }
   if (cell.format === "number" && typeof cell.value === "number") {
@@ -299,6 +307,12 @@ export class FakeSheets {
   row(spreadsheetId: string, title: string, rowNumber: number): CellValue[] {
     const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
     return this.read(spreadsheet, `${quote(title)}!A${rowNumber}:ZZ${rowNumber}`, true).values[0] ?? [];
+  }
+
+  // A row's values as the sheet shows them (formatted).
+  shownRow(spreadsheetId: string, title: string, rowNumber: number): CellValue[] {
+    const spreadsheet = this.spreadsheets.get(spreadsheetId)!;
+    return this.read(spreadsheet, `${quote(title)}!A${rowNumber}:ZZ${rowNumber}`, false).values[0] ?? [];
   }
 
   // Puts one value into a cell, as the owner typing into the sheet.

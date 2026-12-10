@@ -73,29 +73,29 @@ export const AMOUNT_HEADER_PATTERN = /částk|castk|suma|kč/i;
 const EXTRA_PATTERNS: Record<keyof ExtraColumns, RegExp> = {
   dueDate: /splatn/i,
   amount: AMOUNT_HEADER_PATTERN,
-  paid: /uhrazen|zaplacen|úhrad|uhrad|platba/i,
+  paid: /uhrazen|zaplacen|úhrad|uhrad|platba|inkas/i,
 };
 
 // The columns of "Pohledávky a závazky" that "Uhrazeno" fills besides the paid column: the amount
 // paid ("Částka inkasa / úhrady") and what is left ("Nedoplatek pohledávky / závazku"). Both are
-// optional. They are not the item's amount or paid column, though their headers look alike.
+// optional. They are not the item's amount or paid column, though their headers look alike. The
+// amount paid is an amount header about the payment; "Datum inkasa / úhrady" is the paid column.
 export type PaymentColumns = { paidAmount: number | null; shortfall: number | null };
-const PAID_AMOUNT_PATTERN = /inkas|(částk|castk).*(úhrad|uhrad)/i;
+const PAYMENT_PATTERN = /inkas|úhrad|uhrad/i;
+const isPaidAmount = (header: string) => PAYMENT_PATTERN.test(header) && AMOUNT_HEADER_PATTERN.test(header);
 const SHORTFALL_PATTERN = /nedoplat/i;
 
 export function detectPaymentColumns(headerRow: readonly unknown[]): PaymentColumns {
   const headers = headerRow.map(normalizeHeader);
-  const find = (pattern: RegExp) => {
-    const index = headers.findIndex((h) => pattern.test(h));
-    return index === -1 ? null : index;
-  };
-  return { paidAmount: find(PAID_AMOUNT_PATTERN), shortfall: find(SHORTFALL_PATTERN) };
+  const paidAmount = headers.findIndex(isPaidAmount);
+  const shortfall = headers.findIndex((h) => SHORTFALL_PATTERN.test(h));
+  return { paidAmount: paidAmount === -1 ? null : paidAmount, shortfall: shortfall === -1 ? null : shortfall };
 }
 
 export function detectExtraColumns(headerRow: readonly unknown[]): ExtraColumns {
   const headers = headerRow.map(normalizeHeader);
   const find = (pattern: RegExp) => {
-    const index = headers.findIndex((h) => pattern.test(h) && !PAID_AMOUNT_PATTERN.test(h) && !SHORTFALL_PATTERN.test(h));
+    const index = headers.findIndex((h) => pattern.test(h) && !isPaidAmount(h) && !SHORTFALL_PATTERN.test(h));
     return index === -1 ? null : index;
   };
   return { dueDate: find(EXTRA_PATTERNS.dueDate), amount: find(EXTRA_PATTERNS.amount), paid: find(EXTRA_PATTERNS.paid) };

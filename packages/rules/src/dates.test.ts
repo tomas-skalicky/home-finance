@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, daysBetween, fromSheetsSerial, isIsoDate, parseAmount, parseDate } from "./dates";
+import { addDays, daysBetween, fromSheetsSerial, isIsoDate, parseAmount, parseDate, sheetDate } from "./dates";
 
 // covers: SCN-ALERT-PROPOSE, SCN-OVERDUE-CHECK
 describe("dates", () => {
@@ -39,5 +39,14 @@ describe("dates", () => {
     expect(parseAmount("1200.5")).toBe(1200.5);
     expect(parseAmount("abc")).toBeNull();
     expect(parseAmount("")).toBeNull();
+  });
+});
+
+// covers: SCN-TEMPLATE-RECORD, SCN-PAY-FORM
+describe("sheetDate", () => {
+  it("writes a date as DD.MM.YYYY, as the sheets show dates", () => {
+    expect(sheetDate("2027-01-05")).toBe("05.01.2027");
+    expect(sheetDate("2026-12-31")).toBe("31.12.2026");
+    expect(parseDate(sheetDate("2027-01-05"))).toBe("2027-01-05");
   });
 });

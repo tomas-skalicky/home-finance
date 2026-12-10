@@ -216,6 +216,18 @@ export async function deleteRow(accessToken: string, spreadsheetId: string, shee
   ]);
 }
 
+// Deletes several rows of a sheet in one request, from the bottom up, so each row number still
+// names the row it named before the others were deleted.
+export async function deleteRows(accessToken: string, spreadsheetId: string, sheetId: number, rowNumbers: readonly number[]): Promise<void> {
+  const bottomUp = [...new Set(rowNumbers)].sort((a, b) => b - a);
+  if (bottomUp.length === 0) return;
+  await batchUpdate(
+    accessToken,
+    spreadsheetId,
+    bottomUp.map((rowNumber) => ({ deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: rowNumber - 1, endIndex: rowNumber } } })),
+  );
+}
+
 export type GridRange = { sheetId: number; startRowIndex?: number; endRowIndex?: number; startColumnIndex?: number; endColumnIndex?: number };
 export type NamedRange = { namedRangeId: string; name: string; range: GridRange };
 

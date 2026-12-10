@@ -50,6 +50,7 @@ import {
 import { definitionErrorText } from "../alerts/definitionErrors";
 import AlertForm from "../components/AlertForm.vue";
 import Pager from "../components/Pager.vue";
+import RowMenu from "../components/RowMenu.vue";
 import SessionError from "../components/SessionError.vue";
 import { LOCALE_TAGS, currentLocale } from "../i18n";
 import { usePagination } from "../pagination";
@@ -506,13 +507,15 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             </small>
             <p v-if="definition.note" class="hint">{{ definition.note }}</p>
             <p class="actions">
-              <button type="button" :disabled="busy" @click="openEdit(definition)">{{ t("alerts.edit") }}</button>
-              <button type="button" :disabled="busy" @click="toggle(definition)">
-                {{ definition.alert === "on" ? t("alerts.deactivate") : t("alerts.activate") }}
-              </button>
-              <button type="button" class="ghost-danger" :disabled="busy" @click="((confirmDelete = definition), (manageStatus = null))">
-                {{ t("alerts.delete") }}
-              </button>
+              <RowMenu :label="t('alerts.menu', { tenant: definition.counterparty, type: itemLabel(definition) })" :disabled="busy">
+                <button type="button" role="menuitem" @click="openEdit(definition)">{{ t("alerts.edit") }}</button>
+                <button type="button" role="menuitem" @click="toggle(definition)">
+                  {{ definition.alert === "on" ? t("alerts.deactivate") : t("alerts.activate") }}
+                </button>
+                <button type="button" role="menuitem" class="ghost-danger" @click="((confirmDelete = definition), (manageStatus = null))">
+                  {{ t("alerts.delete") }}
+                </button>
+              </RowMenu>
             </p>
             <div v-if="confirmDelete?.rowNumber === definition.rowNumber" role="alertdialog" :aria-label="t('alerts.delete')">
               <p>{{ t("alerts.confirmDelete", { tenant: definition.counterparty, type: itemLabel(definition) }) }}</p>
@@ -542,20 +545,20 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
                   t(`alerts.confidence.${item.proposal.confidence}`)
                 }}</span>
               </label>
-              <span class="proposal-actions">
-                <button type="button" class="link" :disabled="busy" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">
+              <RowMenu :label="t('alerts.proposalMenu', { tenant: item.proposal.counterparty, type: itemLabel(item.proposal) })" :disabled="busy">
+                <button type="button" role="menuitem" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">
                   {{ t("alerts.openInForm") }}
                 </button>
                 <button
                   type="button"
-                  class="link"
-                  :disabled="busy || saved.missingHeaders.length > 0"
+                  role="menuitem"
+                  :disabled="saved.missingHeaders.length > 0"
                   :aria-label="t('alerts.rejectLabel', { tenant: item.proposal.counterparty, type: itemLabel(item.proposal) })"
                   @click="reject(item)"
                 >
                   {{ t("alerts.reject") }}
                 </button>
-              </span>
+              </RowMenu>
             </div>
             <p class="hint">{{ evidenceText(item.proposal) }}</p>
             <div class="fields">
@@ -621,7 +624,9 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             </div>
             <p class="card-meta">{{ itemLabel(item) }}</p>
             <p class="actions">
-              <button type="button" :disabled="busy" @click="restore(item)">{{ t("alerts.restore") }}</button>
+              <RowMenu :label="t('alerts.rejectedMenu', { tenant: item.counterparty, type: itemLabel(item) })" :disabled="busy">
+                <button type="button" role="menuitem" @click="restore(item)">{{ t("alerts.restore") }}</button>
+              </RowMenu>
             </p>
           </li>
         </ul>

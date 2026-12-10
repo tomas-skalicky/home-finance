@@ -3,7 +3,9 @@
 // how likely each is to be entered next (orderTemplates), with "Zapsat" per template and "Zapsat
 // vše za tento měsíc". Templates are made with "Uložit jako šablonu" on a row of "Pohledávky a
 // závazky", or added here. A receivable's template may carry its overdue alert (ADR-0014), shown
-// here and edited in the form or on the "Upozornění" page. Nothing is cached (ADR-0001).
+// here and edited in the form or on the "Upozornění" page. Nothing is cached (ADR-0001). The
+// operations on a template are in its menu (SCN-ROW-MENU); selected templates can be deleted at
+// once (SCN-BULK-DELETE).
 import {
   PERIODS,
   type SavedTemplate,
@@ -23,8 +25,11 @@ import {
 } from "@home-finance/rules";
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import RowMenu from "../components/RowMenu.vue";
+import SelectionBar from "../components/SelectionBar.vue";
 import SessionError from "../components/SessionError.vue";
 import TemplateForm from "../components/TemplateForm.vue";
+import { useSelection } from "../selection";
 import { useSession } from "../session";
 import {
   type Items,
@@ -32,6 +37,7 @@ import {
   type SavedTemplates,
   TemplateMovedError,
   deleteTemplate,
+  deleteTemplates,
   loadItems,
   loadPayments,
   loadTemplateLists,
@@ -55,6 +61,8 @@ const problem = ref<string | null>(null);
 const adding = ref(false);
 const editing = ref<SavedTemplate | null>(null);
 const confirmDelete = ref<SavedTemplate | null>(null);
+// The selected templates to delete, while their deletion awaits confirmation.
+const confirmBulk = ref<SavedTemplate[] | null>(null);
 // Amounts typed for templates without one (energy), by template row.
 const amounts = reactive<Record<number, string>>({});
 
@@ -77,12 +85,17 @@ const today = () => parseDate(new Date())!;
 const recorded = computed(() => (items.value && "items" in items.value ? items.value.items : []));
 const ordered = computed(() => orderTemplates(saved.value?.templates ?? [], recorded.value, today()));
 const thisMonth = computed(() => dueThisMonth(saved.value?.templates ?? [], recorded.value, today()));
+// Every template is shown, so the page is the whole list.
+const shownRows = computed(() => ordered.value.map((s) => s.template.rowNumber));
+const selection = useSelection(shownRows, shownRows);
 
 function load() {
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   return run(async () => {
     problem.value = null;
+    // Row numbers may name other templates once loaded again.
+    selection.clear();
     const properties = loadProperties(withToken, id);
     saved.value = await loadTemplates(withToken, id);
     items.value = await loadItems(withToken, id);
@@ -97,6 +110,7 @@ function closeForms() {
   adding.value = false;
   editing.value = null;
   confirmDelete.value = null;
+  confirmBulk.value = null;
 }
 
 function amountOf(template: SavedTemplate): number | null {
@@ -191,6 +205,31 @@ function doDelete() {
   });
 }
 
+function startBulkDelete() {
+  closeForms();
+  status.value = null;
+  const chosen = new Set(selection.keys.value);
+  confirmBulk.value = ordered.value.map((s) => s.template).filter((template) => chosen.has(template.rowNumber));
+}
+
+function doBulkDelete() {
+  const chosen = confirmBulk.value;
+  if (!chosen || chosen.length === 0 || !spreadsheet.value || !saved.value) return;
+  const id = spreadsheet.value.id;
+  const header = saved.value.header;
+  void run(async () => {
+    try {
+      await deleteTemplates(withToken, id, header, chosen);
+    } catch (e) {
+      if (!(e instanceof TemplateMovedError)) throw e;
+      problem.value = t("templates.moved");
+    }
+    closeForms();
+    await load();
+    if (!problem.value) status.value = t("templates.bulkDeleted", { names: chosen.map(templateTitle).join(", ") });
+  });
+}
+
 const repetition = (template: Template) =>
   template.period === "monthly"
     ? t("templates.repetitionMonthly", { day: template.dueDay })
@@ -256,6 +295,17 @@ watch(
       </p>
     </div>
 
+    <div v-if="confirmBulk" class="add-row" role="alertdialog" :aria-label="t('selection.delete', { n: confirmBulk.length })">
+      <p>{{ t("templates.confirmBulkDelete", { n: confirmBulk.length }) }}</p>
+      <ul class="hint bulk-list">
+        <li v-for="template in confirmBulk" :key="template.rowNumber">{{ templateTitle(template) }} ({{ itemLabel(template) }})</li>
+      </ul>
+      <p class="actions">
+        <button type="button" class="danger" :disabled="busy" @click="doBulkDelete">{{ t("list.delete") }}</button>
+        <button type="button" :disabled="busy" @click="confirmBulk = null">{{ t("common.cancel") }}</button>
+      </p>
+    </div>
+
     <p v-if="status" class="ok" role="status">{{ status }}</p>
     <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
     <SessionError :error="error" />
@@ -270,10 +320,21 @@ watch(
         {{ t("templates.missingHeaders", { headers: saved.missingHeaders.join(", ") }) }}
       </p>
       <p v-else-if="ordered.length === 0" class="hint">{{ t("templates.none") }}</p>
-      <div v-else class="table-wrap">
+      <SelectionBar :count="selection.count.value" :busy="busy" @delete="startBulkDelete" @clear="selection.clear()" />
+      <div v-if="saved.exists && saved.missingHeaders.length === 0 && ordered.length > 0" class="table-wrap">
         <table class="sheet templates">
           <thead>
             <tr>
+              <th scope="col" class="row-num">
+                <input
+                  type="checkbox"
+                  :checked="selection.allVisible.value"
+                  :indeterminate="selection.someVisible.value"
+                  :disabled="busy"
+                  :aria-label="t('templates.selectAll')"
+                  @change="selection.toggleVisible()"
+                />
+              </th>
               <th scope="col">{{ t("templates.column.item") }}</th>
               <th scope="col">{{ t("templates.field.amount") }}</th>
               <th scope="col">{{ t("templates.field.period") }}</th>
@@ -289,6 +350,15 @@ watch(
               :class="{ inactive: !s.template.active, property: !!s.template.property }"
               :style="propertyStyle(s.template.property)"
             >
+              <td class="row-num">
+                <input
+                  type="checkbox"
+                  :checked="selection.isSelected(s.template.rowNumber)"
+                  :disabled="busy"
+                  :aria-label="t('templates.select', { name: templateTitle(s.template) })"
+                  @change="selection.toggle(s.template.rowNumber)"
+                />
+              </td>
               <td>
                 <strong>{{ templateTitle(s.template) }}</strong>
                 <br />
@@ -325,19 +395,21 @@ watch(
                     :aria-label="t('templates.amountFor', { counterparty: s.template.counterparty })"
                     :placeholder="t('templates.field.amount')"
                   />
-                  <button
-                    v-if="s.template.active"
-                    type="button"
-                    :disabled="busy"
-                    :aria-label="t('templates.recordFor', { counterparty: s.template.counterparty, period: s.next.periodKey })"
-                    @click="recordOne(s)"
-                  >
-                    {{ t("templates.record") }}
-                  </button>
-                  <button type="button" :disabled="busy" @click="(closeForms(), (editing = s.template))">{{ t("list.edit") }}</button>
-                  <button type="button" class="ghost-danger" :disabled="busy" @click="(closeForms(), (confirmDelete = s.template))">
-                    {{ t("list.delete") }}
-                  </button>
+                  <RowMenu :label="t('templates.menu', { name: templateTitle(s.template) })" :disabled="busy">
+                    <button
+                      v-if="s.template.active"
+                      type="button"
+                      role="menuitem"
+                      :aria-label="t('templates.recordFor', { counterparty: s.template.counterparty, period: s.next.periodKey })"
+                      @click="recordOne(s)"
+                    >
+                      {{ t("templates.record") }}
+                    </button>
+                    <button type="button" role="menuitem" @click="(closeForms(), (editing = s.template))">{{ t("list.edit") }}</button>
+                    <button type="button" role="menuitem" class="ghost-danger" @click="(closeForms(), (confirmDelete = s.template))">
+                      {{ t("list.delete") }}
+                    </button>
+                  </RowMenu>
                 </div>
               </td>
             </tr>

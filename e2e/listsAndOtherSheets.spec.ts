@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, rowAction } from "./fixtures";
 
 const items = (page: Page) => page.locator("table.sheet tbody tr td:nth-child(2)");
 const item = (page: Page, value: string) =>
@@ -29,7 +29,7 @@ test("adds, renames and deletes items of a dropdown list, changing only its name
   expect(sheets.namedRangeValues(demoId, "bereich__typy_zavazkov")).toEqual(otherList);
 
   // Rename: the item moves to its place in the order.
-  await item(page, "Služby").getByRole("button", { name: "Přejmenovat" }).click();
+  await rowAction(item(page, "Služby"), "Přejmenovat");
   await page.getByLabel("Přejmenovat").fill("Energie a služby");
   await page.locator("form.rename").getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Položka „Služby“ je nyní „Energie a služby“.")).toBeVisible();
@@ -37,7 +37,7 @@ test("adds, renames and deletes items of a dropdown list, changing only its name
   expect(sheets.namedRangeValues(demoId, "bereich__typy_pohladavok")).toEqual(["Energie a služby", "Kauce", "Nájemné", "Vyúčtování"]);
 
   // Delete: the cells below move up and the range shrinks.
-  await item(page, "Vyúčtování").getByRole("button", { name: "Smazat" }).click();
+  await rowAction(item(page, "Vyúčtování"), "Smazat");
   await expect(page.getByText(/Smazat položku „Vyúčtování“\?/)).toBeVisible();
   await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Položka „Vyúčtování“ byla smazána.")).toBeVisible();
@@ -73,7 +73,7 @@ test("offers an added list item in the dropdowns of the records", async ({ page,
 test("keeps the last item of a list and refuses a change when the list changed meanwhile", async ({ page, app, sheets, demoId }) => {
   await openLists(page, app, "bereich__danovy_zavierkovy");
   await expect(items(page)).toHaveText(["VDZ"]);
-  await item(page, "VDZ").getByRole("button", { name: "Smazat" }).click();
+  await rowAction(item(page, "VDZ"), "Smazat");
   await expect(page.getByRole("alert")).toHaveText("Seznam musí mít aspoň jednu položku.");
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
 
@@ -137,8 +137,9 @@ test("only shows a list computed by formulas, so they are not replaced by text",
   await expect(items(page)).toHaveText(["Dlouhodobá", "Krátkodobá"]);
   await expect(page.getByText("Tento seznam počítají vzorce v listu „Seznamy“. Upravte ho tam, aplikace by vzorce přepsala textem.")).toBeVisible();
   await expect(page.getByLabel("Nová položka")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Přejmenovat" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Smazat" })).toHaveCount(0);
+  // No menu and nothing to select: the list is only shown.
+  await expect(page.getByRole("button", { name: /^Akce/ })).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
 });
 
 const OTHER_HEADER = ["Nemovitost", "Smlouva od", "Nájemné", "Stav"];
@@ -181,14 +182,14 @@ test("lists, adds, edits and deletes rows of a sheet without a page of its own",
 
   // Edit.
   const row = (n: number) => page.locator("table.sheet tbody tr").filter({ has: page.locator("td:first-child", { hasText: new RegExp(`^${n}$`) }) });
-  await row(2).getByRole("button", { name: "Upravit" }).click();
+  await rowAction(row(2), "Upravit");
   await field("Stav").selectOption("ukončená");
   await form.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("Řádek 2 byl uložen.")).toBeVisible();
   expect(sheets.row(demoId, "Nájemní smlouvy", 2).at(-1)).toBe("ukončená");
 
   // Delete.
-  await row(2).getByRole("button", { name: "Smazat" }).click();
+  await rowAction(row(2), "Smazat");
   await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Řádek 2 byl smazán.")).toBeVisible();
   expect(sheets.row(demoId, "Nájemní smlouvy", 2)[0]).toBe("Byt B (demo)");

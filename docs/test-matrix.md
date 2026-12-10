@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 36
+    "Two or more layers" : 38
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -25,7 +25,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
 | [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 3 | — |
 | [SCN-DATE-PERIOD](business-logic.md#scn-date-period-filter-a-date-column-by-a-period): Filter a date column by a period | ✅ 1 | — | ✅ 1 | — |
-| [SCN-PROPERTY-COLOUR](business-logic.md#scn-property-colour-a-colour-per-property): A colour per property | ✅ 1 | — | ✅ 1 | — |
+| [SCN-PROPERTY-COLOUR](business-logic.md#scn-property-colour-a-colour-per-property): A colour per property | ✅ 1 | — | ✅ 2 | — |
 | [SCN-PAGINATION](business-logic.md#scn-pagination-pages-of-a-list): Pages of a list | ✅ 1 | — | ✅ 3 | ✅ |
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
@@ -34,7 +34,9 @@ pie showData title Scenarios by automated test layers
 | [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 3 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
-| [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | — | — | ✅ 3 | ✅ |
+| [SCN-ROW-MENU](business-logic.md#scn-row-menu-the-operations-on-a-record-in-its-menu): The operations on a record in its menu | — | — | ✅ 1 | ✅ |
+| [SCN-BULK-DELETE](business-logic.md#scn-bulk-delete-delete-selected-records-at-once): Delete selected records at once | ✅ 1 | — | ✅ 4 | ✅ |
+| [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | ✅ 1 | — | ✅ 4 | ✅ |
 | [SCN-ITEM-IDENTITY](business-logic.md#scn-item-identity-which-rows-are-one-item): Which rows are one item | ✅ 3 | ✅ 1 | ✅ 1 | — |
 | [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 10 | — | ✅ 5 | ✅ |
 | [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 2 | — | ✅ 2 | — |
@@ -46,7 +48,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 4 | — | ✅ 4 | ✅ |
 | [SCN-TAX-DEPRECIATION](business-logic.md#scn-tax-depreciation-depreciation-from-zásoby-a-majetek): Depreciation from "Zásoby a majetek" | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-TAX-FLAT-RATE](business-logic.md#scn-tax-flat-rate-actual-expenses-or-the-30--flat-rate): Actual expenses or the 30 % flat rate | ✅ 2 | — | ✅ 3 | ✅ |
-| [SCN-LISTS-EDIT](business-logic.md#scn-lists-edit-edit-the-dropdown-lists): Edit the dropdown lists | ✅ 1 | — | ✅ 4 | ✅ |
+| [SCN-LISTS-EDIT](business-logic.md#scn-lists-edit-edit-the-dropdown-lists): Edit the dropdown lists | ✅ 1 | — | ✅ 5 | ✅ |
 | [SCN-LISTS-SORTED](business-logic.md#scn-lists-sorted-lists-in-alphabetical-order): Lists in alphabetical order | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-ONEDIT](business-logic.md#scn-onedit-dependent-dropdowns-when-editing-the-sheet): Dependent dropdowns when editing the sheet | ✅ 4 | ✅ 3 | — | ✅ |
 | [SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template): The alert as a flag on a receivable's template | ✅ 3 | ✅ 1 | ✅ 2 | ✅ |
@@ -127,6 +129,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - Unit: [property colours](../app/src/propertyColours.test.ts#L5) (`app/src/propertyColours.test.ts`)
 - End-to-end: [a property has one colour of its own in every list](../e2e/propertyColours.spec.ts#L6) (`e2e/propertyColours.spec.ts`)
+- End-to-end: [colours the rows of another sheet whose header is below a title, as Zásoby a majetek](../e2e/propertyColours.spec.ts#L37) (`e2e/propertyColours.spec.ts`)
 
 ### SCN-PAGINATION: Pages of a list
 
@@ -185,11 +188,25 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L101) (`e2e/editDelete.spec.ts`)
 
+### SCN-ROW-MENU: The operations on a record in its menu
+
+- End-to-end: [keeps the operations on a row in a menu at its end, usable by keyboard](../e2e/rowMenu.spec.ts#L7) (`e2e/rowMenu.spec.ts`)
+
+### SCN-BULK-DELETE: Delete selected records at once
+
+- Unit: [selection](../app/src/selection.test.ts#L6) (`app/src/selection.test.ts`)
+- End-to-end: [deletes the selected rows at once, only after confirmation](../e2e/bulkDelete.spec.ts#L17) (`e2e/bulkDelete.spec.ts`)
+- End-to-end: [selects a page, lets hidden rows go and deletes nothing when a selected row changed meanwhile](../e2e/bulkDelete.spec.ts#L43) (`e2e/bulkDelete.spec.ts`)
+- End-to-end: [deletes selected templates at once](../e2e/bulkDelete.spec.ts#L95) (`e2e/bulkDelete.spec.ts`)
+- End-to-end: [deletes selected list items at once and keeps one](../e2e/bulkDelete.spec.ts#L112) (`e2e/bulkDelete.spec.ts`)
+
 ### SCN-OTHER-SHEETS: Any other sheet
 
-- End-to-end: [lists, adds, edits and deletes rows of a sheet without a page of its own](../e2e/listsAndOtherSheets.spec.ts#L147) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [reads another sheet from the header row the owner picks](../e2e/listsAndOtherSheets.spec.ts#L198) (`e2e/listsAndOtherSheets.spec.ts`)
-- End-to-end: [says when there is no other sheet](../e2e/listsAndOtherSheets.spec.ts#L211) (`e2e/listsAndOtherSheets.spec.ts`)
+- Unit: [guessHeaderRow](../app/src/headerRow.test.ts#L7) (`app/src/headerRow.test.ts`)
+- End-to-end: [lists, adds, edits and deletes rows of a sheet without a page of its own](../e2e/listsAndOtherSheets.spec.ts#L148) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [reads another sheet from the header row the owner picks](../e2e/listsAndOtherSheets.spec.ts#L199) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [says when there is no other sheet](../e2e/listsAndOtherSheets.spec.ts#L212) (`e2e/listsAndOtherSheets.spec.ts`)
+- End-to-end: [colours the rows of another sheet whose header is below a title, as Zásoby a majetek](../e2e/propertyColours.spec.ts#L37) (`e2e/propertyColours.spec.ts`)
 
 ### SCN-ITEM-IDENTITY: Which rows are one item
 
@@ -214,15 +231,15 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [saves a receivable as a template, with the repetition and the income side guessed](../e2e/recurringItems.spec.ts#L64) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L111) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [tells two flats of one tenant apart by the column Týkající se těchto nemovitostí](../e2e/recurringItems.spec.ts#L162) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [edits, switches off and deletes a template](../e2e/recurringItems.spec.ts#L262) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [chooses the item, due day and tax category from select boxes](../e2e/recurringItems.spec.ts#L287) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [edits, switches off and deletes a template](../e2e/recurringItems.spec.ts#L260) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [chooses the item, due day and tax category from select boxes](../e2e/recurringItems.spec.ts#L285) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-VALUES: A template's name and the values of its rows
 
 - Unit: [numbers the document in the year the row arose, not the year it is due](../packages/rules/src/templates.test.ts#L280) (`packages/rules/src/templates.test.ts`)
 - Unit: [values a template gives its rows](../packages/rules/src/templates.test.ts#L418) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L111) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L397) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-ORDER: Templates in the order they are entered
 
@@ -233,8 +250,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [uses when past rows were usually entered, not only the due day](../packages/rules/src/templates.test.ts#L202) (`packages/rules/src/templates.test.ts`)
 - Unit: [skips periods already recorded, also ahead, and puts switched-off templates last](../packages/rules/src/templates.test.ts#L224) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [lists templates by the next expected entry and records them](../e2e/recurringItems.spec.ts#L192) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [edits, switches off and deletes a template](../e2e/recurringItems.spec.ts#L262) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [explains how to make the first template](../e2e/recurringItems.spec.ts#L344) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [edits, switches off and deletes a template](../e2e/recurringItems.spec.ts#L260) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [explains how to make the first template](../e2e/recurringItems.spec.ts#L342) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-RECORD: Record a receivable or liability from its template
 
@@ -246,9 +263,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - Unit: [finds the template a row belongs to](../packages/rules/src/templates.test.ts#L166) (`packages/rules/src/templates.test.ts`)
 - Unit: [prefills the income row of a payment from the template](../packages/rules/src/templates.test.ts#L291) (`packages/rules/src/templates.test.ts`)
-- End-to-end: [marks a receivable as paid and writes the income row](../e2e/recurringItems.spec.ts#L351) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L377) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L393) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [marks a receivable as paid and writes the income row](../e2e/recurringItems.spec.ts#L349) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L375) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L391) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-PAY-FORM: What the payment form holds
 
@@ -256,7 +273,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [reads the amount of a saved payment row](../packages/rules/src/templates.test.ts#L308) (`packages/rules/src/templates.test.ts`)
 - Unit: [writes the date, the amount paid and the shortfall to the paid item](../packages/rules/src/templates.test.ts#L318) (`packages/rules/src/templates.test.ts`)
 - Unit: [the payment of an item](../packages/rules/src/templates.test.ts#L437) (`packages/rules/src/templates.test.ts`)
-- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L397) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 
@@ -298,6 +315,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-LISTS-EDIT: Edit the dropdown lists
 
 - Unit: [list items](../packages/rules/src/lists.test.ts#L5) (`packages/rules/src/lists.test.ts`)
+- End-to-end: [deletes selected list items at once and keeps one](../e2e/bulkDelete.spec.ts#L112) (`e2e/bulkDelete.spec.ts`)
 - End-to-end: [adds, renames and deletes items of a dropdown list, changing only its named range](../e2e/listsAndOtherSheets.spec.ts#L14) (`e2e/listsAndOtherSheets.spec.ts`)
 - End-to-end: [offers an added list item in the dropdowns of the records](../e2e/listsAndOtherSheets.spec.ts#L50) (`e2e/listsAndOtherSheets.spec.ts`)
 - End-to-end: [keeps the last item of a list and refuses a change when the list changed meanwhile](../e2e/listsAndOtherSheets.spec.ts#L73) (`e2e/listsAndOtherSheets.spec.ts`)

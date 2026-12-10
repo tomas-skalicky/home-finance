@@ -1,6 +1,6 @@
 // The overdue alert as a flag on the template of a recurring receivable (ADR-0014).
 import { PROPERTY_HEADER, TEMPLATE_HEADER_ROW } from "@home-finance/rules";
-import { expect, test, type Page } from "./fixtures";
+import { expect, test, type Page, rowAction } from "./fixtures";
 
 // 25 April 2026, as in alerts.spec.ts: tenant A's April rent is unpaid, B's paid.
 test.beforeEach(async ({ page }) => {
@@ -132,7 +132,7 @@ test("turns the alert on in the template form, only for a receivable", async ({ 
   await expect(a.getByRole("checkbox")).toBeChecked();
 
   await page.getByRole("navigation").getByRole("link", { name: "Opakované položky" }).click();
-  await page.locator("table.templates tbody tr").getByRole("button", { name: "Upravit" }).click();
+  await rowAction(page.locator("table.templates tbody tr"), "Upravit");
   await expect(page.getByRole("heading", { name: "Upozornění na platbu po splatnosti" })).toBeVisible();
   await page.getByRole("checkbox", { name: "Upozornit, když platba nepřijde" }).check();
   // An empty "Tolerance (dny)" is none.
@@ -166,12 +166,12 @@ test("switches an alert off and deletes it, keeping the template", async ({ page
   await page.getByRole("button", { name: "Uložit vybrané (1)" }).click();
   const card = savedAlerts(page).filter({ hasText: "Nájemce A (demo)" });
 
-  await card.getByRole("button", { name: "Vypnout" }).click();
+  await rowAction(card, "Vypnout");
   await expect(page.getByText("Upozornění pro Nájemce A (demo) je vypnuté.")).toBeVisible();
   await expect(card).toContainText("vypnuto");
   expect(cell(sheets.row(demoId, "Opakované položky", 2), "Upozornit")).toBe("ne");
 
-  await card.getByRole("button", { name: "Smazat" }).click();
+  await rowAction(card, "Smazat");
   await expect(page.getByRole("alertdialog")).toContainText("Šablona v „Opakované položky“ zůstane");
   await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Upozornění pro Nájemce A (demo) bylo smazáno.")).toBeVisible();

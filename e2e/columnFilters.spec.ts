@@ -70,6 +70,37 @@ test("a due date column is matched exactly by a text or by a range of dates", as
   await expect(page.getByRole("list", { name: "Použité filtry" })).toHaveCount(0);
 });
 
+// covers: SCN-DATE-PERIOD
+test("a date column is filtered by a period counted back from today, also after a reload", async ({ page, app }) => {
+  await page.clock.setFixedTime(new Date("2026-02-20T10:00:00+01:00"));
+  await app.ready();
+  await app.goto("prijmy-vydaje");
+  const rows = page.getByRole("table").locator("tbody tr");
+  const chips = page.getByRole("list", { name: "Použité filtry" }).getByRole("listitem");
+  await page.getByLabel("Přidat filtr").selectOption("Datum");
+  const mode = page.getByLabel("Způsob filtrování");
+  // The demo rows are dated 5. 1., 12. 1., 5. 2., 20. 2., 1. 3. and 31. 12. 2026.
+  await mode.selectOption("Dnes");
+  await expect(rows).toHaveCount(1);
+  await expect(page.getByLabel("Od")).toHaveCount(0);
+  await mode.selectOption("Posledních 7 kalendářních dní");
+  await expect(rows).toHaveCount(1);
+  await mode.selectOption("Tento a předchozí kalendářní měsíc");
+  await expect(rows).toHaveCount(4);
+  await mode.selectOption("Tento kalendářní měsíc");
+  await expect(rows).toHaveCount(2);
+  await expect(chips).toHaveText([/Datum: tento kalendářní měsíc/]);
+
+  // A month later the same remembered filter shows that month.
+  await page.clock.setFixedTime(new Date("2026-03-02T10:00:00+01:00"));
+  await page.reload();
+  await app.signIn();
+  await app.goto("prijmy-vydaje");
+  await expect(chips).toHaveText([/Datum: tento kalendářní měsíc/]);
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("V-2026-002");
+});
+
 // covers: SCN-DUE-EXCEPTION
 test("a due date that is not a date can be approved for its document", async ({ page, app, sheets, demoId }) => {
   const column = sheets.row(demoId, "Pohledávky a závazky", 6).length + 1;

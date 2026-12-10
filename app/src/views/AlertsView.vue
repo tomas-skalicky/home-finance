@@ -53,6 +53,7 @@ import Pager from "../components/Pager.vue";
 import SessionError from "../components/SessionError.vue";
 import { LOCALE_TAGS, currentLocale } from "../i18n";
 import { usePagination } from "../pagination";
+import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
 import { useSession } from "../session";
 import { type SavedTemplates, TemplateMovedError, loadTemplateLists, loadTemplates } from "../templates/templatesData";
 
@@ -271,7 +272,9 @@ function load() {
       loadTemplateLists(withToken, id),
       loadTenants(withToken, id),
       loadReceivableTypes(withToken, id),
+      loadProperties(withToken, id),
     ]);
+    rememberProperties([...savedTemplates.templates, ...definitions.rejected].map((item) => item.property ?? ""));
     sheet.value = receivablesSheet;
     Object.assign(extra, detectExtraColumns(receivablesSheet.header));
     saved.value = definitions;
@@ -482,7 +485,12 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         </ul>
         <p v-if="savedList.length === 0" class="hint">{{ t("alerts.none") }}</p>
         <ul v-else class="cards">
-          <li v-for="definition in savedPages.visible.value" :key="definition.rowNumber" :class="{ inactive: definition.alert !== 'on' || !definition.active }">
+          <li
+            v-for="definition in savedPages.visible.value"
+            :key="definition.rowNumber"
+            :class="{ inactive: definition.alert !== 'on' || !definition.active, property: !!definition.property }"
+            :style="propertyStyle(definition.property)"
+          >
             <div class="card-head">
               <strong class="card-title">{{ definition.counterparty }}</strong>
               <span class="amount">{{ formatAmount(definition.amount) }}</span>
@@ -601,7 +609,13 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         <p v-if="rejectStatus" class="ok" role="status">{{ rejectStatus }}</p>
         <p v-if="saved.rejected.length === 0" class="hint">{{ t("alerts.noRejected") }}</p>
         <ul v-else class="cards">
-          <li v-for="item in rejectedPages.visible.value" :key="item.rowNumber" class="inactive">
+          <li
+            v-for="item in rejectedPages.visible.value"
+            :key="item.rowNumber"
+            class="inactive"
+            :class="{ property: !!item.property }"
+            :style="propertyStyle(item.property)"
+          >
             <div class="card-head">
               <strong class="card-title">{{ item.counterparty }}</strong>
             </div>

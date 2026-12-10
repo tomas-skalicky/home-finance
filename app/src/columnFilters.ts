@@ -1,6 +1,6 @@
 // Filtering of the lists column by column (SCN-COLUMN-FILTER), and which columns of a sheet belong
 // to its records (SCN-LIST-COLUMNS). Pure functions; the fields are in components/ColumnFilters.vue.
-import { parseAmount, parseDate } from "@home-finance/rules";
+import { type IsoDate, addDays, daysInMonth, parseAmount, parseDate, parts, toIso } from "@home-finance/rules";
 
 // Up to this many distinct values a column is filtered by choosing one of them.
 export const MAX_CHOICES = 100;
@@ -18,8 +18,34 @@ export type ColumnFilter =
   | { kind: "value"; value: string }
   | { kind: "text"; text: string }
   // Dates as "2026-04-15", numbers as typed. `exact` compares with `from`; a range may have one end.
-  | { kind: "date" | "number"; exact: boolean; from: string; to: string };
+  // A date column may instead take a period counted back from today (`from` and `to` are then unused).
+  | { kind: "date" | "number"; exact: boolean; from: string; to: string; period?: DatePeriod };
 export type Filters = Record<string, ColumnFilter>;
+
+// Periods of a date column, counted back from today, so a remembered one moves on with the days.
+export const DATE_PERIODS = ["today", "last7Days", "thisMonth", "thisAndLastMonth"] as const;
+export type DatePeriod = (typeof DATE_PERIODS)[number];
+export const isDatePeriod = (value: unknown): value is DatePeriod => DATE_PERIODS.includes(value as DatePeriod);
+
+// The first and last day of a period, both included: the last 7 days are today and the 6 before it;
+// a calendar month is the whole month, its days after today too.
+export function periodRange(period: DatePeriod, today: IsoDate): { from: IsoDate; to: IsoDate } {
+  const { year, month } = parts(today);
+  const previous = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
+  const monthEnd = toIso(year, month, daysInMonth(year, month));
+  switch (period) {
+    case "today":
+      return { from: today, to: today };
+    case "last7Days":
+      return { from: addDays(today, -6), to: today };
+    case "thisMonth":
+      return { from: toIso(year, month, 1), to: monthEnd };
+    case "thisAndLastMonth":
+      return { from: toIso(previous.year, previous.month, 1), to: monthEnd };
+  }
+}
+
+const todayIso = () => parseDate(new Date())!;
 
 export const parseNumber = (text: string): number | null => parseAmount(text.replace("−", "-").replace(/%\s*$/, ""));
 
@@ -50,9 +76,14 @@ export function describeColumn(label: string, cells: readonly string[], header =
 
 export const containsText = (value: string, needle: string) => value.toLocaleLowerCase().includes(needle.trim().toLocaleLowerCase());
 
-export function matchesFilter(cell: string, filter: ColumnFilter): boolean {
+export function matchesFilter(cell: string, filter: ColumnFilter, today: IsoDate = todayIso()): boolean {
   if (filter.kind === "value") return cell.trim() === filter.value;
   if (filter.kind === "text") return containsText(cell, filter.text);
+  if (filter.kind === "date" && isDatePeriod(filter.period)) {
+    const { from, to } = periodRange(filter.period, today);
+    const value = parseDate(cell);
+    return value !== null && value >= from && value <= to;
+  }
   // An exact match of a date column may ask for one of its texts.
   if (filter.kind === "date" && filter.exact && parseDate(filter.from) === null) return filter.from === "" || cell.trim() === filter.from;
   // ISO dates compare as text, numbers by value.
@@ -69,5 +100,6 @@ export const activeFilters = (filters: Filters, columns: readonly FilterColumn[]
   Object.entries(filters).filter(([key]) => columns.some((column) => column.key === key));
 
 // Whether a row passes every filter; `cellOf` gives the row's text in a column.
-export const matchesFilters = (filters: [string, ColumnFilter][], cellOf: (key: string) => string) =>
-  filters.every(([key, filter]) => matchesFilter(cellOf(key), filter));
+export function matchesFilters(filters: [string, ColumnFilter][], cellOf: (key: string) => string, today: IsoDate = todayIso()) {
+  return filters.every(([key, filter]) => matchesFilter(cellOf(key), filter, today));
+}

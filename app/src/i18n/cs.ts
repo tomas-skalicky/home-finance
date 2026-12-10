@@ -344,6 +344,12 @@ export default {
     from: "Od",
     to: "Do",
     noOption: "Žádná hodnota neodpovídá.",
+    period: {
+      today: "Dnes",
+      last7Days: "Posledních 7 kalendářních dní",
+      thisMonth: "Tento kalendářní měsíc",
+      thisAndLastMonth: "Tento a předchozí kalendářní měsíc",
+    },
   },
   list: {
     filter: "Hledat",

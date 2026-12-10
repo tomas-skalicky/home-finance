@@ -13,10 +13,9 @@ Ordered by added value, highest first. Checked against `main` on 2026-12-07 (aft
 9. **Accessibility checks (axe) in the end-to-end tests, and code coverage shown in each CI run** (automation).
 10. **More security scanning** (automation): CodeQL code scanning, Dependabot alerts as a second opinion (alerts and Dependabot security updates are off; the `security-audit` workflow runs npm audit twice a day), and an OpenSSF Scorecard.
 11. **Release versioning and a changelog** (project): the app is still at 0.0.0. Goes together with item 5.
-12. **A real app icon** (project): the APK still uses Capacitor's default, and the web app has only `favicon.svg`.
-13. **README badges and screenshots** (project), for the portfolio.
-14. **SECURITY.md and CONTRIBUTING.md** (project): how to report vulnerabilities and how to contribute.
-15. **A nightly live smoke test with a dedicated test Google account** (automation).
-16. **Apps Script deployed by CI with clasp** (automation). Weigh this against ADR-0001, since it means storing credentials in GitHub.
-17. **Issue and PR templates, and a CODEOWNERS file** (project): of little use while you are the only contributor.
-18. **A dev container** (developer experience).
+12. **README badges and screenshots** (project), for the portfolio.
+13. **SECURITY.md and CONTRIBUTING.md** (project): how to report vulnerabilities and how to contribute.
+14. **A nightly live smoke test with a dedicated test Google account** (automation).
+15. **Apps Script deployed by CI with clasp** (automation). Weigh this against ADR-0001, since it means storing credentials in GitHub.
+16. **Issue and PR templates, and a CODEOWNERS file** (project): of little use while you are the only contributor.
+17. **A dev container** (developer experience).

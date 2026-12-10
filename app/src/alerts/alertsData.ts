@@ -1,5 +1,5 @@
 // Loads and writes what the alerts view needs. The alert is a flag on the template of a recurring
-// receivable (ADR-0014), written through templatesData. The old sheet "Upozornění" holds the
+// receivable (SCN-ALERT-TEMPLATE), written through templatesData. The old sheet "Upozornění" holds the
 // rejected proposals (SCN-ALERT-REJECT) and, until "Převést do šablon", the definitions from before. All
 // parsing and decisions are in @home-finance/rules.
 import {
@@ -59,7 +59,7 @@ export function receivablesFrom(sheet: ReceivablesSheet, extra: ExtraColumns) {
 
 export type SavedDefinitions = {
   exists: boolean;
-  // The definitions from before ADR-0014, waiting for "Převést do šablon"; the daily check reports
+  // The definitions from before alerts moved onto templates (SCN-ALERT-MIGRATE), waiting for "Převést do šablon"; the daily check reports
   // them instead of checking them.
   definitions: (AlertDefinition & { rowNumber: number })[];
   // The proposals the owner rejected ("Stav" = "zamítnuto", SCN-ALERT-REJECT).
@@ -172,7 +172,7 @@ function newTemplateContext(context: NewTemplateContext, d: AlertDefinition) {
   return { itemKind: latestItemKind(context.items, d), mapping: guessPaymentMapping(ITEM_TYPES.receivable, d.itemSubtype, context.lists) };
 }
 
-// Saves a confirmed proposal or the alert form (ADR-0014): onto `original` when editing a saved
+// Saves a confirmed proposal or the alert form (SCN-ALERT-SAVE): onto `original` when editing a saved
 // alert, otherwise onto the item's receivable template, or into a new template ("Pevná částka"
 // "ne") when the item has none. Returns the header row of "Opakované položky" afterwards.
 export async function saveAlert(
@@ -196,7 +196,7 @@ export async function setAlertFlag(withToken: Call, spreadsheetId: string, heade
 
 export type MigrationResult = { counterparty: string; itemSubtype: string; property: string; created: boolean; differences: MigrationDifference[] };
 
-// "Převést do šablon" (ADR-0014): moves every definition of the old "Upozornění" onto its item's
+// "Převést do šablon" (SCN-ALERT-MIGRATE): moves every definition of the old "Upozornění" onto its item's
 // receivable template, or a new one, then deletes the definition's rows (bottom up, each only if it
 // still holds the same item). Rejected proposals stay.
 export async function migrateDefinitions(

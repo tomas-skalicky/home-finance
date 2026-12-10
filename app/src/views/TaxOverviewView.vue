@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// "Daňový přehled" (SCN-TAX-OVERVIEW, ADR-0016): the rows of "Příjmy a výdaje" summed for one year,
+// "Daňový přehled" (SCN-TAX-OVERVIEW): the rows of "Příjmy a výdaje" summed for one year,
 // per property and per tax category, and the actual expenses compared with the 30 % flat rate for
 // rental income (SCN-TAX-FLAT-RATE). Depreciation on "Zásoby a majetek" counts too, when the sheet and
 // its columns are there (SCN-TAX-DEPRECIATION). Read only, read fresh each time (ADR-0001);

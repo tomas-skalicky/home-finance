@@ -129,7 +129,7 @@ test("switches an alert off and deletes another", async ({ page, app, sheets, de
   await rowAction(a, "Vypnout");
   await expect(page.getByText("Upozornění pro Nájemce A (demo) je vypnuté.")).toBeVisible();
   await expect(a).toContainText("vypnuto");
-  // The alert is a flag on the receivable's template (ADR-0014).
+  // The alert is a flag on the receivable's template (SCN-ALERT-TEMPLATE).
   const upozornit = (row: number) => sheets.row(demoId, "Opakované položky", row)[(TEMPLATE_HEADER_ROW as readonly string[]).indexOf("Upozornit")] ?? "";
   expect(upozornit(2)).toBe("ne");
 

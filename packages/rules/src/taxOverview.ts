@@ -1,4 +1,4 @@
-// The annual tax overview per property (SCN-TAX-OVERVIEW, ADR-0016): totals of the rows of "Příjmy a
+// The annual tax overview per property (SCN-TAX-OVERVIEW): totals of the rows of "Příjmy a
 // výdaje" for one year, by property and by tax category, and the comparison of the actual tax
 // expenses with the flat-rate deduction for rental income (SCN-TAX-FLAT-RATE). Read only: nothing is
 // written to the spreadsheet. Depreciation kept on "Zásoby a majetek" counts too (SCN-TAX-DEPRECIATION).

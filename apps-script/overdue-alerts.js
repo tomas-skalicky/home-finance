@@ -1,5 +1,5 @@
-// Daily check of overdue receivables (ADR-0006). The alert is a flag on the template of a recurring
-// receivable (ADR-0014): for every active receivable template in "Opakované položky" with
+// Daily check of overdue receivables (SCN-OVERDUE-NOTIFY). The alert is a flag on the template of a recurring
+// receivable (SCN-ALERT-TEMPLATE): for every active receivable template in "Opakované položky" with
 // "Upozornit" "ano" whose receivable is past due date + grace days and not paid (or not recorded):
 //   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and docs/push-notifications.md),
 //   2. creates a Gmail draft to the tenant (address: the template's column "E-mail dlužníka",
@@ -64,7 +64,7 @@ const OverdueAlerts = (() => {
     const spreadsheet = SpreadsheetApp.getActive();
     const notifier = Notifier.create(Session.getEffectiveUser().getEmail());
 
-    // Definitions still in the old "Upozornění" wait for "Převést do šablon" in the app (ADR-0014):
+    // Definitions still in the old "Upozornění" wait for "Převést do šablon" in the app (SCN-ALERT-MIGRATE):
     // the owner is told, and they are not checked. Rejected proposals there are left out by
     // readDefinitions.
     const alertsSheet = spreadsheet.getSheetByName(R.ALERTS.sheetName);

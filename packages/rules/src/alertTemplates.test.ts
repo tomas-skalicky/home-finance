@@ -1,4 +1,4 @@
-// The overdue alert as a flag on the template of a recurring receivable (ADR-0014).
+// The overdue alert as a flag on the template of a recurring receivable (SCN-ALERT-TEMPLATE).
 import { describe, expect, it } from "vitest";
 import { type AlertDefinition, type ReceivableRow, checkOverdue } from "./alerts";
 import {

@@ -30,7 +30,7 @@ const ALERTS_HEADER = [
   "Poznámka",
 ];
 
-// "Opakované položky" with the alert columns (ADR-0014).
+// "Opakované položky" with the alert columns (SCN-ALERT-TEMPLATE).
 const TEMPLATES_HEADER = [
   "Aktivní",
   "Pohledávka / Závazek",
@@ -121,7 +121,7 @@ function setup(
       ["ano", "Závazek", "Energie", "Energie s.r.o.", "Krátkodobý", 1800, "ne", "měsíčně", 5, "", "Výdaj", "VD", "Energie", "", "ano", "x@example.com", 0, ""],
     ];
   }
-  // The old place of the definitions (before ADR-0014): only given when a test needs it.
+  // The old place of the definitions (before alerts moved onto templates, SCN-ALERT-MIGRATE): only given when a test needs it.
   if (options.alerts) sheets["Upozornění"] = options.alerts;
   // The old place of the tenants' e-mails ("Seznamy", column K, before they moved to the alerts): no longer read.
   sheets["Seznamy"] = [

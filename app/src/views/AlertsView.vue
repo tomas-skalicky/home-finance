@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// Overdue-receivable alerts (ADR-0006). The alert is a flag on the template of a recurring
-// receivable in "Opakované položky" (ADR-0014). The page proposes alerts: for receivable templates
+// Overdue-receivable alerts (docs/business-logic.md, "Overdue receivables"). The alert is a flag on the template of a recurring
+// receivable in "Opakované položky" (SCN-ALERT-TEMPLATE). The page proposes alerts: for receivable templates
 // without a decision, and from the owner's receivables in "Pohledávky a závazky" (never from
 // liabilities) for items without a template. Confirming one flags the item's template, or creates
 // one. The saved alerts can be edited (including the tenant's e-mail address), switched

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Adds an alert, or edits a saved one. The alert is stored on the template of the receivable in
-// "Opakované položky" (ADR-0014): the tenant, type, amount, repetition, due day and month and the
+// "Opakované položky" (SCN-ALERT-TEMPLATE): the tenant, type, amount, repetition, due day and month and the
 // note are the template's, the rest the alert's.
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
 // The checks are the rules' (parseDefinitionInput), shared with the proposals.

@@ -1,4 +1,4 @@
-// The overdue alert as a flag on the template of a recurring receivable (ADR-0014).
+// The overdue alert as a flag on the template of a recurring receivable (SCN-ALERT-TEMPLATE).
 import { PROPERTY_HEADER, TEMPLATE_HEADER_ROW } from "@home-finance/rules";
 import { expect, test, type Page, rowAction } from "./fixtures";
 

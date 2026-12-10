@@ -1,5 +1,5 @@
-// Reads and writes the templates of recurring items (sheet "Opakované položky", ADR-0013), with the
-// overdue alert as a flag on a receivable's template (ADR-0014), and the rows "Zapsat" adds to
+// Reads and writes the templates of recurring items (sheet "Opakované položky", SCN-TEMPLATE-SAVE), with the
+// overdue alert as a flag on a receivable's template (SCN-ALERT-TEMPLATE), and the rows "Zapsat" adds to
 // "Pohledávky a závazky". All parsing and decisions are in @home-finance/rules.
 import {
   INCOME_EXPENSES,
@@ -49,7 +49,7 @@ export type SavedTemplates = {
   templates: SavedTemplate[];
   // Required columns the sheet lacks: then nothing can be read or written.
   missingHeaders: string[];
-  // Alert columns the sheet lacks (ADR-0014): added at the end of the header row when needed.
+  // Alert columns the sheet lacks (SCN-ALERT-TEMPLATE): added at the end of the header row when needed.
   missingAlertHeaders: string[];
   header: string[];
 };
@@ -97,7 +97,7 @@ export async function loadTemplateLists(withToken: Call, spreadsheetId: string):
 const hasAlertValues = (t: Template) => t.alert !== "undecided" || t.tenantEmail !== "" || t.lastAlertedPeriod !== "";
 
 // The optional columns a sheet made earlier lacks and the template needs: the alert columns
-// (ADR-0014) when it has alert values, the property column (SCN-ITEM-IDENTITY) when it has properties.
+// (SCN-ALERT-TEMPLATE) when it has alert values, the property column (SCN-ITEM-IDENTITY) when it has properties.
 function missingColumnsFor(header: string[], template: Template): string[] {
   const missing: string[] = [];
   if (template.property !== "" && findOptionalColumn(header, TEMPLATES.optionalHeaders.property) === null) missing.push(TEMPLATES.optionalHeaders.property);

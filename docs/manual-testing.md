@@ -145,7 +145,7 @@ The automated harness (`test/apps-script/`) covers the same logic with fake serv
 
 ## Android
 
-Needs JDK 21, the Android SDK and a phone with USB debugging ([README](../README.md#setup-after-cloning), step 5).
+Needs JDK 21, the Android SDK (platform 37) and a phone with Android 8 or newer and USB debugging ([README](../README.md#setup-after-cloning), step 5).
 
 1. In `app/.env` set `VITE_WEB_APP_URL=http://localhost:5173/home-finance/`, start `npm run dev`, and forward the port:
 

@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": "22.23.3"
+    "node": "24.23.0"
   },
   "scripts": {
     "dev": "npm run dev -w app",
@@ -27,7 +27,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
-    "@types/node": "22.20.7",
+    "@types/node": "24.19.4",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",
@@ -41,5 +41,8 @@
   },
   "overrides": {
     "tar": "8.1.2"
+  },
+  "allowScripts": {
+    "esbuild": true
   }
 }

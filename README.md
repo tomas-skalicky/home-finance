@@ -58,7 +58,7 @@ Documentation: **[docs/](docs/README.md)** (architecture, business logic, test m
 
    **Editor:** `.editorconfig` sets UTF-8, LF, two spaces and 160 characters for any editor. In VS Code, install the recommended extensions when asked (Vue, ESLint, Prettier, EditorConfig; listed in `.vscode/extensions.json`). `.vscode/settings.json` formats with Prettier on save. See [Formatting and lint](docs/workflows.md#formatting-and-lint).
 
-5. **Android app (optional)** needs JDK 21 and the Android SDK (platform 36). Set `JAVA_HOME` and `ANDROID_HOME`, and set `VITE_WEB_APP_URL` in `app/.env` (see [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md)). Then:
+5. **Android app (optional)** needs JDK 21 and the Android SDK (platform 37, for Capacitor 9). Set `JAVA_HOME` and `ANDROID_HOME`, and set `VITE_WEB_APP_URL` in `app/.env` (see [ADR-0005](docs/adr/0005-android-picks-spreadsheets-in-the-browser.md)). Then:
 
    ```bash
    npm run build:android

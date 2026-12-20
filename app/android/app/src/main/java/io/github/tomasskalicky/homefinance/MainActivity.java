@@ -1,7 +1,9 @@
 package io.github.tomasskalicky.homefinance;
 
 import android.content.Intent;
+import android.os.Bundle;
 import android.util.Log;
+import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginHandle;
@@ -14,6 +16,13 @@ import ee.forgr.capacitor.social.login.SocialLoginPlugin;
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin {
 
     private static final String LOG_TAG = "HomeFinance";
+
+    // Capacitor 9: the SystemBars plugin applies the safe area insets natively, which needs edge-to-edge.
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+    }
 
     @Override
     public void onActivityResult(int requestCode, int resultCode, Intent data) {

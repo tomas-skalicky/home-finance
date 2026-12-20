@@ -63,17 +63,23 @@ Only versions published **at least 14 days ago** are used, unless a newer versio
 
 Every version is **pinned exactly**, so that a version changes only through a reviewed commit and the versions CI tests are the ones in the repository: dependencies in the three `package.json` files and `overrides` carry no `~` or `^`, `.npmrc` sets `save-exact=true` so `npm install <pkg>` writes an exact version too, and a unit test fails on any range. Node.js is pinned in [`.nvmrc`](../.nvmrc): every workflow reads it (`node-version-file`), `engines.node` repeats it, and `engine-strict=true` makes `npm install` and `npm ci` refuse any other Node.js version. The automation does not upgrade Node.js; change `.nvmrc` and `engines.node` together by hand (the test checks that they match). The cost: every machine needs exactly that Node.js version (`nvm install` reads `.nvmrc`), and Node.js patch releases arrive only when someone bumps it.
 
+A version is taken only if the project can use it: its `engines.node` must accept the Node.js version in `.nvmrc`, and its `peerDependencies` on another direct dependency must accept the version that one ends up on. `@capacitor/cli`, `@capacitor/core` and `@capacitor/android` also stay on one major (`GROUPS`), because the CLI declares no peer on the core. The script walks each dependency's allowed versions from the newest down and takes the first that fits; a dependent goes down before the dependency it needs (Capacitor plugins 9 wait while `@capacitor/core` stays on 8), and the dependency goes down only when the dependent is already at its current version. Without this, a version npm refuses (for example `engine-strict=true` against a package that needs a newer Node.js) would end the run, and every other upgrade with it. The range check knows the forms packages use (`>=24.0.0`, `^20.19.0 || >=22.12.0`, `>=18 <23`, `~`, `1.x`, hyphen ranges); a range beyond it never holds a version back.
+
+**No hold is silent.** Every version held back, manual (`HOLDS`), engines, peer or group, is listed with its reason in the PR body and the run summary, and in **one open issue "Upgrades held back"** (label `dependency-hold`, assigned to the owner). Each run of either workflow creates it, updates it only when its content changed (so the same holds do not notify the owner twice a day), or closes it with a comment once nothing is held back. It does so also when nothing else changed and no PR is opened. The issue has one section per workflow, so the audit does not overwrite the upgrade's holds, and a table of package, current version, held version, reason and the day the hold was first seen (kept in a hidden comment in the issue body). The policy script writes the holds to `automation-holds.json`; `node scripts/dependency-policy.mjs issue` turns them into the issue body.
+
 ```mermaid
 flowchart TD
     v[Candidate version] --> pre{Prerelease?}
     pre -->|yes| no[Not used]
     pre -->|no| hold{Above a held major?}
-    hold -->|yes| no
+    hold -->|yes| held[Held back: listed in the issue]
     hold -->|no| age{Published ≥ 14 days ago?}
-    age -->|yes| yes[Allowed]
+    age -->|yes| fits
     age -->|no| sec{Fixes a vulnerability<br/>with score ≥ 7?}
-    sec -->|yes| yes
+    sec -->|yes| fits{engines.node, peers and<br/>groups accept it?}
     sec -->|no| no
+    fits -->|yes| yes[Taken]
+    fits -->|no| held
 ```
 
 ### How a run works
@@ -88,6 +94,9 @@ sequenceDiagram
     participant GH as GitHub
     participant O as Owner
     W->>P: audit / upgrade under the policy
+    alt upgrade policy step fails
+        W->>P: reset, retry without major versions
+    end
     alt nothing to change
         P-->>W: done
     else package files changed
@@ -105,16 +114,17 @@ sequenceDiagram
             W->>GH: merge, dispatch CI, Secret scan, Pages on main (deploy)
         end
     end
+    W->>GH: on every exit: create, update or close the issue "Upgrades held back"
 ```
 
-- **Security audit**: `npm audit fix` from versions old enough; then, for vulnerabilities scoring 7 or more, any fix. That moves transitive dependencies only, because direct ones are pinned exactly: a vulnerable direct dependency is pinned to the newest allowed version of its current major instead. For a serious transitive vulnerability whose fix the depending package does not allow, an exact `overrides` entry in the root `package.json`. What stays open is listed in the PR and the run summary. A passing run is merged.
-- **Dependency upgrade**: each direct dependency pinned to its newest allowed version, then the lockfile from versions old enough. While any pin is newer than the cut-off (a security fix, or a version pinned by hand), npm cannot resolve it with `--before`, so only the changed dependencies move and the report names those pins. If the checks fail, it retries without major versions. The PR is left for the owner.
+- **Security audit**: `npm audit fix` from versions old enough; then, for vulnerabilities scoring 7 or more, any fix. That moves transitive dependencies only, because direct ones are pinned exactly: a vulnerable direct dependency is pinned to the newest allowed version of its current major that fits (engines, peers, groups) instead. For a serious transitive vulnerability whose fix the depending package does not allow, an exact `overrides` entry in the root `package.json`. What stays open is listed in the PR and the run summary. A passing run is merged; a failing audit step or check fails the run.
+- **Dependency upgrade**: each direct dependency pinned to its newest allowed version that fits, then the lockfile from versions old enough. While any pin is newer than the cut-off (a security fix, or a version pinned by hand), npm cannot resolve it with `--before`, so only the changed dependencies move and the report names those pins. If the policy step itself fails (for example `npm install` refusing a version) or the checks fail, it resets the package files and retries without major versions; the run summary, the PR and the issue "Upgrades held back" say so for as long as the fallback lasts. The PR is left for the owner.
 - Both share a concurrency group, so they never change the lockfile at the same time. An open automation PR is updated by the next run instead of opening another.
 - Why the dispatching: pull requests, pushes and merges made with the workflow's own token do not start other workflows. Dispatching them does.
 
 ### Requirements and limits
 
 - **Repository setting**: Settings → Actions → General → Workflow permissions → "Allow GitHub Actions to create and approve pull requests" must be on; otherwise the run fails with that hint. Default token permissions stay read-only; the two workflows ask for write access explicitly.
-- **Notifications** reach the owner as a review request on each PR, and as GitHub's e-mail for failed scheduled runs.
+- **Notifications** reach the owner as a review request on each PR, as the assignment of the issue "Upgrades held back" and its updates, and as GitHub's e-mail for failed scheduled runs.
 - GitHub pauses scheduled workflows in a repository without activity for 60 days; a push or a manual run starts them again.
-- Run by hand: `gh workflow run security-audit.yml` or `gh workflow run dependency-upgrade.yml`. Preview locally without changing anything: `node scripts/dependency-policy.mjs audit --dry-run` (or `upgrade --dry-run`).
+- Run by hand: `gh workflow run security-audit.yml` or `gh workflow run dependency-upgrade.yml`. Preview locally without changing anything: `node scripts/dependency-policy.mjs audit --dry-run` (or `upgrade --dry-run`); it lists the holds too.

@@ -1,6 +1,19 @@
 import { expect, test } from "./fixtures";
 
-const hueOf = (row: import("@playwright/test").Locator) => row.evaluate((el) => (el as HTMLElement).style.getPropertyValue("--property-hue"));
+// A row's colour: its hue, saturation and whether it is deep (propertyColours.ts).
+const colourOf = (row: import("@playwright/test").Locator) =>
+  row.evaluate((el) => {
+    const style = (el as HTMLElement).style;
+    const hue = style.getPropertyValue("--property-hue");
+    return hue && `${hue} ${style.getPropertyValue("--property-sat")}${el.classList.contains("property-deep") ? " deep" : ""}`;
+  });
+
+// The mean of the red, green and blue of a row's text colour, 0 to 255.
+const textLightness = (row: import("@playwright/test").Locator) =>
+  row.evaluate((el) => {
+    const [r = 0, g = 0, b = 0] = (getComputedStyle(el).color.match(/\d+/g) ?? []).map(Number);
+    return (r + g + b) / 3;
+  });
 
 // covers: SCN-PROPERTY-COLOUR
 test("a property has one colour of its own in every list", async ({ page, app, sheets, demoId }) => {
@@ -16,19 +29,25 @@ test("a property has one colour of its own in every list", async ({ page, app, s
   const bytA = rows.filter({ hasText: "Byt A (demo)" });
   const bytB = rows.filter({ hasText: "Byt B (demo)" });
   await expect(bytA.first()).toHaveClass(/property/);
-  const hueA = await hueOf(bytA.first());
-  const hueB = await hueOf(bytB.first());
-  expect(hueA).not.toBe("");
-  expect(hueB).not.toBe("");
-  expect(hueA).not.toBe(hueB);
-  for (const row of await bytA.all()) expect(await hueOf(row)).toBe(hueA);
+  const colourA = await colourOf(bytA.first());
+  const colourB = await colourOf(bytB.first());
+  expect(colourA).not.toBe("");
+  expect(colourB).not.toBe("");
+  expect(colourA).not.toBe(colourB);
+  for (const row of await bytA.all()) expect(await colourOf(row)).toBe(colourA);
+  // Byt B (demo) gets a deep colour (forest green), with light text in light mode; Byt A (demo) a light
+  // one (gray), with dark text.
+  await expect(bytB.first()).toHaveClass(/property-deep/);
+  await expect(bytA.first()).not.toHaveClass(/property-deep/);
+  expect(await textLightness(bytB.first())).toBeGreaterThan(200);
+  expect(await textLightness(bytA.first())).toBeLessThan(60);
 
   await app.goto("pohledavky-zavazky");
   await page.getByLabel("Na stránku").selectOption("100");
   const receivables = page.getByRole("table").locator("tbody tr");
   const withProperty = receivables.filter({ hasText: "Byt A (demo)" });
   await expect(withProperty).toHaveCount(1);
-  expect(await hueOf(withProperty)).toBe(hueA);
+  expect(await colourOf(withProperty)).toBe(colourA);
   // A row without a property has no colour.
   await expect(receivables.filter({ hasNotText: "Byt A (demo)" }).first()).not.toHaveClass(/property/);
 });
@@ -38,7 +57,7 @@ test("colours the rows of another sheet whose header is below a title, as Zásob
   await app.ready();
   await app.goto("prijmy-vydaje");
   await page.getByLabel("Na stránku").selectOption("100");
-  const hueB = await hueOf(page.getByRole("table").locator("tbody tr").filter({ hasText: "Byt B (demo)" }).first());
+  const colourB = await colourOf(page.getByRole("table").locator("tbody tr").filter({ hasText: "Byt B (demo)" }).first());
 
   await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
   await expect(page.getByLabel("List")).toHaveValue("Zásoby a majetek");
@@ -49,7 +68,7 @@ test("colours the rows of another sheet whose header is below a title, as Zásob
   await expect(rows).toHaveCount(3);
   for (const row of await rows.all()) {
     await expect(row).toHaveClass(/property/);
-    expect(await hueOf(row)).toBe(hueB);
+    expect(await colourOf(row)).toBe(colourB);
   }
 });
 
@@ -60,7 +79,7 @@ test("colours the rows of another sheet by a column of property names without a 
   await app.ready();
   await app.goto("prijmy-vydaje");
   await page.getByLabel("Na stránku").selectOption("100");
-  const hueB = await hueOf(page.getByRole("table").locator("tbody tr").filter({ hasText: "Byt B (demo)" }).first());
+  const colourB = await colourOf(page.getByRole("table").locator("tbody tr").filter({ hasText: "Byt B (demo)" }).first());
 
   await page.getByRole("navigation").getByRole("link", { name: "Další listy" }).click();
   await expect(page.locator("table.sheet thead th").nth(4)).toHaveText("Umístění");
@@ -68,6 +87,6 @@ test("colours the rows of another sheet by a column of property names without a 
   await expect(rows).toHaveCount(3);
   for (const row of await rows.all()) {
     await expect(row).toHaveClass(/property/);
-    expect(await hueOf(row)).toBe(hueB);
+    expect(await colourOf(row)).toBe(colourB);
   }
 });

@@ -45,7 +45,7 @@ import {
   saveTemplate,
   updateTemplate,
 } from "../templates/templatesData";
-import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
+import { loadProperties, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
 
 defineProps<{ title: string }>();
 const { t } = useI18n();
@@ -349,7 +349,7 @@ watch(
             <tr
               v-for="s in ordered"
               :key="s.template.rowNumber"
-              :class="{ inactive: !s.template.active, property: !!s.template.property }"
+              :class="{ inactive: !s.template.active, ...propertyClass(s.template.property) }"
               :style="propertyStyle(s.template.property)"
             >
               <td class="row-num">

@@ -54,7 +54,7 @@ import RowMenu from "../components/RowMenu.vue";
 import SessionError from "../components/SessionError.vue";
 import { LOCALE_TAGS, currentLocale } from "../i18n";
 import { usePagination } from "../pagination";
-import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
+import { loadProperties, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
 import { useSession } from "../session";
 import { type SavedTemplates, TemplateMovedError, loadTemplateLists, loadTemplates } from "../templates/templatesData";
 
@@ -489,7 +489,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
           <li
             v-for="definition in savedPages.visible.value"
             :key="definition.rowNumber"
-            :class="{ inactive: definition.alert !== 'on' || !definition.active, property: !!definition.property }"
+            :class="{ inactive: definition.alert !== 'on' || !definition.active, ...propertyClass(definition.property) }"
             :style="propertyStyle(definition.property)"
           >
             <div class="card-head">
@@ -616,7 +616,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
             v-for="item in rejectedPages.visible.value"
             :key="item.rowNumber"
             class="inactive"
-            :class="{ property: !!item.property }"
+            :class="propertyClass(item.property)"
             :style="propertyStyle(item.property)"
           >
             <div class="card-head">

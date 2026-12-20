@@ -28,7 +28,7 @@ export const SECURITY_SCORE = 7;
 // Major versions that must not be taken, with the reason. Lift a hold together with its ADR.
 export const HOLDS = {
   typescript: { belowMajor: 7, reason: "vue-tsc does not support TypeScript 7 yet (ADR-0004)" },
-  "@types/node": { belowMajor: 25, reason: "CI and local development run Node.js 24" },
+  "@types/node": { belowMajor: 27, reason: "CI and local development run Node.js 26" },
 };
 // Packages kept on one major version together, with the reason. Peer dependencies keep most families
 // together by themselves; a group is for packages that do not declare that peer.

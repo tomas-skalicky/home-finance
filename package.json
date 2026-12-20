@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "engines": {
-    "node": "24.23.0"
+    "node": "26.15.1"
   },
   "scripts": {
     "dev": "npm run dev -w app",
@@ -27,7 +27,7 @@
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.2",
-    "@types/node": "24.19.4",
+    "@types/node": "26.6.11",
     "esbuild": "0.28.2",
     "eslint": "10.16.0",
     "eslint-config-prettier": "10.1.9",

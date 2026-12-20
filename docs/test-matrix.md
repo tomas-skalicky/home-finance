@@ -62,7 +62,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-OVERDUE-CHECK](business-logic.md#scn-overdue-check-decide-whether-a-receivable-is-overdue): Decide whether a receivable is overdue | ✅ 6 | ✅ 1 | ✅ 1 | ✅ |
 | [SCN-OVERDUE-NOTIFY](business-logic.md#scn-overdue-notify-daily-overdue-notifications-and-draft-to-the-tenant): Daily overdue notifications and draft to the tenant | ✅ 3 | ✅ 1 | — | ✅ |
 | [SCN-PUSH](business-logic.md#scn-push-push-notifications-instead-of-or-besides-e-mail): Push notifications instead of or besides e-mail | ✅ 1 | ✅ 3 | — | ✅ |
-| [SCN-DEP-POLICY](workflows.md#scn-dep-policy-dependency-policy): Dependency policy | ✅ 1 | — | — | — |
+| [SCN-DEP-POLICY](workflows.md#scn-dep-policy-dependency-policy): Dependency policy | ✅ 4 | — | — | — |
 
 Counts are the annotated `describe`/`it`/`test` blocks; a `describe` usually holds several tests.
 
@@ -444,4 +444,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-DEP-POLICY: Dependency policy
 
-- Unit: [dependency policy](../test/scripts/dependency-policy.test.ts#L20) (`test/scripts/dependency-policy.test.ts`)
+- Unit: [dependency policy](../test/scripts/dependency-policy.test.ts#L39) (`test/scripts/dependency-policy.test.ts`)
+- Unit: [safe holds](../test/scripts/dependency-policy.test.ts#L139) (`test/scripts/dependency-policy.test.ts`)
+- Unit: [issue ](../test/scripts/dependency-policy.test.ts#L253) (`test/scripts/dependency-policy.test.ts`)
+- Unit: [holds file](../test/scripts/dependency-policy.test.ts#L298) (`test/scripts/dependency-policy.test.ts`)

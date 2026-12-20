@@ -28,5 +28,8 @@ android/.gradle/
 *.keystore
 *.jks
 
-# Report written by scripts/dependency-policy.mjs
+# Report, holds and issue body written by scripts/dependency-policy.mjs
 automation-report.md
+automation-holds.json
+automation-issue.md
+automation-issue-previous.md

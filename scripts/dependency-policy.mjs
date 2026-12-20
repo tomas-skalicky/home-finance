@@ -20,7 +20,7 @@ export const SECURITY_SCORE = 7;
 // Major versions that must not be taken, with the reason. Lift a hold together with its ADR.
 export const HOLDS = {
   typescript: { belowMajor: 7, reason: "vue-tsc does not support TypeScript 7 yet (ADR-0004)" },
-  "@types/node": { belowMajor: 23, reason: "CI and local development run Node.js 22" },
+  "@types/node": { belowMajor: 25, reason: "CI and local development run Node.js 24" },
 };
 const WORKSPACE_MANIFESTS = ["package.json", "app/package.json", "packages/rules/package.json"];
 const PACKAGE_FILES = [...WORKSPACE_MANIFESTS, "package-lock.json"];

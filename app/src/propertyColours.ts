@@ -8,9 +8,12 @@ import { INCOME_EXPENSES, RECEIVABLES_PAYABLES, detectPropertyColumn, normalizeH
 import { type StyleValue, computed, ref } from "vue";
 import { a1Range, getValues } from "./google/sheets";
 
-// Hues (degrees) far enough apart to tell rows apart; a second round lies between the first.
-const BASE_HUES = [210, 30, 140, 280, 0, 180, 60, 320, 100, 240, 160, 350];
-export const HUES = [...BASE_HUES, ...BASE_HUES.map((hue) => (hue + 15) % 360)];
+// Hues (degrees) from green over blue to violet only: red, orange and yellow mean an error or a
+// warning in the app (faulty rows), so no property gets them. Neighbouring slots lie far apart, as
+// a text whose hue is taken moves to the next slot; a second round lies between the first.
+export const SAFE_HUES = { from: 90, to: 305 } as const;
+const BASE_HUES = [95, 204, 149, 259, 113, 222, 168, 277, 131, 240, 186, 295];
+export const HUES = [...BASE_HUES, ...BASE_HUES.map((hue) => hue + 9)];
 
 // Texts that differ only in spaces are one property.
 export const propertyKey = (text: string) => text.replace(/\s+/g, " ").trim();

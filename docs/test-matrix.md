@@ -128,7 +128,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-PROPERTY-COLOUR: A colour per property
 
 - Unit: [property colours](../app/src/propertyColours.test.ts#L5) (`app/src/propertyColours.test.ts`)
-- Unit: [propertyColumnByValues](../app/src/propertyColours.test.ts#L33) (`app/src/propertyColours.test.ts`)
+- Unit: [propertyColumnByValues](../app/src/propertyColours.test.ts#L38) (`app/src/propertyColours.test.ts`)
 - End-to-end: [a property has one colour of its own in every list](../e2e/propertyColours.spec.ts#L6) (`e2e/propertyColours.spec.ts`)
 - End-to-end: [colours the rows of another sheet whose header is below a title, as Zásoby a majetek](../e2e/propertyColours.spec.ts#L37) (`e2e/propertyColours.spec.ts`)
 - End-to-end: [colours the rows of another sheet by a column of property names without a property header](../e2e/propertyColours.spec.ts#L57) (`e2e/propertyColours.spec.ts`)
@@ -205,7 +205,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-OTHER-SHEETS: Any other sheet
 
 - Unit: [guessHeaderRow](../app/src/headerRow.test.ts#L7) (`app/src/headerRow.test.ts`)
-- Unit: [propertyColumnByValues](../app/src/propertyColours.test.ts#L33) (`app/src/propertyColours.test.ts`)
+- Unit: [propertyColumnByValues](../app/src/propertyColours.test.ts#L38) (`app/src/propertyColours.test.ts`)
 - End-to-end: [lists, adds, edits and deletes rows of a sheet without a page of its own](../e2e/listsAndOtherSheets.spec.ts#L148) (`e2e/listsAndOtherSheets.spec.ts`)
 - End-to-end: [reads another sheet from the header row the owner picks](../e2e/listsAndOtherSheets.spec.ts#L199) (`e2e/listsAndOtherSheets.spec.ts`)
 - End-to-end: [says when there is no other sheet](../e2e/listsAndOtherSheets.spec.ts#L212) (`e2e/listsAndOtherSheets.spec.ts`)

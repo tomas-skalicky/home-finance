@@ -22,7 +22,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
 import { a1Range, getRawValues, getSheetTitles } from "../google/sheets";
-import { loadProperties, propertyStyle, rememberProperties } from "../propertyColours";
+import { loadProperties, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
 import { useSession } from "../session";
 
 defineProps<{ title: string }>();
@@ -114,7 +114,7 @@ watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true 
               </tr>
             </thead>
             <tbody>
-              <tr v-for="p in overview.properties" :key="p.property" :class="{ property: p.property !== '' }" :style="propertyStyle(p.property)">
+              <tr v-for="p in overview.properties" :key="p.property" :class="propertyClass(p.property)" :style="propertyStyle(p.property)">
                 <td>{{ p.property || t("tax.noProperty") }}</td>
                 <td v-for="bucket in TAX_BUCKETS" :key="bucket" class="num">{{ money(p.totals[bucket]) }}</td>
                 <td class="num">{{ money(p.totals.taxResult) }}</td>
@@ -142,7 +142,7 @@ watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true 
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="p in overview.depreciation.properties" :key="p.property" :class="{ property: p.property !== '' }" :style="propertyStyle(p.property)">
+                <tr v-for="p in overview.depreciation.properties" :key="p.property" :class="propertyClass(p.property)" :style="propertyStyle(p.property)">
                   <td>{{ p.property || t("tax.noProperty") }}</td>
                   <td v-for="c in DEPRECIATION_COLUMNS" :key="c" class="num">{{ money(p[c]) }}</td>
                 </tr>

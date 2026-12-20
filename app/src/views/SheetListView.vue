@@ -68,7 +68,7 @@ import {
 import { approveDueException, loadDueExceptions } from "../dueExceptions";
 import { usePagination } from "../pagination";
 import { useSelection } from "../selection";
-import { knownProperties, loadProperties, propertyColumnByValues, propertyStyle, rememberProperties } from "../propertyColours";
+import { knownProperties, loadProperties, propertyColumnByValues, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
 import { useStoredFilters } from "../storedFilters";
 import { useSession } from "../session";
 import { type SavedTemplates, loadItems, loadPayments, loadTemplateLists, loadTemplates, saveTemplate, updateTemplate } from "../templates/templatesData";
@@ -682,7 +682,7 @@ watch(
             <tr
               v-for="row in pagination.visible.value"
               :key="row.rowNumber"
-              :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0, property: propertyOf(row) !== '' }"
+              :class="{ invalid: (validation.get(row.rowNumber)?.length ?? 0) > 0, ...propertyClass(propertyOf(row)) }"
               :style="propertyStyle(propertyOf(row))"
             >
               <td class="row-num">

@@ -9,35 +9,6 @@
 :root {
   color-scheme: light dark;
 
-  /* Palette: a calm teal accent on warm neutrals. Text colours meet WCAG AA on --surface and --bg. */
-  --bg: #f4f6f4;
-  --surface: #ffffff;
-  --surface-2: #f0f3f1;
-  --surface-3: #e6ebe8;
-  --text: #17201c;
-  --muted: #55605a;
-  --border: #dbe1dd;
-  --border-strong: #b9c3bd;
-
-  --accent: #0f6e56;
-  --accent-hover: #0b5a46;
-  --accent-soft: #e1f1eb;
-  --accent-text: #0b5a46;
-  --on-accent: #ffffff;
-
-  --ok: #2c6a12;
-  --ok-soft: #e7f3de;
-  --danger: #b0261c;
-  --danger-hover: #921d15;
-  --danger-soft: #fdecea;
-  --warn: #855400;
-  --warn-soft: #fff3d6;
-
-  --zebra: #f8faf9;
-  --row-hover: #edf5f1;
-  --row-invalid: #fdf1ef;
-  --focus: #1f7ae0;
-
   /* Type scale (1.2 ratio around 1rem). */
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
   --fs-xs: 0.75rem;
@@ -59,13 +30,11 @@
   --sp-7: 2.5rem;
   --sp-8: 3rem;
 
-  /* Radii and elevation. */
+  /* Radii (elevation is part of the theme, below). */
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
   --r-pill: 999px;
-  --shadow-1: 0 1px 2px rgb(16 32 26 / 0.06), 0 1px 3px rgb(16 32 26 / 0.06);
-  --shadow-2: 0 2px 4px rgb(16 32 26 / 0.06), 0 8px 24px rgb(16 32 26 / 0.08);
 
   --control-h: 2.5rem;
   --nav-h: 3.25rem;
@@ -80,38 +49,76 @@
   text-size-adjust: 100%;
 }
 
-@media (prefers-color-scheme: dark) {
+/* The colours of the themes. The dark theme applies to the page in dark mode, and to a row of a deep
+   property colour (navy, forest green, …; SCN-PROPERTY-COLOUR) in either mode, so that its text,
+   buttons and badges stay readable on the dark tint. The light theme overrides it in light mode. */
+:root,
+.property-deep:not(.invalid) {
+  /* Palette: a calm teal accent on warm neutrals. Text colours meet WCAG AA on --surface and --bg. */
+  --bg: #0f1412;
+  --surface: #171d1a;
+  --surface-2: #1e2521;
+  --surface-3: #27302b;
+  --text: #e6ece8;
+  --muted: #a3aea8;
+  --border: #2b3430;
+  --border-strong: #3e4a44;
+
+  --accent: #4cc4a0;
+  --accent-hover: #6fd3b4;
+  --accent-soft: #173a30;
+  --accent-text: #7ad8bb;
+  --on-accent: #04241b;
+
+  --ok: #92d46c;
+  --ok-soft: #1c2e16;
+  --danger: #ff8f84;
+  --danger-hover: #ffaba2;
+  --danger-soft: #3a1b18;
+  --warn: #f0c35a;
+  --warn-soft: #33290f;
+
+  --zebra: #1a201d;
+  --row-hover: #1f2b26;
+  --row-invalid: #2e1c1a;
+  --focus: #7ab8ff;
+
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-2: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.35);
+}
+
+@media not (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1412;
-    --surface: #171d1a;
-    --surface-2: #1e2521;
-    --surface-3: #27302b;
-    --text: #e6ece8;
-    --muted: #a3aea8;
-    --border: #2b3430;
-    --border-strong: #3e4a44;
+    --bg: #f4f6f4;
+    --surface: #ffffff;
+    --surface-2: #f0f3f1;
+    --surface-3: #e6ebe8;
+    --text: #17201c;
+    --muted: #55605a;
+    --border: #dbe1dd;
+    --border-strong: #b9c3bd;
 
-    --accent: #4cc4a0;
-    --accent-hover: #6fd3b4;
-    --accent-soft: #173a30;
-    --accent-text: #7ad8bb;
-    --on-accent: #04241b;
+    --accent: #0f6e56;
+    --accent-hover: #0b5a46;
+    --accent-soft: #e1f1eb;
+    --accent-text: #0b5a46;
+    --on-accent: #ffffff;
 
-    --ok: #92d46c;
-    --ok-soft: #1c2e16;
-    --danger: #ff8f84;
-    --danger-hover: #ffaba2;
-    --danger-soft: #3a1b18;
-    --warn: #f0c35a;
-    --warn-soft: #33290f;
+    --ok: #2c6a12;
+    --ok-soft: #e7f3de;
+    --danger: #b0261c;
+    --danger-hover: #921d15;
+    --danger-soft: #fdecea;
+    --warn: #855400;
+    --warn-soft: #fff3d6;
 
-    --zebra: #1a201d;
-    --row-hover: #1f2b26;
-    --row-invalid: #2e1c1a;
-    --focus: #7ab8ff;
+    --zebra: #f8faf9;
+    --row-hover: #edf5f1;
+    --row-invalid: #fdf1ef;
+    --focus: #1f7ae0;
 
-    --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-2: 0 2px 4px rgb(0 0 0 / 0.35), 0 8px 24px rgb(0 0 0 / 0.35);
+    --shadow-1: 0 1px 2px rgb(16 32 26 / 0.06), 0 1px 3px rgb(16 32 26 / 0.06);
+    --shadow-2: 0 2px 4px rgb(16 32 26 / 0.06), 0 8px 24px rgb(16 32 26 / 0.08);
   }
 }
 
@@ -993,20 +1000,33 @@ table.sheet tbody tr:hover {
   background: var(--row-hover);
 }
 
-/* A row of a property (SCN-PROPERTY-COLOUR): a tint and a stripe of the property's hue, set by the app
-   as --property-hue. A faulty row keeps its own colours. */
+/* A row of a property (SCN-PROPERTY-COLOUR): a tint and a stripe of the property's colour, set by the app
+   as --property-hue and --property-sat (propertyColours.ts). A faulty row keeps its own colours. */
 .property {
-  --property-bg: hsl(var(--property-hue) 70% 94%);
-  --property-bg-hover: hsl(var(--property-hue) 70% 89%);
-  --property-edge: hsl(var(--property-hue) 55% 42%);
+  --property-bg: hsl(var(--property-hue) var(--property-sat) 94%);
+  --property-bg-hover: hsl(var(--property-hue) var(--property-sat) 90%);
+  --property-edge: hsl(var(--property-hue) calc(var(--property-sat) * 0.8) 42%);
 }
 
 @media (prefers-color-scheme: dark) {
   .property {
-    --property-bg: hsl(var(--property-hue) 30% 16%);
-    --property-bg-hover: hsl(var(--property-hue) 30% 21%);
-    --property-edge: hsl(var(--property-hue) 55% 62%);
+    --property-bg: hsl(var(--property-hue) calc(var(--property-sat) * 0.43) 16%);
+    --property-bg-hover: hsl(var(--property-hue) calc(var(--property-sat) * 0.43) 20%);
+    --property-edge: hsl(var(--property-hue) calc(var(--property-sat) * 0.8) 62%);
   }
+}
+
+/* A deep colour (navy, forest green, …): a dark tint in both modes. Its row takes the dark theme
+   (Tokens, above), so its text is light in light mode too. */
+.property.property-deep {
+  --property-bg: hsl(var(--property-hue) var(--property-sat) 18%);
+  --property-bg-hover: hsl(var(--property-hue) var(--property-sat) 14%);
+  --property-edge: hsl(var(--property-hue) var(--property-sat) 60%);
+}
+
+.property-deep:not(.invalid) {
+  color-scheme: dark;
+  color: var(--text);
 }
 
 table.sheet tbody tr.property:not(.invalid) {

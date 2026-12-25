@@ -6,9 +6,10 @@ Every automated pipeline of the repository: what starts it, what it does, and wh
 
 | Workflow | Starts on | Does | May change |
 |---|---|---|---|
-| [CI](../.github/workflows/ci.yml) | Every push and pull request; dispatch | Formatting, lint, typecheck, unit and Apps Script tests, generated files up to date, end-to-end tests | Nothing |
+| [CI](../.github/workflows/ci.yml) | Every pull request, push to `main`; dispatch | Formatting, lint, typecheck, unit and Apps Script tests, generated files up to date, end-to-end tests | Nothing |
 | [Secret scan](../.github/workflows/secret-scan.yml) | Every push and pull request; dispatch | Generic secret and ID patterns, commit e-mail addresses, gitleaks over the whole history | Nothing |
 | [Pages](../.github/workflows/pages.yml) | Push to `main`, pull requests; dispatch | Builds the web app; on `main` deploys it to GitHub Pages | The live site |
+| [Android](../.github/workflows/android.yml) | Pull requests and pushes to `main` that change `app/android/`, the Capacitor configuration or the packages; dispatch | Compiles a debug APK | Nothing |
 | [Security audit](../.github/workflows/security-audit.yml) | 04:17 and 16:17 UTC; dispatch | Fixes vulnerable dependencies, verifies, opens a PR, runs the workflows on it, **merges** it | `main`, the live site |
 | [Dependency upgrade](../.github/workflows/dependency-upgrade.yml) | 05:43 and 17:43 UTC; dispatch | Upgrades dependencies, verifies, opens a PR, runs the workflows on it | A PR only |
 
@@ -48,6 +49,12 @@ Locally, git hooks in [`.githooks/`](../.githooks/) run before anything reaches 
 The rules compare the text of a command, so they prevent mistakes, not intent. The ruleset of `main` below is what holds in every case. Rules for connectors (Google Sheets, Drive, Gmail) belong into the personal `.claude/settings.local.json`, which Git ignores, because their names differ per account.
 
 **At the start of a session** a hook runs [`scripts/session-start.sh`](../scripts/session-start.sh). It puts the Node.js version of [`.nvmrc`](../.nvmrc) on the session's `PATH`, because npm refuses any other (`engine-strict`), and tells the session when that version, `node_modules`, the git hooks or `.denylist` is missing, and what to do. It installs nothing and changes nothing in the repository.
+
+## GitHub Actions used by the workflows
+
+Every action is pinned to a commit, with its version as a comment: a tag such as `v4` can be moved, and two workflows can write to the repository. [Dependabot](../.github/dependabot.yml) proposes newer versions once a week, at least 14 days old, in one pull request for the owner. It handles only the actions; npm packages have [their own automation](#scheduled-dependency-automation).
+
+A branch is tested only once its pull request is open, because `push` and `pull_request` did the same work twice. The secret scan still runs on every push: a pushed branch of a public repository is public.
 
 ## Pull requests and `main`
 
@@ -124,11 +131,11 @@ sequenceDiagram
         end
         W->>GH: commit to automation/…, open or update the PR
         GH-->>O: review request and assignment (e-mail)
-        W->>GH: dispatch CI, Secret scan, Pages on the PR, then wait
+        W->>GH: dispatch CI, Secret scan, Pages, Android on the PR, then wait
         alt any fails
             W->>GH: comment, stop (run fails, GitHub e-mails the owner)
         else audit and all green
-            W->>GH: merge, dispatch CI, Secret scan, Pages on main (deploy)
+            W->>GH: merge, dispatch CI, Secret scan, Pages (deploy), Android on main
         end
     end
     W->>GH: on every exit: create, update or close the issue "Upgrades held back"

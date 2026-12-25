@@ -174,6 +174,8 @@ Some documents have no due date as such ("do termínu připojení zařízení", 
 
 The first dropdown offers what the sheet's own validation allows. Each dependent dropdown stays locked until the one before it is chosen, then offers its named range; changing an earlier choice clears the later ones. Every offered dropdown is required. Values are written as if typed into the sheet, so dates and numbers are recognised. Rows written through the API do not trigger Apps Script, so the app sets the dependent dropdowns on the new row itself.
 
+The row counts as saved as soon as Google has written it. The dropdowns are set in a second request, and when only that one fails, the form closes all the same: "Uložit" in a form left open would add the row twice, for "Uhrazeno" with the income counted twice. The app then says that the row is saved without its dropdowns; "Upravit" and "Uložit" set them. Both are not sent as one request, because that one takes no values as if typed and needs the row's number beforehand, so a mistake would hit the data and not just a dropdown.
+
 The same form serves "Přidat řádek", "Upravit", "Zopakovat" and "Uhrazeno". It lists only the columns of the entry:
 
 - A column without a header is left out.
@@ -429,7 +431,7 @@ The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", th
 
 If something remains, the message says how much ("… na řádku … zbývá uhradit …") instead of calling the row paid, and "Uhrazeno" stays in its menu for the rest.
 
-The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to add the payment to the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to add the payment to the item by hand, not to enter it again. The same message comes when an error stops the app between the two writes. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 

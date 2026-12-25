@@ -30,8 +30,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-DUE-EXCEPTION](business-logic.md#scn-due-exception-approved-due-dates-that-are-not-dates): Approved due dates that are not dates | ✅ 1 | — | ✅ 1 | — |
-| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 7 | ✅ |
-| [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 3 | ✅ |
+| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 9 | ✅ |
+| [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 4 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
 | [SCN-ROW-MENU](business-logic.md#scn-row-menu-the-operations-on-a-record-in-its-menu): The operations on a record in its menu | — | — | ✅ 1 | ✅ |
@@ -42,8 +42,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 2 | — | ✅ 2 | — |
 | [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 4 | ✅ |
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 2 | ✅ |
-| [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 4 | — | ✅ 4 | ✅ |
-| [SCN-PAY-FORM](business-logic.md#scn-pay-form-what-the-payment-form-holds): What the payment form holds | ✅ 9 | — | ✅ 2 | ✅ |
+| [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 4 | — | ✅ 7 | ✅ |
+| [SCN-PAY-FORM](business-logic.md#scn-pay-form-what-the-payment-form-holds): What the payment form holds | ✅ 9 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-AUTO](business-logic.md#scn-template-auto-daily-recording-of-fixed-amounts): Daily recording of fixed amounts | ✅ 1 | ✅ 6 | — | ✅ |
 | [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 4 | — | ✅ 4 | ✅ |
 | [SCN-TAX-DEPRECIATION](business-logic.md#scn-tax-depreciation-depreciation-from-zásoby-a-majetek): Depreciation from "Zásoby a majetek" | ✅ 2 | — | ✅ 3 | ✅ |
@@ -176,11 +176,14 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [refuses to save without the required choices](../e2e/addRow.spec.ts#L54) (`e2e/addRow.spec.ts`)
 - End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
 - End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
+- End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L117) (`e2e/addRow.spec.ts`)
+- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L547) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [the row form lists only the columns of the entry](../e2e/rowFormFields.spec.ts#L22) (`e2e/rowFormFields.spec.ts`)
 - End-to-end: [the row form sizes each field by its column](../e2e/rowFormFields.spec.ts#L46) (`e2e/rowFormFields.spec.ts`)
 
 ### SCN-EDIT-ROW: Edit a row
 
+- End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L117) (`e2e/addRow.spec.ts`)
 - End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L52) (`e2e/editDelete.spec.ts`)
 - End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L70) (`e2e/editDelete.spec.ts`)
 - End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L85) (`e2e/editDelete.spec.ts`)
@@ -284,6 +287,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L434) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L469) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L485) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L547) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says that the payment is written when the receivable changed meanwhile](../e2e/recurringItems.spec.ts#L562) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says not to enter the payment again when its receivable could not be marked](../e2e/recurringItems.spec.ts#L574) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-PAY-FORM: What the payment form holds
 
@@ -298,6 +304,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [the payment of an item](../packages/rules/src/templates.test.ts#L464) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L434) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L491) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says not to enter the payment again when its receivable could not be marked](../e2e/recurringItems.spec.ts#L574) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 

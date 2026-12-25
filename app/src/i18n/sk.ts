@@ -60,6 +60,8 @@ const sk: typeof cs = {
     blocked: "Najprv vyplňte predchádzajúce pole",
     required: "Vyberte hodnotu.",
     saved: "Riadok {row} bol uložený.",
+    noDropdowns:
+      "Rozbaľovacie polia riadku {row} v hárku „{sheet}“ sa nepodarilo nastaviť. Riadok je uložený, nepridávajte ho znova; polia doplníte cez „Upraviť“ a „Uložiť“.",
     hint: "Dátumy a sumy píšte tak, ako by ste ich písali priamo do tabuľky.",
     editTitle: "Úprava riadku {row}",
     repeatTitle: "Nový riadok podľa riadku {row}",
@@ -174,6 +176,8 @@ const sk: typeof cs = {
     done: "Úhrada je zapísaná v „Příjmy a výdaje“ (riadok {incomeRow}); riadok {row} je uhradený ({date}).",
     donePartly: "Čiastočná úhrada je zapísaná v „Příjmy a výdaje“ (riadok {incomeRow}, {date}); na riadku {row} zostáva uhradiť {remaining}.",
     conflict: "Úhrada je zapísaná v „Příjmy a výdaje“ (riadok {incomeRow}), ale riadok {row} sa medzitým zmenil. Doplňte k nemu úhradu ručne.",
+    unmarked:
+      "Úhrada je zapísaná v „Příjmy a výdaje“ (riadok {incomeRow}), ale k riadku {row} sa ju nepodarilo doplniť. Nezapisujte ju znova, doplňte ju k riadku ručne.",
   },
   alerts: {
     intro:

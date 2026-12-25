@@ -32,6 +32,23 @@ Locally, git hooks in [`.githooks/`](../.githooks/) run before anything reaches 
 - The whole-repository reformat is one commit, listed in [`.git-blame-ignore-revs`](../.git-blame-ignore-revs), so `git blame` skips it.
 - **Not yet:** Oxfmt, once it reaches 1.0 (it reads Prettier's options), and Oxlint, once it lints Vue templates. Biome's Vue support was experimental.
 
+## Rules for Claude Code sessions
+
+[`.claude/settings.json`](../.claude/settings.json) applies to every session in the repository and its worktrees:
+
+| Rule | What | Why |
+|---|---|---|
+| Denied | `clasp push`, `clasp deploy`, `clasp run` | They change or run the script of the real spreadsheet |
+| Denied | `--no-verify` and `-n` on a commit, `--no-verify` on a push | They skip the check against `.denylist`, the only one that knows the real names |
+| Denied | Force pushes | Merge the base branch in instead |
+| Denied | Reading `.denylist`, `.clasp.json`, `.clasprc.json`, `app/.env` | Private; no task needs their content |
+| Denied | Editing `apps-script/generated-rules.js`, `docs/test-matrix.md` | Generated: `npm run build:apps-script`, `npm run docs:test-matrix` |
+| Asked | `gh pr merge`, changing `core.hooksPath` | The owner decides |
+
+The rules compare the text of a command, so they prevent mistakes, not intent. The ruleset of `main` below is what holds in every case. Rules for connectors (Google Sheets, Drive, Gmail) belong into the personal `.claude/settings.local.json`, which Git ignores, because their names differ per account.
+
+**At the start of a session** a hook runs [`scripts/session-start.sh`](../scripts/session-start.sh). It puts the Node.js version of [`.nvmrc`](../.nvmrc) on the session's `PATH`, because npm refuses any other (`engine-strict`), and tells the session when that version, `node_modules`, the git hooks or `.denylist` is missing, and what to do. It installs nothing and changes nothing in the repository.
+
 ## Pull requests and `main`
 
 ```mermaid

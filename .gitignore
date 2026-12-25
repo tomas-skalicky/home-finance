@@ -33,3 +33,8 @@ automation-report.md
 automation-holds.json
 automation-issue.md
 automation-issue-previous.md
+
+# Claude Code: the rules for everyone are committed (.claude/settings.json); personal settings and the
+# worktrees of sessions are not
+.claude/settings.local.json
+.claude/worktrees/

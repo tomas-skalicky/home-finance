@@ -13,9 +13,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | # | Proposal | Area | Size |
 |---|---|---|---|
 | 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
-| 9 | [Enforce the key rules instead of only writing them down](#9-enforce-the-key-rules-instead-of-only-writing-them-down) | AI guardrails | S |
-| 10 | [Start sessions with the right Node.js](#10-start-sessions-with-the-right-nodejs) | AI, DX | S |
-| 11 | [Make the docs cheaper for AI to read](#11-make-the-docs-cheaper-for-ai-to-read) | AI | S |
 | 12 | [Tests that can simulate failures](#12-tests-that-can-simulate-failures) | Code quality | M |
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
 | 14 | [Tighten CI](#14-tighten-ci) | DX, security | S |
@@ -47,59 +44,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Also retry failed drafts the next day | Remember "alerted, draft missing" per template | The draft comes in the end | Needs another column or stored state; more cases to test | Only if drafts fail often |
 | Make the draft before notifying | Draft, notice, then period | One notice could cover both | A Gmail failure would hide the overdue payment itself | Rejected |
 | Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
-
-## AI guardrails
-
-### 9. Enforce the key rules instead of only writing them down
-
-- **Reasons:** the rules for AI sessions are only prose in `CLAUDE.md`. A session may have connectors to Google Sheets, Drive or Gmail, and a local `.clasp.json` points to a real script. `--no-verify` skips the local denylist, the only check that knows real names.
-- **Surface (S):**
-  - a committed `.claude/settings.json` that blocks `clasp push`, `--no-verify`, force pushes, `gh pr merge`, reading `.denylist` and editing generated files,
-  - a `CLAUDE.md` rule against using the real spreadsheet,
-  - a narrower local git exclude, where it hides all of `.claude/`.
-- **Benefits:** protects private data and `main`.
-- **Costs:** occasional extra prompts. Command patterns can be bypassed, so GitHub's branch rules remain the backstop.
-
-**Solution:** A committed `.claude/settings.json` denies `clasp push`, `--no-verify`, force pushes and reading `.denylist`, `.clasp.json` and `app/.env`, and denies editing `apps-script/generated-rules.js` and `docs/test-matrix.md`. `gh pr merge` asks first instead of being denied, because the owner sometimes asks for a merge. `CLAUDE.md` gets one rule: never read or change the real spreadsheet, and never copy values from it into the repository. Permissions for connectors belong into the local settings, since their names differ per account. The local git exclude is narrowed to `.claude/worktrees/`, so the settings file can be committed.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Permission rules in the repository | `.claude/settings.json` with deny and ask rules | Applies to every session and worktree; no code | Matches command text, so it can be bypassed; it stops mistakes, not intent | **Recommended** |
-| Hooks | A script checks each command before it runs | Can check more than the text, such as the branch | Code to write, test and keep working | If a rule turns out too coarse |
-| Only prose in `CLAUDE.md` | No change | No work | Nothing enforces it | Rejected |
-| Sandbox without network and credentials | Sessions run in isolation | The strongest protection | Pull requests, CI results and package installs need exceptions | Rejected for now |
-
-### 10. Start sessions with the right Node.js
-
-- **Reasons:** the shell of the reviewing session had Node.js 22.23.3, but the repository requires 26.15.1, so `npm install` refused to run.
-- **Surface (S):** a session-start script that sets Node.js and checks the git hooks and `.denylist`.
-- **Benefits:** no failed first steps, including in new worktrees.
-- **Costs:** one more script.
-
-**Solution:** A session-start hook in `.claude/settings.json` runs a short script: it puts the Node.js version of `.nvmrc` on the `PATH`, and prints one line when that version is not installed, `core.hooksPath` is not set or `.denylist` is missing. It installs and changes nothing by itself.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Session-start hook | A script in `scripts/`, called at the start | Follows `.nvmrc`; works in every worktree; finds missing hooks, too | One more script; only for Claude Code | **Recommended** |
-| Change the default version | `nvm alias default 26.15.1` | One command, helps at once | One computer only; again wrong after the next upgrade; affects other projects | Do it now as a stopgap |
-| Accept any Node.js 26 | A range in `engines` | Fewer refusals | Does not help with 22; gives up the exact pin of the dependency policy | Rejected |
-| Dev container | The whole environment as an image | The same everywhere | Heavy for one contributor; Chrome, Android SDK and phone need extra setup | Rejected |
-
-### 11. Make the docs cheaper for AI to read
-
-- **Reasons:** [`docs/business-logic.md`](docs/business-logic.md) has 10,600 words, with lines up to 1,220 characters.
-- **Surface (S):** two lines in `CLAUDE.md`: find the `SCN-…` heading and read only that section.
-- **Benefits:** fewer tokens per session.
-- **Costs:** almost none.
-
-**Solution:** `CLAUDE.md` gets two lines: `docs/business-logic.md` is long, so find the scenario with `grep -n "SCN-…"` and read only that section; the test matrix is generated and is never read as a whole.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| A reading rule in `CLAUDE.md` | Two lines | No restructuring; works at once | Relies on the session following it | **Recommended** |
-| Split the file by area | `docs/business-logic/records.md`, `alerts.md`, … | Shorter files for people, too | Many links and the test-matrix script change; open branches conflict | If the file keeps growing |
-| Instructions per folder | A `CLAUDE.md` in `app/`, `apps-script/` and `packages/rules/` | Loaded only where needed | Several files to keep up to date; the scenarios stay in one file | Possible addition |
-| Shorten the scenarios | Remove reasons and examples | Fewer words | Loses why things are as they are, which prevents wrong changes | Rejected |
 
 ## Code quality and DX
 

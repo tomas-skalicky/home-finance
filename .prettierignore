@@ -3,7 +3,7 @@
 package-lock.json
 apps-script/generated-rules.js
 app/android/
-# Worktrees of other Claude Code sessions: excluded from git in .git/info/exclude, not .gitignore.
-.claude/
+# Worktrees of other Claude Code sessions: each is a whole checkout of its own.
+.claude/worktrees/
 # Markdown: Prettier would re-pad every table row whenever one cell grows, and docs/test-matrix.md is generated.
 *.md

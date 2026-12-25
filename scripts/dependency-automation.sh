@@ -16,7 +16,7 @@ case "$MODE" in
 esac
 OWNER="${GITHUB_REPOSITORY_OWNER:?}"
 PACKAGE_FILES=(package.json package-lock.json app/package.json packages/rules/package.json)
-WORKFLOWS=(ci.yml secret-scan.yml pages.yml)
+WORKFLOWS=(ci.yml secret-scan.yml pages.yml android.yml)
 
 changed() { [[ -n "$(git status --porcelain -- "${PACKAGE_FILES[@]}")" ]]; }
 reset_packages() { git checkout -- "${PACKAGE_FILES[@]}" apps-script/generated-rules.js; npm ci; }
@@ -145,12 +145,12 @@ if (( ${#failed[@]} > 0 )); then
   summary "❌ Workflows failed: ${failed[*]}"
   exit 1
 fi
-gh pr comment "$NUMBER" --body "✅ CI, secret scan and Pages build passed on ${SHA:0:7}."
+gh pr comment "$NUMBER" --body "✅ CI, secret scan, Pages and Android build passed on ${SHA:0:7}."
 
 # 5. Security fixes are merged right away; the workflows then run on main (deploy included),
 #    because a merge with the workflow token does not trigger them either.
 if [[ "$MERGE" == "true" ]]; then
   gh pr merge "$NUMBER" --merge --delete-branch
   for workflow in "${WORKFLOWS[@]}"; do gh workflow run "$workflow" --ref main; done
-  summary "✅ Merged #$NUMBER and started CI, secret scan and the Pages deploy on main."
+  summary "✅ Merged #$NUMBER and started CI, secret scan, the Pages deploy and the Android build on main."
 fi

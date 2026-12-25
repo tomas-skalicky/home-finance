@@ -42,8 +42,7 @@ import {
   setValues,
   updateCells,
 } from "../google/sheets";
-
-type Call = <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
+import { type WithToken, dropdownRequest } from "../google/rows";
 
 export type SavedTemplates = {
   exists: boolean;
@@ -55,7 +54,7 @@ export type SavedTemplates = {
   header: string[];
 };
 
-export async function loadTemplates(withToken: Call, spreadsheetId: string): Promise<SavedTemplates> {
+export async function loadTemplates(withToken: WithToken, spreadsheetId: string): Promise<SavedTemplates> {
   const titles = await withToken((t) => getSheetTitles(t, spreadsheetId));
   if (!titles.includes(TEMPLATES.sheetName)) return { exists: false, templates: [], missingHeaders: [], missingAlertHeaders: [], header: [] };
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(TEMPLATES.sheetName, `A${TEMPLATES.headerRowNumber}:ZZ`)));
@@ -70,7 +69,7 @@ export async function loadTemplates(withToken: Call, spreadsheetId: string): Pro
 export type Items = { header: string[]; items: RecordedItem[] } | { missingHeaders: string[] };
 
 // The rows of "Pohledávky a závazky", read as stored (dates as serial numbers).
-export async function loadItems(withToken: Call, spreadsheetId: string): Promise<Items> {
+export async function loadItems(withToken: WithToken, spreadsheetId: string): Promise<Items> {
   const { sheetName, headerRowNumber } = RECEIVABLES_PAYABLES;
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(sheetName, `A${headerRowNumber}:ZZ`)));
   const [header = [], ...rows] = values;
@@ -84,7 +83,7 @@ export const TEMPLATE_FORM_RANGES = [
   ...new Set([...RECEIVABLES_PAYABLES.dependentColumns.flatMap((c) => Object.values(c.rangeNameByItemType) as string[]), ...PAYMENT_MAPPING_RANGES]),
 ];
 
-export async function loadTemplateLists(withToken: Call, spreadsheetId: string): Promise<Map<string, string[]>> {
+export async function loadTemplateLists(withToken: WithToken, spreadsheetId: string): Promise<Map<string, string[]>> {
   try {
     const lists = await withToken((t) => getRangeLists(t, spreadsheetId, TEMPLATE_FORM_RANGES));
     return new Map(TEMPLATE_FORM_RANGES.map((name, i) => [name, lists[i] ?? []]));
@@ -109,7 +108,7 @@ function missingColumnsFor(header: string[], template: Template): string[] {
 
 // Adds the optional columns the template needs and the sheet lacks at the end of its header row.
 // Returns the header row to write with.
-async function withNeededColumns(withToken: Call, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
+async function withNeededColumns(withToken: WithToken, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
   const missingHeaders = missingColumnsFor(header, template);
   if (header.length === 0 || missingHeaders.length === 0) return header;
   let width = header.length;
@@ -121,7 +120,7 @@ async function withNeededColumns(withToken: Call, spreadsheetId: string, header:
 
 // Adds a template, creating the sheet with its header row first if needed (`header` empty). Returns
 // the header row the sheet has afterwards.
-export async function saveTemplate(withToken: Call, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
+export async function saveTemplate(withToken: WithToken, spreadsheetId: string, header: string[], template: Template): Promise<string[]> {
   header = await withNeededColumns(withToken, spreadsheetId, header, template);
   if (header.length === 0) {
     await withToken((t) =>
@@ -143,7 +142,7 @@ export async function saveTemplate(withToken: Call, spreadsheetId: string, heade
 export class TemplateMovedError extends Error {}
 
 // Throws unless the row still holds the template the owner saw (rows may have moved meanwhile).
-async function assertSameTemplate(withToken: Call, spreadsheetId: string, header: string[], template: SavedTemplate) {
+async function assertSameTemplate(withToken: WithToken, spreadsheetId: string, header: string[], template: SavedTemplate) {
   const lookup = findColumns(header, TEMPLATES.headers);
   if (!lookup.ok) throw new Error(`Missing columns: ${lookup.missingHeaders.join(", ")}`);
   const range = a1Range(TEMPLATES.sheetName, `A${template.rowNumber}:ZZ${template.rowNumber}`);
@@ -162,7 +161,13 @@ async function assertSameTemplate(withToken: Call, spreadsheetId: string, header
 
 // Rewrites every field of a saved template, column by column (the owner may have reordered them),
 // the alert's and the property columns included. Returns the header row the sheet has afterwards.
-export async function updateTemplate(withToken: Call, spreadsheetId: string, header: string[], original: SavedTemplate, updated: Template): Promise<string[]> {
+export async function updateTemplate(
+  withToken: WithToken,
+  spreadsheetId: string,
+  header: string[],
+  original: SavedTemplate,
+  updated: Template,
+): Promise<string[]> {
   const columns = await assertSameTemplate(withToken, spreadsheetId, header, original);
   header = await withNeededColumns(withToken, spreadsheetId, header, updated);
   const row = templateToSheetRow(header, updated)!;
@@ -181,7 +186,7 @@ export async function updateTemplate(withToken: Call, spreadsheetId: string, hea
   return header;
 }
 
-export async function deleteTemplate(withToken: Call, spreadsheetId: string, header: string[], template: SavedTemplate) {
+export async function deleteTemplate(withToken: WithToken, spreadsheetId: string, header: string[], template: SavedTemplate) {
   await assertSameTemplate(withToken, spreadsheetId, header, template);
   const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, TEMPLATES.sheetName, TEMPLATES.headerRowNumber + 1));
   await withToken((t) => deleteRow(t, spreadsheetId, sheetId, template.rowNumber));
@@ -189,7 +194,7 @@ export async function deleteTemplate(withToken: Call, spreadsheetId: string, hea
 
 // Deletes several templates in one request (SCN-BULK-DELETE), only if every row still holds the
 // template the owner saw; otherwise TemplateMovedError and nothing is deleted.
-export async function deleteTemplates(withToken: Call, spreadsheetId: string, header: string[], templates: readonly SavedTemplate[]) {
+export async function deleteTemplates(withToken: WithToken, spreadsheetId: string, header: string[], templates: readonly SavedTemplate[]) {
   for (const template of templates) await assertSameTemplate(withToken, spreadsheetId, header, template);
   const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, TEMPLATES.sheetName, TEMPLATES.headerRowNumber + 1));
   await withToken((t) =>
@@ -203,7 +208,7 @@ export async function deleteTemplates(withToken: Call, spreadsheetId: string, he
 }
 
 // The header row and data of "Příjmy a výdaje", for the account of earlier payments.
-export async function loadPayments(withToken: Call, spreadsheetId: string): Promise<{ header: string[]; rows: string[][] }> {
+export async function loadPayments(withToken: WithToken, spreadsheetId: string): Promise<{ header: string[]; rows: string[][] }> {
   const { sheetName, headerRowNumber } = INCOME_EXPENSES;
   const [header = [], ...rows] = await withToken((t) => getValues(t, spreadsheetId, a1Range(sheetName, `A${headerRowNumber}:ZZ`)));
   return { header: header.map((h) => normalizeHeader(h)), rows };
@@ -215,7 +220,7 @@ export type Recording = { template: Template; occurrence: Occurrence; amount: nu
 // "05.01.2027", which the sheet reads as dates in the owner's format, see sheetDate), and gives each
 // new row the dependent dropdowns, as the add form does. Returns the row numbers written.
 export async function recordOccurrences(
-  withToken: Call,
+  withToken: WithToken,
   spreadsheetId: string,
   header: string[],
   recordings: Recording[],
@@ -240,15 +245,9 @@ export async function recordOccurrences(
       counterparty: template.counterparty,
       itemKind: template.itemKind,
     });
-    const requests = Object.entries(ranges).map(([key, rangeName]) => {
-      const index = lookup.columns[key as keyof typeof lookup.columns].index;
-      return {
-        setDataValidation: {
-          range: { sheetId, startRowIndex: rowNumber - 1, endRowIndex: rowNumber, startColumnIndex: index, endColumnIndex: index + 1 },
-          rule: { condition: { type: "ONE_OF_RANGE", values: [{ userEnteredValue: `=${rangeName}` }] }, strict: true, showCustomUi: true },
-        },
-      };
-    });
+    const requests = Object.entries(ranges).map(([key, rangeName]) =>
+      dropdownRequest(sheetId, rowNumber, lookup.columns[key as keyof typeof lookup.columns].index, rangeName),
+    );
     if (requests.length > 0) await withToken((t) => batchUpdate(t, spreadsheetId, requests));
     written.push(rowNumber);
   }

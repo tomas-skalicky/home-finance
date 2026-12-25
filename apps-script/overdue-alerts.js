@@ -4,8 +4,9 @@
 //   1. notifies the owner (e-mail, Telegram push, or both; see Notifier below and docs/push-notifications.md),
 //   2. creates a Gmail draft to the tenant (address: the template's column "E-mail dlužníka",
 //      SCN-OVERDUE-NOTIFY), never sent automatically,
-//   3. notifies the owner separately about that draft,
-//   4. writes the period into the template's "Upozorněno za období", so each period is alerted once.
+//   3. notifies the owner separately about that draft, or that it could not be made.
+// Right after the alert the period is written into the template's "Upozorněno za období", so each period
+// is alerted once. An error in one item is reported at the end; the others are checked all the same.
 // Definitions still in the old sheet "Upozornění" are reported to the owner, not checked.
 // All decisions and texts come from HomeFinanceRules (packages/rules).
 //
@@ -127,10 +128,25 @@ const OverdueAlerts = (() => {
     const today = R.parseDate(now);
     const lastAlertedColumn = alertColumns.columns.lastAlertedPeriod + 1;
 
+    // Each item on its own: an error in one must not keep the others from being checked.
+    const failed = [];
     for (const definition of definitions) {
+      try {
+        checkItem(definition);
+      } catch (e) {
+        Logger.log(`${definition.counterparty} / ${R.itemLabel(definition)}: ${e.message} => next item ❌`);
+        failed.push(`${definition.counterparty} / ${R.itemLabel(definition)}: ${e.message}`);
+      }
+    }
+    if (failed.length > 0) {
+      const { text, pushText } = R.failedItems(failed, { details: notifier.details });
+      notifier.problem(text, "checkPartly", pushText);
+    }
+
+    function checkItem(definition) {
       const result = R.checkOverdue(definition, receivables.rows, today);
       Logger.log(`${definition.counterparty} / ${R.itemLabel(definition)}: ${result.status} (${result.periodKey})`);
-      if (result.status !== "overdue") continue;
+      if (result.status !== "overdue") return;
 
       // An address that is not one (a typo, a name) makes no draft; the owner's alert says so.
       const tenantEmail = R.isEmailAddress(definition.tenantEmail) ? definition.tenantEmail : null;
@@ -141,15 +157,24 @@ const OverdueAlerts = (() => {
         R.overduePush(definition, result, { details: notifier.details, spreadsheetUrl }),
       );
 
-      if (tenantEmail) {
-        const draft = R.tenantDraft(definition, result);
-        const draftUrl = createDraft(tenantEmail, draft.subject, draft.body);
-        notifier.send(R.draftNotice(definition, result, { tenantEmail, draftUrl }), R.draftPush(definition, result, { details: notifier.details, draftUrl }));
-      }
-
-      // Into the template's row. As text: Sheets would turn "2026-04" into a date, and the period
-      // would never match again.
+      // Right after the alert, before the draft: if that fails, the owner must not get the same alert
+      // every day. As text: Sheets would turn "2026-04" into a date, and the period would never match again.
       templatesSheet.getRange(definition.rowNumber, lastAlertedColumn).setNumberFormat("@").setValue(result.periodKey);
+
+      if (tenantEmail) prepareDraft(definition, result, tenantEmail);
+    }
+
+    function prepareDraft(definition, result, tenantEmail) {
+      let draftUrl;
+      try {
+        const draft = R.tenantDraft(definition, result);
+        draftUrl = createDraft(tenantEmail, draft.subject, draft.body);
+      } catch (e) {
+        Logger.log(`${definition.counterparty}: no draft (${e.message}) ❌`);
+        notifier.send(R.draftFailed(definition, result), R.draftFailedPush(definition, result, { details: notifier.details }));
+        return;
+      }
+      notifier.send(R.draftNotice(definition, result, { tenantEmail, draftUrl }), R.draftPush(definition, result, { details: notifier.details, draftUrl }));
     }
   }
 
@@ -235,13 +260,11 @@ const Notifier = (() => {
       if (emailOn) email(emailMessage);
     }
 
-    // Tells the owner why the check could not run.
-    function problem(text) {
-      Logger.log(`${text} => Abort ❌`);
-      send(
-        { subject: "Kontrola plateb po splatnosti neproběhla", body: `${text}\n\nOpravte prosím tabulku; kontrola se zopakuje zítra.` },
-        HomeFinanceRules.problemPush(text),
-      );
+    // Tells the owner why a daily job could not run, or finish (HomeFinanceRules.PROBLEMS). `pushText`:
+    // for a push, when it must say less than the e-mail.
+    function problem(text, kind = "check", pushText = text) {
+      Logger.log(`${HomeFinanceRules.PROBLEMS[kind].subject}: ${text} ❌`);
+      send(HomeFinanceRules.problemEmail(text, kind), HomeFinanceRules.problemPush(pushText, kind));
     }
 
     return { send, problem, details: property("NOTIFY_DETAILS").toLowerCase() === "true" };

@@ -466,7 +466,7 @@ The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", th
 
 If something remains, the message says how much ("… na řádku … zbývá uhradit …") instead of calling the row paid, and "Uhrazeno" stays in its menu for the rest.
 
-The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to add the payment to the item by hand, not to enter it again. The same message comes when an error stops the app between the two writes. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to add the payment to the item by hand, not to enter it again. The same message comes when an error stops the app between the two writes. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`records/payment.ts`](../app/src/records/payment.ts).
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 
@@ -486,7 +486,7 @@ sequenceDiagram
     end
 ```
 
-It runs before the overdue check, so a fixed rent is recorded before its deadline is judged. It sets the dependent dropdowns itself, because rows written by a script trigger no onEdit (SCN-ONEDIT). It writes only templates with "Pevná částka": a varying amount (energy bills) would be written wrong or empty, so those stay one click in the app (SCN-TEMPLATE-RECORD). Without the sheet "Opakované položky" it does nothing; with missing columns it logs them and stops. It only logs what it wrote. Code: [`apps-script/recurring-items.js`](../apps-script/recurring-items.js), [`dueForAutoRecording`](../packages/rules/src/templates.ts).
+It runs before the overdue check, so a fixed rent is recorded before its deadline is judged. It sets the dependent dropdowns itself, because rows written by a script trigger no onEdit (SCN-ONEDIT). It writes only templates with "Pevná částka": a varying amount (energy bills) would be written wrong or empty, so those stay one click in the app (SCN-TEMPLATE-RECORD). Without the sheet "Opakované položky" it does nothing; with a missing sheet or missing columns it stops and tells the owner (SCN-PUSH), because a rent that silently stops being recorded soon looks overdue. An item that fails does not keep the others from being recorded; the owner is told which one and why. What it wrote it only logs. Code: [`apps-script/recurring-items.js`](../apps-script/recurring-items.js), [`dueForAutoRecording`](../packages/rules/src/templates.ts).
 
 ## Tax overview
 
@@ -742,15 +742,18 @@ sequenceDiagram
     S->>Sh: read "Opakované položky", "Pohledávky a závazky"
     loop each alerted receivable template that is overdue
         S->>N: alert (tenant, period, due date, days, row)
+        S->>Sh: write the period to the template's "Upozorněno za období"
         alt the template's "E-mail dlužníka" is an e-mail address
             S->>G: create draft reminder (never sent)
-            S->>N: notice with a link to the draft
+            S->>N: notice with a link to the draft, or that it could not be made
         end
-        S->>Sh: write the period to the template's "Upozorněno za období"
+    end
+    opt an item could not be checked
+        S->>N: "Kontrola plateb po splatnosti proběhla jen zčásti": names it and the error
     end
 ```
 
-The tenant's address comes from the template's column "E-mail dlužníka"; an empty or malformed one makes no draft, and the owner's alert names the sheet and column to fix ("v listu „Opakované položky“ ve sloupci „E-mail dlužníka“…"). For a partly paid receivable, the alert and the draft name what remains instead of the full amount. Partly paid or not, a period is alerted once. Definitions left in "Upozornění" are not checked; the owner is told every day until they are migrated, and migrated templates are checked meanwhile. Without "Opakované položky", without any alert column, or without an alerted template, nothing is checked. If some alert columns exist but not all, or another sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
+The tenant's address comes from the template's column "E-mail dlužníka"; an empty or malformed one makes no draft, and the owner's alert names the sheet and column to fix ("v listu „Opakované položky“ ve sloupci „E-mail dlužníka“…"). For a partly paid receivable, the alert and the draft name what remains instead of the full amount. Partly paid or not, a period is alerted once: the period is written right after the alert, before the draft, so a failing Gmail does not repeat the alert every day. A draft that could not be made is not tried again; the owner is told to write to the tenant. An error in one item does not keep the others from being checked. Definitions left in "Upozornění" are not checked; the owner is told every day until they are migrated, and migrated templates are checked meanwhile. Without "Opakované položky", without any alert column, or without an alerted template, nothing is checked. If some alert columns exist but not all, or another sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 

@@ -87,3 +87,9 @@ export function parseAmount(value: unknown): number | null {
 
 // Rounds an amount to cents, so sums and differences of cents compare exactly.
 export const roundAmount = (amount: number) => Math.round(amount * 100) / 100;
+
+// A whole number typed into a form, or null when it is none or out of range.
+export function parseWholeNumber(text: string, range: { min: number; max: number }): number | null {
+  const value = parseAmount(text);
+  return value !== null && Number.isInteger(value) && value >= range.min && value <= range.max ? value : null;
+}

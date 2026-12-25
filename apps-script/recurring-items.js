@@ -21,9 +21,11 @@ function installDailyRecurringItems() {
 }
 
 const RecurringItems = (() => {
-  // Returns the rows written, as "counterparty / type / period => row".
+  // Returns the rows written, as "counterparty / type / period => row". The owner is told what keeps the
+  // job from running or finishing: a rent that silently stops being recorded looks overdue.
   function run(now) {
     const R = HomeFinanceRules;
+    const notifier = () => Notifier.create(Session.getEffectiveUser().getEmail());
     const spreadsheet = SpreadsheetApp.getActive();
     const templatesSheet = spreadsheet.getSheetByName(R.TEMPLATES.sheetName);
     if (!templatesSheet) {
@@ -33,13 +35,13 @@ const RecurringItems = (() => {
     const templateValues = templatesSheet.getDataRange().getValues();
     const templates = R.readTemplates(templateValues[R.TEMPLATES.headerRowNumber - 1] || [], templateValues.slice(R.TEMPLATES.headerRowNumber));
     if (!templates.ok) {
-      Logger.log(`Sheet "${R.TEMPLATES.sheetName}" lacks columns: ${templates.missingHeaders.join(", ")} => Abort ❌`);
+      notifier().problem(`List „${R.TEMPLATES.sheetName}“ nemá sloupce: ${templates.missingHeaders.join(", ")}.`, "record");
       return [];
     }
 
     const itemsSheet = spreadsheet.getSheetByName(R.RECEIVABLES_PAYABLES.sheetName);
     if (!itemsSheet) {
-      Logger.log(`No sheet "${R.RECEIVABLES_PAYABLES.sheetName}" => Abort ❌`);
+      notifier().problem(`Tabulka nemá list „${R.RECEIVABLES_PAYABLES.sheetName}“.`, "record");
       return [];
     }
     const headerRowNumber = R.RECEIVABLES_PAYABLES.headerRowNumber;
@@ -47,28 +49,40 @@ const RecurringItems = (() => {
     const header = values[headerRowNumber - 1] || [];
     const items = R.readItems(header, values.slice(headerRowNumber), headerRowNumber + 1);
     if (!items.ok) {
-      Logger.log(`Sheet "${R.RECEIVABLES_PAYABLES.sheetName}" lacks columns: ${items.missingHeaders.join(", ")} => Abort ❌`);
+      notifier().problem(`V listu „${R.RECEIVABLES_PAYABLES.sheetName}“ chybí sloupce: ${items.missingHeaders.join(", ")}.`, "record");
       return [];
     }
     const columns = R.findColumns(header, R.RECEIVABLES_PAYABLES.headers).columns;
 
     const written = [];
+    // Each item on its own: an error in one must not keep the others from being recorded.
+    const failed = [];
     const used = items.items.flatMap((i) => i.documentNumber || []);
     for (const { template, occurrence } of R.dueForAutoRecording(templates.templates, items.items, R.parseDate(now))) {
       const row = R.itemRowValues(header, template, occurrence, template.amount, used);
       if (row.missingHeaders) {
-        Logger.log(`Sheet "${R.RECEIVABLES_PAYABLES.sheetName}" lacks columns: ${row.missingHeaders.join(", ")} => Abort ❌`);
+        notifier().problem(`V listu „${R.RECEIVABLES_PAYABLES.sheetName}“ chybí sloupce: ${row.missingHeaders.join(", ")}.`, "record");
         return written;
       }
-      used.push(row.documentNumber);
-      // Dates as Date objects, so the sheet stores dates, not text.
-      const cells = row.values.map((value, index) => (row.dateIndexes.includes(index) ? toDate(R.parts(value)) : value));
-      itemsSheet.appendRow(cells);
-      const rowNumber = itemsSheet.getLastRow();
-      setDropdowns(spreadsheet, itemsSheet, columns, rowNumber, template);
-      const line = `${template.counterparty} / ${R.itemLabel(template)} / ${occurrence.periodKey} => row ${rowNumber}`;
-      Logger.log(`Recorded ${line} ✅`);
-      written.push(line);
+      const name = `${template.counterparty} / ${R.itemLabel(template)} / ${occurrence.periodKey}`;
+      try {
+        // Dates as Date objects, so the sheet stores dates, not text.
+        const cells = row.values.map((value, index) => (row.dateIndexes.includes(index) ? toDate(R.parts(value)) : value));
+        itemsSheet.appendRow(cells);
+        used.push(row.documentNumber);
+        const rowNumber = itemsSheet.getLastRow();
+        Logger.log(`Recorded ${name} => row ${rowNumber} ✅`);
+        written.push(`${name} => row ${rowNumber}`);
+        setDropdowns(spreadsheet, itemsSheet, columns, rowNumber, template);
+      } catch (e) {
+        Logger.log(`${name}: ${e.message} => next item ❌`);
+        failed.push(`${name}: ${e.message}`);
+      }
+    }
+    if (failed.length > 0) {
+      const owner = notifier();
+      const { text, pushText } = R.failedItems(failed, { details: owner.details });
+      owner.problem(text, "recordPartly", pushText);
     }
     if (written.length === 0) Logger.log("Nothing to record today");
     return written;

@@ -12,43 +12,17 @@ Only open proposals are listed: a pull request that implements one removes it fr
 
 | # | Proposal | Area | Size |
 |---|---|---|---|
-| 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
-| 14 | [Tighten CI](#14-tighten-ci) | DX, security | S |
-| 15 | [Refresh TODOs.md](#15-refresh-todosmd) | TODOs | S |
-| 16 | [Small fixes](#16-small-fixes) | Housekeeping | S |
 
 **Sizes** are estimates: **S** is up to about 5 files, **M** about 5–15, **L** more.
 
-**Recommended order:** 4 first, then 9 and 10.
-
 **In the tables** of options, "recommended" is what is proposed.
-
-**What was checked:** bug 4 was reproduced with a throwaway test against the Apps Script harness of `test/apps-script`. The Android build and a real spreadsheet were not tested. The other proposals come from reading the code and the configuration.
-
-## Bugs
-
-### 4. One failed Gmail draft stops the whole overdue check
-
-- **Reasons:** the alerted period is saved only after the draft is made ([`overdue-alerts.js`](apps-script/overdue-alerts.js#L146)). With Gmail failing for three simulated days, the owner got the same e-mail three times and the second tenant was never checked.
-- **Surface (S):** one script, a test and a `clasp push`. Also report problems found by the daily recording (`recurring-items.js`), which only logs them now.
-- **Benefits:** each tenant is checked independently.
-- **Costs:** a failed draft is not retried, so the e-mail must say so.
-
-**Solution:** In `overdue-alerts.js`, handle each tenant in its own `try`/`catch`, and write "Upozorněno za období" right after the owner has been notified, before the draft is made. If the draft fails, the owner gets an e-mail that names the tenant and says that no draft was made. Errors of one tenant are logged and collected into one message at the end. `recurring-items.js` reports missing sheets and columns through the same `Notifier` instead of only logging them. Tests: a failing draft, and a tenant after it that is still checked.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Handle each tenant separately, save the period first | `try`/`catch` per tenant; period, then draft | No repeated e-mails; the other tenants are checked; the owner learns what failed | A failed draft is not made again | **Recommended** |
-| Also retry failed drafts the next day | Remember "alerted, draft missing" per template | The draft comes in the end | Needs another column or stored state; more cases to test | Only if drafts fail often |
-| Make the draft before notifying | Draft, notice, then period | One notice could cover both | A Gmail failure would hide the overdue payment itself | Rejected |
-| Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
 
 ## Code quality and DX
 
 ### 13. Split the largest views and share helpers
 
-- **Reasons:** `SheetListView.vue` has 716 lines and `AlertsView.vue` 637. The "row unchanged?" check and the dropdown request exist twice, and one type four times.
+- **Reasons:** `SheetListView.vue` has 716 lines and `AlertsView.vue` 637. The shared helpers (slice 1), the payment and the deletion (slice 2) are done; the proposals section is still inside `AlertsView.vue`.
 - **Surface (L, in slices):** shared helpers first (about 6 files), then the payment and deletion logic.
 - **Benefits:** safer changes and less for AI to read.
 - **Costs:** no visible gain, and conflicts with open branches.
@@ -61,61 +35,3 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Only when a feature touches the code | No separate work | No conflicts, no extra review | The duplicates stay until then, and fixes have to be made twice | After slice 1 |
 | One large refactoring | Everything at once | Done in one go | Hard to review; conflicts with every open branch; the highest risk | Rejected |
 | A lint limit on file length | ESLint `max-lines` as a warning | Stops further growth | Fixes nothing; splitting only to satisfy a number | Possible addition |
-
-### 14. Tighten CI
-
-- **Reasons:** CI never compiles the Android app. GitHub Actions use movable tags such as `@v4`, although two workflows can write to the repository and npm packages wait 14 days. CI also runs twice per pull-request commit (`push` and `pull_request`).
-- **Surface (S):** the workflow files.
-- **Benefits:** catches broken Android upgrades, reduces supply-chain risk and halves the CI runs of pull requests.
-- **Costs:** a slower Android job, and pinned actions need updating.
-
-**Solution:** Three changes in `.github/workflows/`. (1) A job runs `gradlew assembleDebug` when `app/` or the package files change. (2) Every action is pinned to a commit hash with its version as a comment, and Dependabot proposes updates for `github-actions` only. (3) `ci.yml` runs on pushes to `main` and on pull requests, no longer on every pushed branch. The secret scan keeps running on every push, since a pushed branch is public. With (3), the end-to-end tests run only once a pull request is open.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Android build when relevant files change | A path filter on the job | Broken upgrades are found before the merge | Some minutes for these pull requests; not a required check, as it does not always run | **Recommended** |
-| Android build once a week | A scheduled workflow | Cheap | Found up to a week after the merge | Second choice |
-| Pin actions, updates by Dependabot | Commit hashes and one configuration file | A moved tag cannot change what runs with write access | One more bot with pull requests | **Recommended** |
-| Extend the own dependency script to actions | `dependency-policy.mjs` updates the hashes | One policy, 14 days included | More own code to maintain | If Dependabot gets in the way |
-| Push runs only on `main` | A branch filter in `ci.yml` | Half the runs for pull requests | No CI result before the pull request is open | **Recommended** |
-| Cancel the older of two runs | `concurrency` in `ci.yml` | Branches without a pull request are still tested | `push` and `pull_request` still both run, unless grouped with care | Second choice |
-
-## TODOs and small fixes
-
-### 15. Refresh TODOs.md
-
-- **Reasons:** [TODOs.md](TODOs.md) was last checked on 2026-12-07 and cites deleted ADRs. Document numbering is partly built through templates.
-- **Surface (S):** `TODOs.md` and the status in the README.
-  - Keep the bank import (1) first, starting with CSV.
-  - Move 7, 8 and 9 up, and combine 5 with 11.
-  - Drop 15 (credentials in GitHub), 16 and 17.
-- **Benefits:** a list that can be trusted.
-- **Costs:** it goes stale again without upkeep.
-
-**Solution:** One pull request updates `TODOs.md` against `main`: new check date, no references to deleted ADRs, the order and removals listed above, and the document numbering narrowed to what is missing. Each remaining item says what "done" means in one sentence. The README status names document numbers from templates as built.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Refresh the file | Edit `TODOs.md` and the README | Simple; the list stays next to the code and is readable for AI sessions | Goes stale again without upkeep | **Recommended** |
-| GitHub issues | One issue per item, the file only links to them | Closed by pull requests; discussion and labels | Public; a session needs `gh` to read them | If the list grows or others contribute |
-| An external board | For example Trello | Comfortable on a phone | Away from the code; pull requests do not close anything | Rejected |
-| Keep it as it is | No change | No work | Wrong references and finished items mislead | Rejected |
-
-### 16. Small fixes
-
-- **Reasons and surface (S):**
-  - **Document number example:** the UI hint, a test and two code comments use another prefix than the made-up `ABC-SPR-…` of the docs. Use the made-up one everywhere.
-  - **Android backup:** `allowBackup="true"` may copy saved filters, including names, to Google's backup. Turn it off.
-  - **Old worktrees** (local only): five take 1.5 GB and their commits are all in `main`. Two have an uncommitted generated file, so check those before deleting.
-  - **Local `main`** was two dependency pull requests behind GitHub.
-- **Benefits:** better privacy and less clutter.
-- **Costs:** little effort.
-
-**Solution:** One small pull request replaces the example prefix with `ABC-SPR-…` in both language files, the test and the two comments, and sets `android:allowBackup="false"`. The two local points need no pull request: look at the uncommitted generated file in the two worktrees, then remove all five with `git worktree remove`.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| One pull request for both changes in the repository | Text, test, comments and the Android manifest | Done at once, quick to review | Two unrelated topics in one pull request | **Recommended** |
-| Fix each one when that area is next touched | No separate work | No extra review | Easily forgotten; the backup setting affects privacy | Rejected |
-| Backup rules instead of no backup | An XML file excludes only the web view's data | Other app data would still be backed up | The app has no other data worth a backup | Rejected |
-| Keep the old worktrees | No change | Nothing can be lost | 1.5 GB, and searches find old copies of the code | Rejected |

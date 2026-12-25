@@ -8,7 +8,6 @@
 // operations on a row are in its menu (SCN-ROW-MENU); selected rows can be deleted at once
 // (SCN-BULK-DELETE).
 import {
-  type SavedTemplate,
   DEPENDENT_SHEETS,
   DUE_DATE_EXCEPTIONS,
   type DependentSheet,
@@ -18,21 +17,10 @@ import {
   TEMPLATES,
   type RowIssue,
   columnNumberToLetter,
-  sheetDate,
-  detectExtraColumns,
   detectPropertyColumn,
-  detectPaymentDateColumn,
   findColumns,
   guessPaymentMapping,
   normalizeHeader,
-  parseDate,
-  paidRowCells,
-  paymentAmountOf,
-  amountDue,
-  amountText,
-  formatAmountCs,
-  lastPaymentAccount,
-  paymentRowValues,
   readItems,
   repeatRowValues,
   paymentValuesOf,
@@ -49,18 +37,22 @@ import ConfirmDialog from "../components/ConfirmDialog.vue";
 import Pager from "../components/Pager.vue";
 import RowMenu from "../components/RowMenu.vue";
 import SelectionBar from "../components/SelectionBar.vue";
-import RowForm, { type EditTarget, type Prefill, type RepeatSource } from "../components/RowForm.vue";
+import RowForm, { type EditTarget, type RepeatSource } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
+import SignInFirst from "../components/SignInFirst.vue";
 import TemplateForm from "../components/TemplateForm.vue";
-import { SheetsApiError, a1Range, deleteRow, deleteRows, getRowFormulas, getSheetInfo, getValues, updateCells } from "../google/sheets";
+import { SheetsApiError, a1Range, getRowFormulas, getSheetInfo, getValues } from "../google/sheets";
 import { approveDueException } from "../dueExceptions";
 import { checkRows } from "../rowValidation";
 import { usePagination } from "../pagination";
+import { useDeletion } from "../records/deletion";
+import { usePayment } from "../records/payment";
+import type { RecordList, Row } from "../records/recordList";
 import { useSelection } from "../selection";
 import { knownProperties, loadProperties, propertyColumnByValues, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
 import { useStoredFilters } from "../storedFilters";
 import { useReloadAfterSignIn, useSession } from "../session";
-import { type SavedTemplates, loadItems, loadPayments, loadTemplateLists, loadTemplates, saveTemplate, updateTemplate } from "../templates/templatesData";
+import { type SavedTemplates, loadItems, loadPayments, loadTemplateLists, loadTemplates, saveTemplate } from "../templates/templatesData";
 
 // `sheet`: a sheet with rules; or null with `sheetName` and `headerRowNumber` for any other sheet.
 // `nested`: shown inside another page, so the title is a subheading.
@@ -74,7 +66,6 @@ const definition = computed(() =>
 const { t } = useI18n();
 const { ready, showData, spreadsheet, spreadsheetVersion, busy, error, run, withToken } = useSession();
 
-type Row = { rowNumber: number; cells: string[] };
 const headers = ref<string[]>([]);
 // The header texts themselves ("" without a header), for the row form, which leaves such columns out.
 const headerTexts = ref<string[]>([]);
@@ -92,27 +83,16 @@ const sheetId = ref<number | null>(null);
 const adding = ref(false);
 const editing = ref<EditTarget | null>(null);
 const repeating = ref<RepeatSource | null>(null);
-const confirmDelete = ref<Row | null>(null);
-// The selected rows to delete, in the order of the list, while their deletion awaits confirmation.
-const confirmBulk = ref<Row[] | null>(null);
 const status = ref<string | null>(null);
-// A payment written into "Příjmy a výdaje" whose receivable or liability is not marked: shown until the
-// next action, also after loading, so the owner does not enter the payment again.
-const unmarked = ref<string | null>(null);
-// "Uhrazeno": the receivable or liability being paid, and the "Příjmy a výdaje" form for its payment.
-const paying = ref<{ row: Row; headers: string[]; prefill: Prefill; saved: SavedTemplates; template: SavedTemplate | null } | null>(null);
 // "Uložit jako šablonu": the template made from a row, with what the form needs.
 const templating = ref<{ initial: Template; saved: SavedTemplates; lists: Map<string, string[]>; properties: string[] } | null>(null);
 
 // The rows of "Pohledávky a závazky" carry a recurring item: those get "Uhrazeno" and "Uložit jako šablonu".
 const itemsSheet = computed(() => props.sheet === "receivablesPayables");
-const paidColumn = computed(() => (itemsSheet.value ? detectExtraColumns(headers.value).paid : null));
 const itemOf = (row: Row): RecordedItem | null => {
   const result = readItems(headers.value, [row.cells], row.rowNumber);
   return result.ok ? (result.items[0] ?? null) : null;
 };
-// Also on a partly paid row, for the rest.
-const canPay = (row: Row) => paidColumn.value !== null && itemOf(row)?.paid === false;
 
 // The property (or group of properties) a row concerns, for its colour: the column with a property
 // header, or else the one whose values are known properties ("Název" on "Zásoby a majetek").
@@ -263,25 +243,19 @@ function load() {
   });
 }
 
-// Whether a row read again still holds what was shown (trailing empty cells aside).
-function sameRow(a: readonly string[], b: readonly string[]) {
-  const trim = (r: readonly string[]) => {
-    const copy = r.map((v) => String(v ?? "").trim());
-    while (copy.length > 0 && copy[copy.length - 1] === "") copy.pop();
-    return JSON.stringify(copy);
-  };
-  return trim(a) === trim(b);
-}
+const list: RecordList = { sheetName: computed(() => definition.value.sheetName), headers, rows, sheetId, status, problem, stale, load, closeForms };
+const deletion = useDeletion(list, selection.keys);
+const { confirmDelete, confirmBulk, startDelete, doDelete, startBulkDelete, doBulkDelete } = deletion;
+const payment = usePayment(list, { enabled: itemsSheet, itemOf, warnOfDropdowns });
+const { paying, unmarked, canPay, startPay, onPaid } = payment;
 
 function closeForms() {
   adding.value = false;
   editing.value = null;
   repeating.value = null;
-  confirmDelete.value = null;
-  confirmBulk.value = null;
-  paying.value = null;
   templating.value = null;
-  unmarked.value = null;
+  deletion.close();
+  payment.close();
 }
 
 function startAdd() {
@@ -311,85 +285,6 @@ function startRepeat(row: Row) {
     const formulas = await withToken((accessToken) => getRowFormulas(accessToken, id, definition.value.sheetName, row.rowNumber));
     const isFormula = row.cells.map((_, i) => (formulas[i] ?? "").startsWith("="));
     repeating.value = { rowNumber: row.rowNumber, values: repeatRowValues(headers.value, row.cells, isFormula) };
-  });
-}
-
-// "Uhrazeno": opens the add form of "Příjmy a výdaje" prefilled with the payment (paymentRowValues):
-// today's date, the amount due, and the income or expense side from the item's template, or guessed
-// from the lists without one. Saving it also writes the payment to this row (onPaid).
-function startPay(row: Row) {
-  const item = itemOf(row);
-  if (!spreadsheet.value || !item) return;
-  closeForms();
-  status.value = null;
-  const id = spreadsheet.value.id;
-  void run(async () => {
-    const { sheetName } = INCOME_EXPENSES;
-    const payments = await loadPayments(withToken, id);
-    const saved = await loadTemplates(withToken, id);
-    const template = templateOf(item, saved.templates);
-    const mapping = template ?? guessPaymentMapping(item.itemType, item.itemSubtype, await loadTemplateLists(withToken, id));
-    const all = await loadItems(withToken, id);
-    const account = template?.account || lastPaymentAccount(payments.header, payments.rows, "items" in all ? all.items : [], item);
-    paying.value = {
-      row,
-      headers: payments.header,
-      saved,
-      template,
-      prefill: {
-        title: t("pay.title", { row: row.rowNumber }),
-        hint: t("pay.hint", { sheet: sheetName }),
-        values: paymentRowValues(payments.header, item, mapping, parseDate(new Date())!, account),
-        payment: { amount: amountText(amountDue(item)) },
-      },
-    };
-  });
-}
-
-// After the payment row is saved: the paid column of the receivable gets the payment's date, if
-// the row still holds what was shown.
-function onPaid(incomeRowNumber: number, values: string[], dropdownsSet: boolean) {
-  const target = paying.value;
-  if (!target || !spreadsheet.value || paidColumn.value === null) return;
-  const id = spreadsheet.value.id;
-  const dateIndex = detectPaymentDateColumn(target.headers);
-  const paidOn = (dateIndex === null ? "" : values[dateIndex]) || sheetDate(parseDate(new Date())!);
-  closeForms();
-  // The row may be written before the sign-in expires.
-  stale.value = true;
-  void run(async () => {
-    // Until the row is marked, any error leaves a payment without its receivable or liability.
-    unmarked.value = t("pay.unmarked", { row: target.row.rowNumber, incomeRow: incomeRowNumber });
-    const [current = []] = await withToken((accessToken) =>
-      getValues(accessToken, id, a1Range(definition.value.sheetName, `A${target.row.rowNumber}:ZZ${target.row.rowNumber}`)),
-    );
-    if (!sameRow(current, target.row.cells)) {
-      unmarked.value = t("pay.conflict", { row: target.row.rowNumber, incomeRow: incomeRowNumber });
-      await load();
-      return;
-    }
-    const formulas = await withToken((accessToken) => getRowFormulas(accessToken, id, definition.value.sheetName, target.row.rowNumber));
-    const isFormula = headers.value.map((_, i) => (formulas[i] ?? "").startsWith("="));
-    const cells = paidRowCells(headers.value, target.row.cells, paidOn, paymentAmountOf(target.headers, values), isFormula).map(({ index, value }) => ({
-      range: a1Range(definition.value.sheetName, `${columnNumberToLetter(index + 1)}${target.row.rowNumber}`),
-      value,
-    }));
-    await withToken((accessToken) => updateCells(accessToken, id, cells));
-    unmarked.value = null;
-    // The template remembers the account used, for the next payment. Only a convenience: when it
-    // fails, the payment is complete all the same.
-    const account = values[target.headers.indexOf("Banka / Interní doklad / Pokladna")] ?? "";
-    const { template, saved } = target;
-    if (template && account && account !== template.account) {
-      await updateTemplate(withToken, id, saved.header, template, { ...template, account }).catch(() => {});
-    }
-    await load();
-    // Read from the sheet again, as the shortfall may be a formula.
-    const paidRow = rows.value.find((row) => row.rowNumber === target.row.rowNumber);
-    const remaining = paidRow && itemOf(paidRow)?.remaining;
-    const params = { row: target.row.rowNumber, incomeRow: incomeRowNumber, date: paidOn };
-    status.value = remaining === undefined ? t("pay.done", params) : t("pay.donePartly", { ...params, remaining: formatAmountCs(remaining) });
-    if (!dropdownsSet) warnOfDropdowns(INCOME_EXPENSES.sheetName, incomeRowNumber);
   });
 }
 
@@ -461,67 +356,6 @@ function approve(issue: RowIssue) {
   });
 }
 
-function startDelete(row: Row) {
-  closeForms();
-  status.value = null;
-  confirmDelete.value = row;
-}
-
-function doDelete() {
-  const row = confirmDelete.value;
-  if (!row || !spreadsheet.value || sheetId.value === null) return;
-  const id = spreadsheet.value.id;
-  const targetSheetId = sheetId.value;
-  void run(async () => {
-    // Delete only if the row still holds what the user saw; otherwise it may be another row by now.
-    const [current = []] = await withToken((accessToken) =>
-      getValues(accessToken, id, a1Range(definition.value.sheetName, `A${row.rowNumber}:ZZ${row.rowNumber}`)),
-    );
-    if (!sameRow(current, row.cells)) {
-      status.value = null;
-      problem.value = t("form.conflict", { row: row.rowNumber });
-      confirmDelete.value = null;
-      return;
-    }
-    await withToken((accessToken) => deleteRow(accessToken, id, targetSheetId, row.rowNumber));
-    confirmDelete.value = null;
-    await load();
-    status.value = t("list.deleted", { row: row.rowNumber });
-  });
-}
-
-function startBulkDelete() {
-  closeForms();
-  status.value = null;
-  const chosen = new Set(selection.keys.value);
-  confirmBulk.value = rows.value.filter((row) => chosen.has(row.rowNumber));
-}
-
-// Deletes the selected rows in one request, only if every one of them still holds what the user
-// saw; otherwise nothing is deleted and the list is loaded again.
-function doBulkDelete() {
-  const chosen = confirmBulk.value;
-  if (!chosen || chosen.length === 0 || !spreadsheet.value || sheetId.value === null) return;
-  const id = spreadsheet.value.id;
-  const targetSheetId = sheetId.value;
-  const numbers = chosen.map((row) => row.rowNumber);
-  const first = Math.min(...numbers);
-  const last = Math.max(...numbers);
-  void run(async () => {
-    const current = await withToken((accessToken) => getValues(accessToken, id, a1Range(definition.value.sheetName, `A${first}:ZZ${last}`)));
-    const changed = chosen.filter((row) => !sameRow(current[row.rowNumber - first] ?? [], row.cells)).map((row) => row.rowNumber);
-    confirmBulk.value = null;
-    if (changed.length > 0) {
-      await load();
-      problem.value = t("list.bulkConflict", { rows: changed.join(", ") });
-      return;
-    }
-    await withToken((accessToken) => deleteRows(accessToken, id, targetSheetId, numbers));
-    await load();
-    status.value = t("list.bulkDeleted", { rows: numbers.join(", ") });
-  });
-}
-
 // The row is saved, only its dependent dropdowns are missing; called after loading, which clears `problem`.
 function warnOfDropdowns(sheet: string, row: number) {
   problem.value = t("form.noDropdowns", { sheet, row });
@@ -556,11 +390,7 @@ watch(
 <template>
   <component :is="nested ? 'h3' : 'h2'">{{ title }}</component>
 
-  <!-- Shown in every state, so a sign-out caused by an expired token says why. -->
-  <SessionError v-if="!showData" :error="error" />
-  <p v-if="!showData" class="hint">
-    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
-  </p>
+  <SignInFirst v-if="!showData" />
 
   <template v-else>
     <div class="toolbar">

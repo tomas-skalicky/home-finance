@@ -39,14 +39,13 @@ import {
   getSheetTitles,
   setValues,
 } from "../google/sheets";
+import { type WithToken } from "../google/rows";
 
 const RECEIVABLE_TYPES_RANGE = "bereich__typy_pohladavok";
 
-type Call = <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
-
 export type ReceivablesSheet = { header: string[]; rows: (string | number | boolean)[][] };
 
-export async function loadReceivablesSheet(withToken: Call, spreadsheetId: string): Promise<ReceivablesSheet> {
+export async function loadReceivablesSheet(withToken: WithToken, spreadsheetId: string): Promise<ReceivablesSheet> {
   const { sheetName, headerRowNumber } = RECEIVABLES_PAYABLES;
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(sheetName, `A${headerRowNumber}:ZZ`)));
   const [header = [], ...rows] = values;
@@ -68,7 +67,7 @@ export type SavedDefinitions = {
   header: string[];
 };
 
-export async function loadDefinitions(withToken: Call, spreadsheetId: string): Promise<SavedDefinitions> {
+export async function loadDefinitions(withToken: WithToken, spreadsheetId: string): Promise<SavedDefinitions> {
   const titles = await withToken((t) => getSheetTitles(t, spreadsheetId));
   if (!titles.includes(ALERTS.sheetName)) return { exists: false, definitions: [], rejected: [], missingHeaders: [], header: [] };
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(ALERTS.sheetName, "A1:ZZ")));
@@ -83,7 +82,7 @@ export async function loadDefinitions(withToken: Call, spreadsheetId: string): P
 const TENANTS_RANGE = "bereich__odberatelia";
 
 // The tenants' names (the named range of odběratelé), offered in the alert form.
-export async function loadTenants(withToken: Call, spreadsheetId: string): Promise<string[]> {
+export async function loadTenants(withToken: WithToken, spreadsheetId: string): Promise<string[]> {
   try {
     const [names = []] = await withToken((t) => getRangeLists(t, spreadsheetId, [TENANTS_RANGE]));
     return names;
@@ -96,7 +95,7 @@ export async function loadTenants(withToken: Call, spreadsheetId: string): Promi
 // Adds missing headers at the end of the header row of "Upozornění", e.g. "E-mail dlužníka" in a
 // sheet made before the column existed. Existing columns stay where they are; columns are found by header.
 // Returns the new header row.
-export async function addMissingHeaders(withToken: Call, spreadsheetId: string, header: string[], missing: string[]): Promise<string[]> {
+export async function addMissingHeaders(withToken: WithToken, spreadsheetId: string, header: string[], missing: string[]): Promise<string[]> {
   let width = header.length;
   while (width > 0 && normalizeHeader(header[width - 1]) === "") width--;
   const start = columnNumberToLetter(width + 1);
@@ -105,7 +104,7 @@ export async function addMissingHeaders(withToken: Call, spreadsheetId: string, 
 }
 
 // The receivable types the owner can choose from (named range bereich__typy_pohladavok).
-export async function loadReceivableTypes(withToken: Call, spreadsheetId: string): Promise<string[]> {
+export async function loadReceivableTypes(withToken: WithToken, spreadsheetId: string): Promise<string[]> {
   try {
     const [types = []] = await withToken((t) => getRangeLists(t, spreadsheetId, [RECEIVABLE_TYPES_RANGE]));
     return types;
@@ -116,7 +115,7 @@ export async function loadReceivableTypes(withToken: Call, spreadsheetId: string
 }
 
 // Creates the "Upozornění" sheet with its header row. Returns the header row.
-async function createAlertsSheet(withToken: Call, spreadsheetId: string): Promise<string[]> {
+async function createAlertsSheet(withToken: WithToken, spreadsheetId: string): Promise<string[]> {
   await withToken((t) => batchUpdate(t, spreadsheetId, [{ addSheet: { properties: { title: ALERTS.sheetName, gridProperties: { frozenRowCount: 1 } } } }]));
   await withToken((t) => setValues(t, spreadsheetId, a1Range(ALERTS.sheetName, "A1"), [ALERT_HEADER_ROW]));
   return ALERT_HEADER_ROW;
@@ -126,7 +125,7 @@ async function createAlertsSheet(withToken: Call, spreadsheetId: string): Promis
 // is not proposed again on any device. Creates the sheet if needed (`header` null), and adds the
 // optional columns "Stav" and, for a proposal with properties, "Týkající se těchto nemovitostí"
 // (SCN-ITEM-IDENTITY) at the end of an older sheet's header row.
-export async function rejectProposal(withToken: Call, spreadsheetId: string, header: string[] | null, proposal: AlertDefinition) {
+export async function rejectProposal(withToken: WithToken, spreadsheetId: string, header: string[] | null, proposal: AlertDefinition) {
   let columns = header ?? (await createAlertsSheet(withToken, spreadsheetId));
   const missing = [
     ...(findOptionalColumn(columns, ALERTS.optionalHeaders.state) === null ? [ALERTS.optionalHeaders.state] : []),
@@ -139,7 +138,7 @@ export async function rejectProposal(withToken: Call, spreadsheetId: string, hea
 }
 
 // Throws unless the row still holds the definition the user saw (rows may have moved meanwhile).
-async function assertSameDefinition(withToken: Call, spreadsheetId: string, header: string[], definition: ItemIdentity & { rowNumber: number }) {
+async function assertSameDefinition(withToken: WithToken, spreadsheetId: string, header: string[], definition: ItemIdentity & { rowNumber: number }) {
   const lookup = findColumns(header, ALERTS.headers);
   if (!lookup.ok) throw new Error(`Missing columns: ${lookup.missingHeaders.join(", ")}`);
   const { values } = await withToken((t) => getRawValues(t, spreadsheetId, a1Range(ALERTS.sheetName, `A${definition.rowNumber}:ZZ${definition.rowNumber}`)));
@@ -157,7 +156,7 @@ export class DefinitionMovedError extends Error {}
 
 // Deletes a rejected proposal's row (which brings the proposal back), or a definition's row once
 // "Převést do šablon" moved it onto a template.
-export async function deleteDefinition(withToken: Call, spreadsheetId: string, header: string[], definition: ItemIdentity & { rowNumber: number }) {
+export async function deleteDefinition(withToken: WithToken, spreadsheetId: string, header: string[], definition: ItemIdentity & { rowNumber: number }) {
   await assertSameDefinition(withToken, spreadsheetId, header, definition);
   const { sheetId } = await withToken((t) => getSheetInfo(t, spreadsheetId, ALERTS.sheetName, ALERTS.headerRowNumber + 1));
   await withToken((t) => deleteRow(t, spreadsheetId, sheetId, definition.rowNumber));
@@ -176,7 +175,7 @@ function newTemplateContext(context: NewTemplateContext, d: AlertDefinition) {
 // alert, otherwise onto the item's receivable template, or into a new template ("Pevná částka"
 // "ne") when the item has none. Returns the header row of "Opakované položky" afterwards.
 export async function saveAlert(
-  withToken: Call,
+  withToken: WithToken,
   spreadsheetId: string,
   templates: Pick<SavedTemplates, "header" | "templates">,
   definition: AlertDefinition,
@@ -190,7 +189,7 @@ export async function saveAlert(
 
 // "Zapnout" / "Vypnout" / "Smazat" of a saved alert: "Upozornit" "ano", "ne", or empty (the
 // template stays, and the item is proposed again).
-export async function setAlertFlag(withToken: Call, spreadsheetId: string, header: string[], template: SavedTemplate, alert: Template["alert"]) {
+export async function setAlertFlag(withToken: WithToken, spreadsheetId: string, header: string[], template: SavedTemplate, alert: Template["alert"]) {
   await updateTemplate(withToken, spreadsheetId, header, template, { ...template, alert });
 }
 
@@ -200,7 +199,7 @@ export type MigrationResult = { counterparty: string; itemSubtype: string; prope
 // receivable template, or a new one, then deletes the definition's rows (bottom up, each only if it
 // still holds the same item). Rejected proposals stay.
 export async function migrateDefinitions(
-  withToken: Call,
+  withToken: WithToken,
   spreadsheetId: string,
   saved: SavedDefinitions,
   templates: Pick<SavedTemplates, "header" | "templates">,

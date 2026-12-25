@@ -17,10 +17,9 @@ import {
 } from "@home-finance/rules";
 import { type ReceivablesSheet, loadReceivablesSheet, receivablesFrom } from "./alerts/alertsData";
 import { SheetsApiError, a1Range, getSheetInfo, getValues } from "./google/sheets";
+import { type WithToken } from "./google/rows";
 import { checkRows } from "./rowValidation";
 import { loadTemplates } from "./templates/templatesData";
-
-type Call = <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
 
 // A part that cannot be shown: its sheet is missing (`headers` null) or lacks columns.
 export type Lacking = { sheet: string; headers: string[] | null };
@@ -42,7 +41,7 @@ async function orMissing<T>(sheet: string, read: Promise<T>): Promise<Part<T>> {
   }
 }
 
-async function faultyRows(withToken: Call, id: string, sheet: DependentSheet): Promise<Part<number>> {
+async function faultyRows(withToken: WithToken, id: string, sheet: DependentSheet): Promise<Part<number>> {
   const { sheetName, headerRowNumber, headers } = DEPENDENT_SHEETS[sheet].definition;
   const values = await orMissing(
     sheetName,
@@ -67,7 +66,7 @@ function openPart(sheet: ReceivablesSheet, templates: SavedTemplate[], today: Is
   return receivables.ok ? { ok: true, value: openReceivables(receivables.rows, templates, today) } : lacking(receivables.missingHeaders);
 }
 
-export async function loadOverview(withToken: Call, id: string, today: IsoDate): Promise<Overview> {
+export async function loadOverview(withToken: WithToken, id: string, today: IsoDate): Promise<Overview> {
   const [sheet, templates, incomeFaults, itemFaults] = await Promise.all([
     orMissing(RECEIVABLES_PAYABLES.sheetName, loadReceivablesSheet(withToken, id)),
     loadTemplates(withToken, id),

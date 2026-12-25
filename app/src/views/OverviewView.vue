@@ -15,6 +15,7 @@ import {
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
+import SignInFirst from "../components/SignInFirst.vue";
 import { type Lacking, type Overview, loadOverview } from "../overviewData";
 import { useReloadAfterSignIn, useSession } from "../session";
 
@@ -69,10 +70,7 @@ watch(spreadsheetVersion, () => void load(), { immediate: true });
 
 <template>
   <h2>{{ title }}</h2>
-  <SessionError v-if="!showData" :error="error" />
-  <p v-if="!showData" class="hint">
-    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
-  </p>
+  <SignInFirst v-if="!showData" />
   <template v-else>
     <div class="toolbar">
       <button type="button" :disabled="busy" @click="load">{{ t("common.reload") }}</button>

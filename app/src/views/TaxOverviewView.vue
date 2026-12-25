@@ -21,6 +21,7 @@ import {
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
+import SignInFirst from "../components/SignInFirst.vue";
 import { a1Range, getRawValues, getSheetTitles } from "../google/sheets";
 import { loadProperties, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
 import { useReloadAfterSignIn, useSession } from "../session";
@@ -79,10 +80,7 @@ watch(spreadsheetVersion, load, { immediate: true });
 
 <template>
   <h2>{{ title }}</h2>
-  <SessionError v-if="!showData" :error="error" />
-  <p v-if="!showData" class="hint">
-    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
-  </p>
+  <SignInFirst v-if="!showData" />
   <template v-else>
     <p class="hint">{{ t("tax.intro") }}</p>
     <div class="toolbar">

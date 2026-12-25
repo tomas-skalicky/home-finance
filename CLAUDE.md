@@ -36,6 +36,8 @@ proves a change, and `npm run verify` once before pushing.
 ## Conventions
 
 - **Public repository, no personal data or real IDs** in files, commits or examples (ADR-0001). Use made-up names and `example.com`. A secret scan (`scripts/check-secrets.mjs`) runs in the git hooks (`.githooks/`, needs the git-ignored `.denylist`) and in CI.
+- **Never read or change the real spreadsheet**, its Apps Script or its mails and drafts, also not through a connector (Google Sheets, Drive, Gmail) or `clasp`, and never copy values from them into the repository. Use the demo data and `e2e/fakes`. The owner runs `clasp push`.
+- **`.claude/settings.json`** denies what must not happen by mistake: `clasp push`, skipping the git hooks, force pushes, reading the private files, editing generated files by hand. Don't look for a way around a rule; tell the owner.
 - **Formatting and lint:** Prettier (printWidth 160) and ESLint, see `docs/workflows.md` (Formatting and lint). The pre-commit hook checks the staged files and fails without changing them: run `npm run format` (and fix lint findings), stage, commit again. Switch a rule off only in `eslint.config.mjs`, with the reason next to it.
 - **Commits:** conventional commits (`feat(app): …`, `fix(rules): …`, `docs: …`, `test(e2e): …`, `ci: …`, `chore: …`) with a detailed body saying what changed and why.
 - **Pull requests** are merged as merge commits.

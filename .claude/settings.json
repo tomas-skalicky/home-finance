@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(clasp push *)",
+      "Bash(clasp deploy *)",
+      "Bash(clasp run *)",
+      "Bash(npx clasp push *)",
+      "Bash(npx clasp deploy *)",
+      "Bash(npx clasp run *)",
+      "Bash(git commit --no-verify*)",
+      "Bash(git commit * --no-verify*)",
+      "Bash(git commit -n *)",
+      "Bash(git commit * -n *)",
+      "Bash(git push --no-verify*)",
+      "Bash(git push * --no-verify*)",
+      "Bash(git push --force*)",
+      "Bash(git push * --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "Read(.denylist)",
+      "Read(.clasp.json)",
+      "Read(.clasprc.json)",
+      "Read(app/.env)",
+      "Edit(apps-script/generated-rules.js)",
+      "Edit(docs/test-matrix.md)"
+    ],
+    "ask": ["Bash(gh pr merge *)", "Bash(git config core.hooksPath *)", "Bash(git -c core.hooksPath*)"]
+  }
+}

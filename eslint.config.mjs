@@ -56,7 +56,7 @@ export default defineConfig(
     "apps-script/generated-rules.js",
     "**/test-results/",
     // Worktrees of other Claude Code sessions (git-excluded): each is a whole checkout of its own.
-    ".claude/",
+    ".claude/worktrees/",
     "**/playwright-report/",
     "**/coverage/",
   ]),

@@ -13,7 +13,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | # | Proposal | Area | Size |
 |---|---|---|---|
 | 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
-| 9 | [Enforce the key rules instead of only writing them down](#9-enforce-the-key-rules-instead-of-only-writing-them-down) | AI guardrails | S |
 | 10 | [Start sessions with the right Node.js](#10-start-sessions-with-the-right-nodejs) | AI, DX | S |
 | 11 | [Make the docs cheaper for AI to read](#11-make-the-docs-cheaper-for-ai-to-read) | AI | S |
 | 12 | [Tests that can simulate failures](#12-tests-that-can-simulate-failures) | Code quality | M |
@@ -49,25 +48,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
 
 ## AI guardrails
-
-### 9. Enforce the key rules instead of only writing them down
-
-- **Reasons:** the rules for AI sessions are only prose in `CLAUDE.md`. A session may have connectors to Google Sheets, Drive or Gmail, and a local `.clasp.json` points to a real script. `--no-verify` skips the local denylist, the only check that knows real names.
-- **Surface (S):**
-  - a committed `.claude/settings.json` that blocks `clasp push`, `--no-verify`, force pushes, `gh pr merge`, reading `.denylist` and editing generated files,
-  - a `CLAUDE.md` rule against using the real spreadsheet,
-  - a narrower local git exclude, where it hides all of `.claude/`.
-- **Benefits:** protects private data and `main`.
-- **Costs:** occasional extra prompts. Command patterns can be bypassed, so GitHub's branch rules remain the backstop.
-
-**Solution:** A committed `.claude/settings.json` denies `clasp push`, `--no-verify`, force pushes and reading `.denylist`, `.clasp.json` and `app/.env`, and denies editing `apps-script/generated-rules.js` and `docs/test-matrix.md`. `gh pr merge` asks first instead of being denied, because the owner sometimes asks for a merge. `CLAUDE.md` gets one rule: never read or change the real spreadsheet, and never copy values from it into the repository. Permissions for connectors belong into the local settings, since their names differ per account. The local git exclude is narrowed to `.claude/worktrees/`, so the settings file can be committed.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Permission rules in the repository | `.claude/settings.json` with deny and ask rules | Applies to every session and worktree; no code | Matches command text, so it can be bypassed; it stops mistakes, not intent | **Recommended** |
-| Hooks | A script checks each command before it runs | Can check more than the text, such as the branch | Code to write, test and keep working | If a rule turns out too coarse |
-| Only prose in `CLAUDE.md` | No change | No work | Nothing enforces it | Rejected |
-| Sandbox without network and credentials | Sessions run in isolation | The strongest protection | Pull requests, CI results and package installs need exceptions | Rejected for now |
 
 ### 10. Start sessions with the right Node.js
 

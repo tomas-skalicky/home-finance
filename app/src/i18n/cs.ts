@@ -280,6 +280,7 @@ export default {
     },
     save: "Uložit vybrané ({n})",
     saved: "Uloženo: {n}",
+    saveMoved: "Řádek šablony pro {tenant} se mezitím změnil. Uložená upozornění: {n} z {total}; seznam je načtený znovu.",
     invalidNumber: "Zadejte celé číslo od {min} do {max}.",
     invalidAmount: "Zadejte částku, například 15000 nebo 15 000,50.",
     missingSheetHeaders: "List „Upozornění“ nemá sloupce: {headers}.",

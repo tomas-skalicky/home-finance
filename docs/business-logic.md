@@ -642,6 +642,8 @@ The owner edits and confirms proposals; they are checked (due day 1–31, due mo
 - **flags the item's receivable template**: "Upozornit" "ano", the address, the grace days, and the values edited in the proposal (amount, repetition, due day and month, note). A template whose amount is cleared loses "Pevná částka";
 - or, **without a template, creates one**: "Pohledávka", the tenant, type and properties, the kind ("Druh pohledávky / závazku") of the item's latest receivable, the payment side guessed as in SCN-TEMPLATE-SAVE ("Příjem", the first tax category whose list holds the type), and **"Pevná částka" "ne"**, so the daily job does not start writing rows. The sheet "Opakované položky" is created if needed.
 
+The proposals are saved one after another, and a template is written only if its row still holds the same item. If the row changed meanwhile, saving stops there: the proposals before it stay saved, the list is loaded again, and the page names the tenant and says how many were saved ("Uložená upozornění: 1 z 2"), also when it was none. The rest is proposed again with the values from the sheet.
+
 Each value goes under its header, wherever the column is. For each saved alert the app shows the tenant's address (or that it is missing) and what the daily check would do today; a switched-off template says the check does not watch it. The saved alerts are paged like every list. The checks are shared with the alert form: [`parseDefinitionInput`](../packages/rules/src/alerts.ts); writing in [`alerts/alertsData.ts`](../app/src/alerts/alertsData.ts) (`saveAlert`).
 
 ### SCN-ALERT-ADD: Add an alert

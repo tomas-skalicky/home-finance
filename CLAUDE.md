@@ -59,7 +59,8 @@ proves a change, and `npm run verify` once before pushing.
 ## Where to read more
 
 - `docs/architecture.md`: the parts and how they talk to each other
-- `docs/business-logic.md`: what the app and Apps Script do, scenario by scenario
+- `docs/business-logic.md`: what the app and Apps Script do, scenario by scenario. **Don't read it whole** (over 10,000 words): `grep -n "^### SCN-" docs/business-logic.md` lists the scenarios with their lines; read only the sections of the task.
+- `docs/test-matrix.md` is generated and never worth reading whole: `grep` it for the scenario to find its tests
 - `docs/manual-testing.md`: running everything locally, manual checklist
 - `docs/workflows.md`: CI, deployment, scheduled automation, git hooks
 - `docs/adr/`: decisions and why

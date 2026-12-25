@@ -13,13 +13,12 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | # | Proposal | Area | Size |
 |---|---|---|---|
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
-| 14 | [Tighten CI](#14-tighten-ci) | DX, security | S |
 | 15 | [Refresh TODOs.md](#15-refresh-todosmd) | TODOs | S |
 | 16 | [Small fixes](#16-small-fixes) | Housekeeping | S |
 
 **Sizes** are estimates: **S** is up to about 5 files, **M** about 5–15, **L** more.
 
-**Recommended order:** 14 and 16, then 15 and the rest of 13.
+**Recommended order:** 16, then 15 and the rest of 13.
 
 **In the tables** of options, "recommended" is what is proposed.
 
@@ -42,24 +41,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Only when a feature touches the code | No separate work | No conflicts, no extra review | The duplicates stay until then, and fixes have to be made twice | After slice 1 |
 | One large refactoring | Everything at once | Done in one go | Hard to review; conflicts with every open branch; the highest risk | Rejected |
 | A lint limit on file length | ESLint `max-lines` as a warning | Stops further growth | Fixes nothing; splitting only to satisfy a number | Possible addition |
-
-### 14. Tighten CI
-
-- **Reasons:** CI never compiles the Android app. GitHub Actions use movable tags such as `@v4`, although two workflows can write to the repository and npm packages wait 14 days. CI also runs twice per pull-request commit (`push` and `pull_request`).
-- **Surface (S):** the workflow files.
-- **Benefits:** catches broken Android upgrades, reduces supply-chain risk and halves the CI runs of pull requests.
-- **Costs:** a slower Android job, and pinned actions need updating.
-
-**Solution:** Three changes in `.github/workflows/`. (1) A job runs `gradlew assembleDebug` when `app/` or the package files change. (2) Every action is pinned to a commit hash with its version as a comment, and Dependabot proposes updates for `github-actions` only. (3) `ci.yml` runs on pushes to `main` and on pull requests, no longer on every pushed branch. The secret scan keeps running on every push, since a pushed branch is public. With (3), the end-to-end tests run only once a pull request is open.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Android build when relevant files change | A path filter on the job | Broken upgrades are found before the merge | Some minutes for these pull requests; not a required check, as it does not always run | **Recommended** |
-| Android build once a week | A scheduled workflow | Cheap | Found up to a week after the merge | Second choice |
-| Pin actions, updates by Dependabot | Commit hashes and one configuration file | A moved tag cannot change what runs with write access | One more bot with pull requests | **Recommended** |
-| Extend the own dependency script to actions | `dependency-policy.mjs` updates the hashes | One policy, 14 days included | More own code to maintain | If Dependabot gets in the way |
-| Push runs only on `main` | A branch filter in `ci.yml` | Half the runs for pull requests | No CI result before the pull request is open | **Recommended** |
-| Cancel the older of two runs | `concurrency` in `ci.yml` | Branches without a pull request are still tested | `push` and `pull_request` still both run, unless grouped with care | Second choice |
 
 ## TODOs and small fixes
 

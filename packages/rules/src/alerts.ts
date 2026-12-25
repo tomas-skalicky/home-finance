@@ -1,7 +1,7 @@
 // Overdue receivables (SCN-ALERT-PROPOSE, SCN-OVERDUE-CHECK): find recurring receivables in "Pohledávky a závazky", let the
 // user confirm them as alert definitions, and decide each day which are overdue.
 import { type Column, findColumns, findOptionalColumn, normalizeHeader } from "./columns";
-import { type IsoDate, addDays, daysBetween, daysInMonth, monthIndex, parseAmount, parseDate, parts, toIso } from "./dates";
+import { type IsoDate, addDays, daysBetween, daysInMonth, monthIndex, parseAmount, parseDate, parts, roundAmount, toIso } from "./dates";
 import { PROPERTY_HEADER, RECEIVABLES_PAYABLES } from "./sheets";
 
 export const RECEIVABLE = "Pohledávka";
@@ -111,6 +111,25 @@ export function parsePaid(value: unknown): boolean {
   return true;
 }
 
+// Whether a row of "Pohledávky a závazky" is settled. `remaining` is there only for a partly paid
+// one: its paid column says paid ("Uhrazeno" writes the date of every payment there), but a part of
+// the amount is still missing. Such a row is not paid.
+export type PaidState = { paid: boolean; remaining?: number };
+
+// Reads the paid state of a row (SCN-PAY-FORM). What remains is the shortfall, or else the item's
+// amount less the amount paid. An empty amount-paid cell means the owner marked the row by hand:
+// it stays paid, and its shortfall is ignored, as it may be a formula showing the full amount.
+export function readPaidState(row: readonly unknown[], extra: Pick<ExtraColumns, "amount" | "paid">, payment: PaymentColumns): PaidState {
+  const at = (index: number | null) => (index === null ? null : row[index]);
+  if (!parsePaid(at(extra.paid))) return { paid: false };
+  if (payment.paidAmount !== null && normalizeHeader(at(payment.paidAmount)) === "") return { paid: true };
+  const amount = parseAmount(at(extra.amount));
+  const paidAmount = parseAmount(at(payment.paidAmount));
+  const difference = amount === null || paidAmount === null ? 0 : amount - paidAmount;
+  const remaining = roundAmount(parseAmount(at(payment.shortfall)) ?? difference);
+  return remaining > 0 ? { paid: false, remaining } : { paid: true };
+}
+
 export type ReceivableRow = {
   rowNumber: number;
   counterparty: string;
@@ -119,8 +138,7 @@ export type ReceivableRow = {
   property: string;
   amount: number | null;
   dueDate: IsoDate | null;
-  paid: boolean;
-};
+} & PaidState;
 
 // Reads the receivables (not payables) from the values below the header row.
 export function readReceivables(
@@ -134,6 +152,7 @@ export function readReceivables(
   const c: Record<string, Column> = lookup.columns;
   const at = (row: readonly unknown[], index: number | null) => (index === null ? null : row[index]);
   const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
+  const payment = detectPaymentColumns(headerRow);
   const rows: ReceivableRow[] = [];
   dataRows.forEach((row, i) => {
     if (normalizeHeader(row[c.itemType!.index]) !== RECEIVABLE) return;
@@ -144,7 +163,7 @@ export function readReceivables(
       property: normalizeHeader(at(row, property)),
       amount: parseAmount(at(row, extra.amount)),
       dueDate: parseDate(at(row, extra.dueDate)),
-      paid: parsePaid(at(row, extra.paid)),
+      ...readPaidState(row, extra, payment),
     });
   });
   return { ok: true, rows };
@@ -368,7 +387,7 @@ export type OverdueResult =
   | { status: "not-due"; periodKey: string; dueDate: IsoDate }
   | { status: "paid"; periodKey: string; dueDate: IsoDate; row: ReceivableRow }
   | { status: "already-alerted"; periodKey: string; dueDate: IsoDate }
-  // Overdue: either recorded and unpaid, or not recorded at all for the period.
+  // Overdue: either recorded and unpaid (or only partly paid), or not recorded at all for the period.
   | { status: "overdue"; periodKey: string; dueDate: IsoDate; row: ReceivableRow | null; daysOverdue: number };
 
 // Decides for one definition whether a receivable is overdue on `today`. It looks at the latest

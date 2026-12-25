@@ -301,6 +301,32 @@ describe("daily overdue check", () => {
     expect(typo.logs).toContain('Nájemce A: "a(at)example.com" is not an e-mail address => no draft');
   });
 
+  it("alerts a partly paid rent once, with what remains of it, and takes a rent marked paid by hand for paid", () => {
+    const partly = setup({
+      templates: [TEMPLATES_HEADER, rentTemplate("Nájemce A", "ano", "a@example.com", 15), rentTemplate("Nájemce B", "ano", "b@example.com", 10)],
+      receivables: [
+        ...Array.from({ length: 5 }, () => [""]),
+        [...RECEIVABLES_HEADER, "Částka inkasa / úhrady", "Nedoplatek pohledávky / závazku"],
+        [...rent("Nájemce A", d(2026, 4, 15), "").slice(0, 7), d(2026, 4, 20), 5000, 10000],
+        [...rent("Nájemce B", d(2026, 4, 10), "ano"), "", 15000],
+      ],
+    });
+    partly.run(d(2026, 4, 25));
+    expect(partly.mails.map((m) => m.subject)).toEqual([
+      "Platba po splatnosti: Nájemce A, Nájemné 2026-04",
+      "Koncept e-mailu nájemci připraven: Nájemce A, 2026-04",
+    ]);
+    expect(partly.mails[0]!.body).toContain("Platba: Nájemné (měsíčně, zbývá 10 000,00 Kč)");
+    expect(partly.mails[0]!.body).toContain("na řádku 7 a je uhrazená jen zčásti");
+    expect(partly.drafts).toHaveLength(1);
+    const draft = Buffer.from(partly.drafts[0]!.mime.split("\r\n\r\n")[1]!, "base64").toString("utf8");
+    expect(draft).toContain("zbývá uhradit 10 000,00 Kč");
+    expect(draft).not.toContain("15 000");
+
+    partly.run(d(2026, 4, 26));
+    expect(partly.mails).toHaveLength(2);
+  });
+
   it("tells the owner when the templates sheet has some alert columns but not all", () => {
     const partial = setup();
     partial.sheets["Opakované položky"] = partial.sheets["Opakované položky"]!.map((r) => r.filter((_, i) => i !== EMAIL));

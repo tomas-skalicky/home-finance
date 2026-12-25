@@ -48,6 +48,11 @@ describe("repeatRowValues", () => {
     expect(repeatRowValues(headers, ["10. 4. 2026", "9. 4. 2026", "1 800"])).toEqual(["10. 5. 2026", "", "1 800"]);
   });
 
+  it("clears the amount paid and the shortfall, so the new row starts unpaid", () => {
+    const headers = ["Splatnost", "Částka", "Datum inkasa / úhrady", "Částka inkasa / úhrady", "Nedoplatek pohledávky / závazku"];
+    expect(repeatRowValues(headers, ["10. 4. 2026", "15 000,00", "9. 4. 2026", "5 000,00", "10 000,00"])).toEqual(["10. 5. 2026", "15 000,00", "", "", ""]);
+  });
+
   it("repeats an income row: the document number is cleared, the document type kept", () => {
     const headers = ["Datum", "Číslo dokladu", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", "Částka", "Poznámka"];
     const row = ["5. 2. 2026", "P-2026-002", "Příjem", "PD", "Nájemné", "15 000,00", "únor"];

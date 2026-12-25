@@ -292,6 +292,16 @@ describe("writing rows", () => {
     ]);
   });
 
+  // covers: SCN-PAY-FORM, SCN-TEMPLATE-PAID
+  it("prefills the payment of a partly paid item with what remains", () => {
+    const partly = item({ paid: false, remaining: 10000 });
+    expect(paymentRowValues(INCOME_HEADER, partly, template(), "2026-12-07")[6]).toBe("10000");
+    const amounts = ["Zdanitelná částka", "Nezdanitelná částka", "Dohromady"];
+    const split = ["Datum", "Druh dokladu", "Daňový / Nedaňový", "Popis transakce", ...amounts, ...amounts];
+    // The total too.
+    expect(paymentRowValues(split, partly, template(), "2026-12-07").slice(4)).toEqual(["10000", "", "10000", "", "", ""]);
+  });
+
   // covers: SCN-PAY-FORM
   it("reads the amount of a saved payment row", () => {
     expect(paymentAmountOf(INCOME_HEADER, ["7. 12. 2026", "", "Příjem", "PD", "Nájemné", "", "15000,5", ""])).toBe(15000.5);
@@ -325,6 +335,35 @@ describe("writing rows", () => {
     expect(paidRowCells(header, row, "2. 5. 2026", null)).toEqual([{ index: 4, value: "2. 5. 2026" }]);
     // A sheet without the two columns gets the date only, as before.
     expect(paidRowCells(header.slice(0, 5), row, "2. 5. 2026", 15000)).toEqual([{ index: 4, value: "2. 5. 2026" }]);
+  });
+
+  // covers: SCN-PAY-FORM, SCN-TEMPLATE-PAID
+  it("settles an item with its second payment, with or without the amount paid in the sheet", () => {
+    const base = [...RECEIVABLES_HEADER.slice(0, 5), "Částka", "Splatnost", "Uhrazeno"];
+    const unpaid = ["1. 4. 2026", "Pohledávka", "Nájemné", "Nájemce A", "Krátkodobá", "15 000,00", "15. 4. 2026", ""];
+    const both = [...base, "Částka inkasa / úhrady", "Nedoplatek pohledávky / závazku"];
+    for (const [header, first, second] of [
+      [both, ["5000", "10000"], ["15000", "0"]],
+      [[...base, "Nedoplatek pohledávky / závazku"], ["10000"], ["0"]],
+      [[...base, "Částka inkasa / úhrady"], ["5000"], ["15000"]],
+    ] as const) {
+      const pay = (cells: string[], paidOn: string, amount: number) => {
+        const paid = [...cells];
+        for (const { index, value } of paidRowCells(header, cells, paidOn, amount)) paid[index] = value;
+        return paid;
+      };
+      const state = (cells: string[]) => {
+        const result = readItems(header, [cells], 7);
+        return result.ok ? result.items[0] : undefined;
+      };
+      const partly = pay([...unpaid, ...first.map(() => "")], "2. 5. 2026", 5000);
+      expect(partly.slice(7)).toEqual(["2. 5. 2026", ...first]);
+      expect(state(partly)).toMatchObject({ paid: false, remaining: 10000 });
+      const settled = pay(partly, "9. 5. 2026", 10000);
+      expect(settled.slice(7)).toEqual(["9. 5. 2026", ...second]);
+      expect(state(settled)).toMatchObject({ paid: true });
+      expect(state(settled)).not.toHaveProperty("remaining");
+    }
   });
 
   // covers: SCN-TEMPLATE-SAVE

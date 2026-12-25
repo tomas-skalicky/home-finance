@@ -62,7 +62,7 @@ const sk: typeof cs = {
     hint: "Dátumy a sumy píšte tak, ako by ste ich písali priamo do tabuľky.",
     editTitle: "Úprava riadku {row}",
     repeatTitle: "Nový riadok podľa riadku {row}",
-    repeatHint: "Dátumy sú o mesiac ďalej, stĺpec úhrady a číslo dokladu sú prázdne. Skontrolujte sumu a uložte.",
+    repeatHint: "Dátumy sú o mesiac ďalej, údaje o úhrade a číslo dokladu sú prázdne. Skontrolujte sumu a uložte.",
     formula: "Vzorec: hodnotu počíta tabuľka, aplikácia ju nemení.",
     notInList: "nie je v zozname",
     conflict: "Riadok {row} sa medzitým zmenil, napríklad vložením alebo zmazaním riadkov. Nič nebolo zmenené; načítajte zoznam znova.",
@@ -169,9 +169,10 @@ const sk: typeof cs = {
   pay: {
     button: "Uhradené",
     title: "Úhrada riadku {row}",
-    hint: "Nový riadok v hárku „{sheet}“. Skontrolujte dátum úhrady a sumu a uložte; riadok pohľadávky alebo záväzku sa označí ako uhradený.",
+    hint: "Nový riadok v hárku „{sheet}“. Skontrolujte dátum úhrady a sumu a uložte; úhrada sa zapíše aj k riadku pohľadávky alebo záväzku.",
     done: "Úhrada je zapísaná v „Příjmy a výdaje“ (riadok {incomeRow}); riadok {row} je uhradený ({date}).",
-    conflict: "Úhrada je zapísaná v „Příjmy a výdaje“ (riadok {incomeRow}), ale riadok {row} sa medzitým zmenil. Označte ho ako uhradený ručne.",
+    donePartly: "Čiastočná úhrada je zapísaná v „Příjmy a výdaje“ (riadok {incomeRow}, {date}); na riadku {row} zostáva uhradiť {remaining}.",
+    conflict: "Úhrada je zapísaná v „Příjmy a výdaje“ (riadok {incomeRow}), ale riadok {row} sa medzitým zmenil. Doplňte k nemu úhradu ručne.",
   },
   alerts: {
     intro:
@@ -279,6 +280,7 @@ const sk: typeof cs = {
       paid: "{period}: zaplatené.",
       "already-alerted": "{period}: upozornenie už bolo odoslané.",
       overdue: "{period}: {days} dní po splatnosti {due}. Apps Script by dnes upozornil.",
+      overduePartly: "{period}: {days} dní po splatnosti {due}, zostáva uhradiť {remaining}. Apps Script by dnes upozornil.",
     },
   },
   tax: {

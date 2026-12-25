@@ -21,14 +21,17 @@ export function formatAmountCs(amount: number): string {
 
 type Overdue = Extract<OverdueResult, { status: "overdue" }>;
 
-function describe(definition: AlertDefinition): string {
-  const amount = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
+// A partly paid receivable is described by what remains of it, not by its full amount.
+function describe(definition: AlertDefinition, result: Overdue): string {
+  const remaining = result.row?.remaining;
+  const full = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
+  const amount = remaining === undefined ? full : `, zbývá ${formatAmountCs(remaining)}`;
   return `${itemLabel(definition)} (${PERIODS[definition.period]}${amount})`;
 }
 
 export function ownerAlert(definition: AlertDefinition, result: Overdue, context: { tenantEmail: string | null; spreadsheetUrl: string }): Email {
   const recorded = result.row
-    ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a není označená jako uhrazená.`
+    ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a ${result.row.remaining === undefined ? "není označená jako uhrazená" : "je uhrazená jen zčásti"}.`
     : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
   const draft = context.tenantEmail
     ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.`
@@ -37,7 +40,7 @@ export function ownerAlert(definition: AlertDefinition, result: Overdue, context
     subject: `Platba po splatnosti: ${definition.counterparty}, ${itemLabel(definition)} ${result.periodKey}`,
     body: [
       `Nájemce: ${definition.counterparty}`,
-      `Platba: ${describe(definition)}`,
+      `Platba: ${describe(definition, result)}`,
       `Období: ${result.periodKey}`,
       `Splatnost: ${formatDateCs(result.dueDate)} (tolerance ${definition.graceDays} dní)`,
       `Po splatnosti: ${result.daysOverdue} dní`,
@@ -53,15 +56,17 @@ export function ownerAlert(definition: AlertDefinition, result: Overdue, context
 }
 
 export function tenantDraft(definition: AlertDefinition, result: Overdue): Email {
-  const amount = definition.amount === null ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
+  const remaining = result.row?.remaining;
+  const amount = definition.amount === null || remaining !== undefined ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
+  const state = remaining === undefined ? "ji neevidujeme" : `z ní evidujeme jen část, zbývá uhradit ${formatAmountCs(remaining)}`;
   return {
     subject: `Připomenutí platby: ${itemLabel(definition)} za ${result.periodKey}`,
     body: [
       "Dobrý den,",
       "",
-      `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")}${definition.property ? ` (${definition.property})` : ""} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
+      `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")}${definition.property ? ` (${definition.property})` : ""} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ${state}.`,
       "",
-      "Prosím o její úhradu. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.",
+      `Prosím o ${remaining === undefined ? "její úhradu" : "úhradu zbývající částky"}. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.`,
       "",
       "Děkuji a přeji hezký den.",
     ].join("\n"),
@@ -94,7 +99,7 @@ export function legacyDefinitionsProblem(items: readonly string[]): string {
 export type Push = { emoji: string; title: string; message: string; silent: boolean; link?: { label: string; url: string } };
 
 export function overduePush(definition: AlertDefinition, result: Overdue, context: { details: boolean; spreadsheetUrl: string }): Push {
-  const what = context.details ? `${definition.counterparty}: ${describe(definition)}` : "Jedna z hlídaných plateb";
+  const what = context.details ? `${definition.counterparty}: ${describe(definition, result)}` : "Jedna z hlídaných plateb";
   return {
     emoji: "⚠️",
     title: "Platba po splatnosti",

@@ -84,3 +84,6 @@ export function parseAmount(value: unknown): number | null {
   if (!/^-?\d+([.,]\d+)?$/.test(text)) return null;
   return Number(text.replace(",", "."));
 }
+
+// Rounds an amount to cents, so sums and differences of cents compare exactly.
+export const roundAmount = (amount: number) => Math.round(amount * 100) / 100;

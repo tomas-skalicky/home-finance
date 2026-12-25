@@ -22,6 +22,7 @@ import {
   propertiesOf,
   checkOverdue,
   detectExtraColumns,
+  formatAmountCs,
   isAlertable,
   parseDefinitionInput,
   proposeTemplateAlerts,
@@ -399,7 +400,13 @@ function alertStatus(template: SavedTemplate): { kind: string; text: string } {
   if (!result?.ok) return { kind: "unknown", text: "" };
   const check = checkOverdue(alertDefinitionOf(template), result.rows, today);
   const params = { period: check.periodKey, due: formatDate(check.dueDate) };
-  if (check.status === "overdue") return { kind: check.status, text: t("alerts.status.overdue", { ...params, days: check.daysOverdue }) };
+  if (check.status === "overdue") {
+    const remaining = check.row?.remaining;
+    const overdue = { ...params, days: check.daysOverdue };
+    const text =
+      remaining === undefined ? t("alerts.status.overdue", overdue) : t("alerts.status.overduePartly", { ...overdue, remaining: formatAmountCs(remaining) });
+    return { kind: check.status, text };
+  }
   return { kind: check.status, text: t(`alerts.status.${check.status}`, params) };
 }
 

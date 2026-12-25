@@ -29,9 +29,10 @@ import {
   normalizeHeader,
   parseDate,
   paidRowCells,
-  parsePaid,
   paymentAmountOf,
+  amountDue,
   amountText,
+  formatAmountCs,
   lastPaymentAccount,
   paymentRowValues,
   readItems,
@@ -119,7 +120,8 @@ const itemOf = (row: Row): RecordedItem | null => {
   const result = readItems(headers.value, [row.cells], row.rowNumber);
   return result.ok ? (result.items[0] ?? null) : null;
 };
-const canPay = (row: Row) => paidColumn.value !== null && !parsePaid(row.cells[paidColumn.value]) && itemOf(row) !== null;
+// Also on a partly paid row, for the rest.
+const canPay = (row: Row) => paidColumn.value !== null && itemOf(row)?.paid === false;
 
 // The property (or group of properties) a row concerns, for its colour: the column with a property
 // header, or else the one whose values are known properties ("Název" on "Zásoby a majetek").
@@ -317,8 +319,8 @@ function startRepeat(row: Row) {
 }
 
 // "Uhrazeno": opens the add form of "Příjmy a výdaje" prefilled with the payment (paymentRowValues):
-// today's date, the amount, and the income or expense side from the item's template, or guessed
-// from the lists without one. Saving it also marks this row as paid (onPaid).
+// today's date, the amount due, and the income or expense side from the item's template, or guessed
+// from the lists without one. Saving it also writes the payment to this row (onPaid).
 function startPay(row: Row) {
   const item = itemOf(row);
   if (!spreadsheet.value || !item) return;
@@ -342,7 +344,7 @@ function startPay(row: Row) {
         title: t("pay.title", { row: row.rowNumber }),
         hint: t("pay.hint", { sheet: sheetName }),
         values: paymentRowValues(payments.header, item, mapping, parseDate(new Date())!, account),
-        payment: { amount: amountText(item.amount) },
+        payment: { amount: amountText(amountDue(item)) },
       },
     };
   });
@@ -378,7 +380,11 @@ function onPaid(incomeRowNumber: number, values: string[]) {
     const { template, saved } = target;
     if (template && account && account !== template.account) await updateTemplate(withToken, id, saved.header, template, { ...template, account });
     await load();
-    status.value = t("pay.done", { row: target.row.rowNumber, incomeRow: incomeRowNumber, date: paidOn });
+    // Read from the sheet again, as the shortfall may be a formula.
+    const paidRow = rows.value.find((row) => row.rowNumber === target.row.rowNumber);
+    const remaining = paidRow && itemOf(paidRow)?.remaining;
+    const params = { row: target.row.rowNumber, incomeRow: incomeRowNumber, date: paidOn };
+    status.value = remaining === undefined ? t("pay.done", params) : t("pay.donePartly", { ...params, remaining: formatAmountCs(remaining) });
   });
 }
 

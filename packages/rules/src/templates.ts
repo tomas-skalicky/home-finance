@@ -11,6 +11,7 @@ import {
   DEFAULT_GRACE_DAYS,
   GRACE_DAYS_RANGE,
   PERIODS,
+  type PaidState,
   type Period,
   type Proposal,
   type ReceivableRow,
@@ -27,10 +28,11 @@ import {
   periodFromText,
   periodKey,
   proposeAlerts,
+  readPaidState,
   readPeriodKey,
 } from "./alerts";
 import { findColumns, findOptionalColumn, headerKey, normalizeHeader } from "./columns";
-import { type IsoDate, addDays, daysBetween, monthIndex, parseAmount, parseDate, parts, sheetDate, toIso } from "./dates";
+import { type IsoDate, addDays, daysBetween, monthIndex, parseAmount, parseDate, parts, roundAmount, sheetDate, toIso } from "./dates";
 import { INCOME_EXPENSES, PROPERTY_HEADER, RECEIVABLES_PAYABLES } from "./sheets";
 
 export const TEMPLATES = {
@@ -466,8 +468,8 @@ export type RecordedItem = {
   amount: number | null;
   dueDate: IsoDate | null;
   entryDate: IsoDate | null;
-  paid: boolean;
-} & Partial<Record<"documentNumber" | "issuer" | "externalNumber" | "variableSymbol" | "note", string>>;
+} & PaidState &
+  Partial<Record<"documentNumber" | "issuer" | "externalNumber" | "variableSymbol" | "note", string>>;
 
 // The note column of a sheet ("Poznámka").
 const noteColumn = (headerRow: readonly unknown[]) => {
@@ -486,6 +488,7 @@ export function readItems(
   if (!lookup.ok) return lookup;
   const c = lookup.columns;
   const extra = detectExtraColumns(headerRow);
+  const payment = detectPaymentColumns(headerRow);
   const entry = detectEntryDateColumn(headerRow);
   const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
   const at = (row: readonly unknown[], index: number | null) => (index === null ? null : row[index]);
@@ -507,7 +510,7 @@ export function readItems(
       amount: parseAmount(at(row, extra.amount)),
       dueDate: parseDate(at(row, extra.dueDate)),
       entryDate: parseDate(at(row, entry)),
-      paid: parsePaid(at(row, extra.paid)),
+      ...readPaidState(row, extra, payment),
       ...Object.fromEntries(texts.map(([key, index]) => [key, String(at(row, index) ?? "").trim()]).filter(([, value]) => value !== "")),
     });
   });
@@ -760,8 +763,11 @@ export function paymentAmountColumns(headerRow: readonly unknown[], code: string
 // An amount as the add form shows it.
 export const amountText = (amount: number | null) => (amount === null ? "" : String(amount).replace(".", ","));
 
+// What the next payment of an item should bring: the rest of a partly paid one, otherwise its amount.
+export const amountDue = (item: Pick<RecordedItem, "amount" | "remaining">) => item.remaining ?? item.amount;
+
 // "Uhrazeno": the prefilled cells of the "Příjmy a výdaje" row for the payment of a receivable or
-// liability. The payment date; the amount in the column of its tax category, and its total; the
+// liability. The payment date; the amount due in the column of its tax category, and its total; the
 // document type, tax category and transaction type from the item's template (or, without one, the
 // document type that fits the item and `guess`); the item's document number, note and properties;
 // and `account` ("Banka / Interní doklad / Pokladna"). As text, as the add form shows it.
@@ -781,15 +787,16 @@ export function paymentRowValues(
   }
   const date = detectPaymentDateColumn(incomeHeaderRow);
   if (date !== null) values[date] = sheetDate(paymentDate);
+  const due = amountText(amountDue(item));
   if (splitAmountColumns(incomeHeaderRow)) {
     const columns = paymentAmountColumns(incomeHeaderRow, t?.taxCategoryCode ?? "");
     if (columns) {
-      values[columns.amount] = amountText(item.amount);
-      if (columns.total !== null) values[columns.total] = amountText(item.amount);
+      values[columns.amount] = due;
+      if (columns.total !== null) values[columns.total] = due;
     }
   } else {
     const { amount } = detectExtraColumns(incomeHeaderRow);
-    if (amount !== null) values[amount] = amountText(item.amount);
+    if (amount !== null) values[amount] = due;
   }
   const put = (index: number | null, value: string | undefined) => {
     if (index !== null && value) values[index] = value;
@@ -812,13 +819,12 @@ export function paymentAmountOf(incomeHeaderRow: readonly unknown[], values: rea
   return amounts.length === 0 ? null : roundAmount(amounts.reduce((sum, a) => sum + a, 0));
 }
 
-const roundAmount = (amount: number) => Math.round(amount * 100) / 100;
-
 // The cells of a row of "Pohledávky a závazky" that "Uhrazeno" writes once its payment is saved
 // (SCN-PAY-FORM): the paid column gets the payment date, "Částka inkasa / úhrady" the amount paid
 // (added to what it already holds, for an item paid in parts) and "Nedoplatek pohledávky / závazku"
-// the item's amount less the amount paid. Formula cells are left alone, as are the amount cells when
-// the payment holds no amount.
+// the item's amount less the amount paid, or what remained of a partly paid item less this payment
+// (so parts add up in a sheet without the amount paid, too). Formula cells are left alone, as are
+// the amount cells when the payment holds no amount.
 export function paidRowCells(
   headerRow: readonly unknown[],
   rowValues: readonly unknown[],
@@ -826,8 +832,10 @@ export function paidRowCells(
   paymentAmount: number | null,
   formulas: readonly boolean[] = [],
 ): { index: number; value: string }[] {
-  const { amount, paid } = detectExtraColumns(headerRow);
-  const { paidAmount, shortfall } = detectPaymentColumns(headerRow);
+  const extra = detectExtraColumns(headerRow);
+  const payment = detectPaymentColumns(headerRow);
+  const { amount, paid } = extra;
+  const { paidAmount, shortfall } = payment;
   const cells: { index: number; value: string }[] = [];
   const put = (index: number | null, value: string) => {
     if (index !== null && formulas[index] !== true) cells.push({ index, value });
@@ -835,10 +843,10 @@ export function paidRowCells(
   if (paid !== null) put(paid, paidOn);
   if (paymentAmount === null) return cells;
   const earlier = paidAmount === null || formulas[paidAmount] === true ? null : parseAmount(rowValues[paidAmount]);
-  const total = roundAmount((earlier ?? 0) + paymentAmount);
-  put(paidAmount, amountText(total));
+  put(paidAmount, amountText(roundAmount((earlier ?? 0) + paymentAmount)));
   const itemAmount = amount === null ? null : parseAmount(rowValues[amount]);
-  if (itemAmount !== null) put(shortfall, amountText(roundAmount(itemAmount - total)));
+  const due = readPaidState(rowValues, extra, payment).remaining ?? (itemAmount === null ? null : itemAmount - (earlier ?? 0));
+  if (due !== null) put(shortfall, amountText(roundAmount(due - paymentAmount)));
   return cells;
 }
 

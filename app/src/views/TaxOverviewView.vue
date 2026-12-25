@@ -108,7 +108,8 @@ watch(spreadsheetVersion, load, { immediate: true });
         <p v-else-if="assets && !assets.ok" class="hint">{{ t("tax.assets.missingHeaders", { headers: assets.missingHeaders.join(", ") }) }}</p>
         <p v-else-if="assetRows && !assetRows.hasPropertyColumn" class="hint">{{ t("tax.assets.noPropertyColumn") }}</p>
 
-        <div class="table-wrap">
+        <!-- Wide tables scroll sideways, with the keyboard too (SCN-ACCESSIBLE). -->
+        <div class="table-wrap" role="region" :aria-label="t('tax.tableLabel', { year: overview.year })" tabindex="0">
           <table class="sheet tax-overview" :aria-label="t('tax.tableLabel', { year: overview.year })">
             <thead>
               <tr>
@@ -137,7 +138,7 @@ watch(spreadsheetVersion, load, { immediate: true });
         <section v-if="overview.depreciation">
           <h3>{{ t("tax.assets.title") }}</h3>
           <p class="hint">{{ t("tax.assets.hint") }}</p>
-          <div class="table-wrap">
+          <div class="table-wrap" role="region" :aria-label="t('tax.assets.tableLabel', { year: overview.year })" tabindex="0">
             <table class="sheet tax-depreciation" :aria-label="t('tax.assets.tableLabel', { year: overview.year })">
               <thead>
                 <tr>
@@ -164,7 +165,7 @@ watch(spreadsheetVersion, load, { immediate: true });
         <section>
           <h3>{{ t("tax.comparisonTitle") }}</h3>
           <p class="hint">{{ t("tax.comparisonHint") }}</p>
-          <div class="table-wrap">
+          <div class="table-wrap" role="region" :aria-label="t('tax.comparisonTitle')" tabindex="0">
             <table class="sheet tax-comparison" :aria-label="t('tax.comparisonTitle')">
               <thead>
                 <tr>

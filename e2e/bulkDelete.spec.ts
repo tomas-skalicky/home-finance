@@ -108,6 +108,23 @@ test("deletes selected templates at once", async ({ page, app, sheets, demoId })
   expect(sheets.row(demoId, "Opakované položky", 3)).toEqual([]);
 });
 
+// covers: SCN-BULK-DELETE
+test("deletes no template when the row of a selected one changed meanwhile", async ({ page, app, sheets, demoId }) => {
+  sheets.addSheet(demoId, "Opakované položky", [TEMPLATES_HEADER, rent("Nájemce A (demo)", 15), rent("Nájemce B (demo)", 10), rent("Nájemce C (demo)", 5)]);
+  await app.ready();
+  await page.getByRole("navigation").getByRole("link", { name: "Opakované položky" }).click();
+  await page.getByRole("checkbox", { name: "Vybrat šablonu Nájemce A (demo) || Krátkodobá" }).check();
+  await page.getByRole("checkbox", { name: "Vybrat šablonu Nájemce C (demo) || Krátkodobá" }).check();
+  await selectionBar(page).getByRole("button", { name: "Smazat vybrané (2)" }).click();
+  sheets.setCell(demoId, "Opakované položky", 4, 4, "Nájemce D (demo)");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Smazat", exact: true }).click();
+  await expect(page.locator("table.templates tbody tr strong").filter({ hasText: "Nájemce D (demo)" })).toHaveCount(1);
+  await expect(page.getByRole("alert")).toHaveText("Řádek šablony se mezitím změnil. Nic nebylo změněno; seznam je načtený znovu.");
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect([2, 3, 4].map((n) => sheets.row(demoId, "Opakované položky", n)[3])).toEqual(["Nájemce A (demo)", "Nájemce B (demo)", "Nájemce D (demo)"]);
+});
+
 // covers: SCN-BULK-DELETE, SCN-LISTS-EDIT
 test("deletes selected list items at once and keeps one", async ({ page, app, sheets, demoId }) => {
   await app.ready();

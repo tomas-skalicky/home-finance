@@ -282,6 +282,7 @@ const sk: typeof cs = {
     },
     save: "Uložiť vybrané ({n})",
     saved: "Uložené: {n}",
+    saveMoved: "Riadok šablóny pre {tenant} sa medzitým zmenil. Uložené upozornenia: {n} z {total}; zoznam je načítaný znova.",
     invalidNumber: "Zadajte celé číslo od {min} do {max}.",
     invalidAmount: "Zadajte sumu, napríklad 15000 alebo 15 000,50.",
     missingSheetHeaders: "Hárok „Upozornění“ nemá stĺpce: {headers}.",

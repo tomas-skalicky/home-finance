@@ -58,6 +58,8 @@ export default {
     blocked: "Nejdřív vyplňte předchozí pole",
     required: "Vyberte hodnotu.",
     saved: "Řádek {row} byl uložen.",
+    noDropdowns:
+      "Rozbalovací pole řádku {row} v listu „{sheet}“ se nepodařilo nastavit. Řádek je uložený, nepřidávejte ho znovu; pole doplníte přes „Upravit“ a „Uložit“.",
     hint: "Data a částky pište tak, jak byste je psali přímo do tabulky.",
     editTitle: "Úprava řádku {row}",
     repeatTitle: "Nový řádek podle řádku {row}",
@@ -172,6 +174,8 @@ export default {
     done: "Úhrada je zapsaná v „Příjmy a výdaje“ (řádek {incomeRow}); řádek {row} je uhrazený ({date}).",
     donePartly: "Částečná úhrada je zapsaná v „Příjmy a výdaje“ (řádek {incomeRow}, {date}); na řádku {row} zbývá uhradit {remaining}.",
     conflict: "Úhrada je zapsaná v „Příjmy a výdaje“ (řádek {incomeRow}), ale řádek {row} se mezitím změnil. Doplňte k němu úhradu ručně.",
+    unmarked:
+      "Úhrada je zapsaná v „Příjmy a výdaje“ (řádek {incomeRow}), ale k řádku {row} se ji nepodařilo doplnit. Nezapisujte ji znovu, doplňte ji k řádku ručně.",
   },
   alerts: {
     intro:

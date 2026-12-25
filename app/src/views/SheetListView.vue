@@ -108,6 +108,9 @@ const confirmDelete = ref<Row | null>(null);
 // The selected rows to delete, in the order of the list, while their deletion awaits confirmation.
 const confirmBulk = ref<Row[] | null>(null);
 const status = ref<string | null>(null);
+// A payment written into "Příjmy a výdaje" whose receivable or liability is not marked: shown until the
+// next action, also after loading, so the owner does not enter the payment again.
+const unmarked = ref<string | null>(null);
 // "Uhrazeno": the receivable or liability being paid, and the "Příjmy a výdaje" form for its payment.
 const paying = ref<{ row: Row; headers: string[]; prefill: Prefill; saved: SavedTemplates; template: SavedTemplate | null } | null>(null);
 // "Uložit jako šablonu": the template made from a row, with what the form needs.
@@ -297,6 +300,7 @@ function closeForms() {
   confirmBulk.value = null;
   paying.value = null;
   templating.value = null;
+  unmarked.value = null;
 }
 
 function startAdd() {
@@ -363,7 +367,7 @@ function startPay(row: Row) {
 
 // After the payment row is saved: the paid column of the receivable gets the payment's date, if
 // the row still holds what was shown.
-function onPaid(incomeRowNumber: number, values: string[]) {
+function onPaid(incomeRowNumber: number, values: string[], dropdownsSet: boolean) {
   const target = paying.value;
   if (!target || !spreadsheet.value || paidColumn.value === null) return;
   const id = spreadsheet.value.id;
@@ -373,11 +377,13 @@ function onPaid(incomeRowNumber: number, values: string[]) {
   // The row may be written before the sign-in expires.
   stale.value = true;
   void run(async () => {
+    // Until the row is marked, any error leaves a payment without its receivable or liability.
+    unmarked.value = t("pay.unmarked", { row: target.row.rowNumber, incomeRow: incomeRowNumber });
     const [current = []] = await withToken((accessToken) =>
       getValues(accessToken, id, a1Range(definition.value.sheetName, `A${target.row.rowNumber}:ZZ${target.row.rowNumber}`)),
     );
     if (!sameRow(current, target.row.cells)) {
-      problem.value = t("pay.conflict", { row: target.row.rowNumber, incomeRow: incomeRowNumber });
+      unmarked.value = t("pay.conflict", { row: target.row.rowNumber, incomeRow: incomeRowNumber });
       await load();
       return;
     }
@@ -388,16 +394,21 @@ function onPaid(incomeRowNumber: number, values: string[]) {
       value,
     }));
     await withToken((accessToken) => updateCells(accessToken, id, cells));
-    // The template remembers the account used, for the next payment.
+    unmarked.value = null;
+    // The template remembers the account used, for the next payment. Only a convenience: when it
+    // fails, the payment is complete all the same.
     const account = values[target.headers.indexOf("Banka / Interní doklad / Pokladna")] ?? "";
     const { template, saved } = target;
-    if (template && account && account !== template.account) await updateTemplate(withToken, id, saved.header, template, { ...template, account });
+    if (template && account && account !== template.account) {
+      await updateTemplate(withToken, id, saved.header, template, { ...template, account }).catch(() => {});
+    }
     await load();
     // Read from the sheet again, as the shortfall may be a formula.
     const paidRow = rows.value.find((row) => row.rowNumber === target.row.rowNumber);
     const remaining = paidRow && itemOf(paidRow)?.remaining;
     const params = { row: target.row.rowNumber, incomeRow: incomeRowNumber, date: paidOn };
     status.value = remaining === undefined ? t("pay.done", params) : t("pay.donePartly", { ...params, remaining: formatAmountCs(remaining) });
+    if (!dropdownsSet) warnOfDropdowns(INCOME_EXPENSES.sheetName, incomeRowNumber);
   });
 }
 
@@ -530,11 +541,17 @@ function doBulkDelete() {
   });
 }
 
-function onSaved(rowNumber: number) {
+// The row is saved, only its dependent dropdowns are missing; called after loading, which clears `problem`.
+function warnOfDropdowns(sheet: string, row: number) {
+  problem.value = t("form.noDropdowns", { sheet, row });
+}
+
+function onSaved(rowNumber: number, _values: string[], dropdownsSet: boolean) {
   closeForms();
   void (async () => {
     await load();
     status.value = t("form.saved", { row: rowNumber });
+    if (!dropdownsSet) warnOfDropdowns(definition.value.sheetName, rowNumber);
   })();
 }
 
@@ -650,6 +667,7 @@ watch(
     <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
     <SessionError :error="error" />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
+    <p v-if="unmarked && !busy" class="error" role="alert">{{ unmarked }}</p>
 
     <template v-if="loaded">
       <ColumnFilters :key="definition.sheetName" v-model="columnFilters" :columns="rows.length > 0 ? filterColumns : []">

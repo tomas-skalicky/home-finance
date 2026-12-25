@@ -52,7 +52,7 @@ const props = defineProps<{
 const emit = defineEmits<{ saved: [rowNumber: number, values: string[]]; cancel: [] }>();
 
 const { t } = useI18n();
-const { spreadsheet, busy, run, withToken } = useSession();
+const { spreadsheet, busy, ready: signedIn, run, withToken } = useSession();
 
 const rules = props.sheet ? DEPENDENT_SHEETS[props.sheet] : null;
 const definition = rules?.definition ?? null;
@@ -168,7 +168,7 @@ function block(key: string, keepValue = false) {
   if (!keepValue) setValue(key, "");
 }
 
-onMounted(() => {
+function prepare() {
   if (!spreadsheet.value) return;
   const id = spreadsheet.value.id;
   void run(async () => {
@@ -211,14 +211,26 @@ onMounted(() => {
     }
     ready.value = true;
   });
+}
+onMounted(prepare);
+
+// The rule column whose new lists could not be read. Its dependent dropdowns still offer the lists of
+// the earlier choice, so they are read once the owner has signed in again.
+let unread: string | null = null;
+watch(signedIn, (now) => {
+  if (!now) return;
+  if (!ready.value) prepare();
+  else if (unread !== null) onRuleColumnChange(unread);
 });
 
 function onRuleColumnChange(key: string) {
   delete fieldErrors[columns[key]!.index];
   if (!spreadsheet.value) return;
   const id = spreadsheet.value.id;
+  unread = key;
   void run(async () => {
     await applyChanges(key, false, id);
+    unread = null;
   });
 }
 

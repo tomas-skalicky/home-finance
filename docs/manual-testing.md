@@ -53,7 +53,7 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 - [ ] [SCN-PICK-WEB] "Vybrat tabulku" → Picker lists your spreadsheets → pick the demo → "Vybraná tabulka: …". Open Picker again and close it: the selection stays.
 - [ ] [SCN-DEMO] "Vytvořit demo tabulku" → a new spreadsheet in Drive with "Příjmy a výdaje", "Pohledávky a závazky", "Seznamy"; it is selected.
 - [ ] [SCN-LANGUAGE] Switch to "Slovenčina": navigation reads "Príjmy a výdavky"; reload: still Slovak.
-- [ ] [SCN-SESSION-EXPIRED] Wait more than an hour (or revoke access in your Google account), open a list: "Platnost přihlášení vypršela. Přihlaste se znovu."
+- [ ] [SCN-SESSION-EXPIRED] Wait more than an hour (or revoke access in your Google account), open a list: "Platnost přihlášení vypršela. Přihlaste se znovu." and "Přihlásit se znovu", which loads it. The same with a filled-in "Přidat řádek": "Uložit" says so, the form stays; after "Přihlásit se znovu", "Uložit" adds the row once. Check it in the Android app too.
 
 **Records**
 - [ ] [SCN-LIST] "Příjmy a výdaje": 6 demo rows, dates and amounts formatted in Czech. Search "nájemné": "Zobrazeno 2 z 6".

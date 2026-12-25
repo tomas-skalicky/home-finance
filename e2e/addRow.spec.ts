@@ -68,3 +68,47 @@ test("refuses to save without the required choices", async ({ page, app, sheets,
   await page.getByRole("button", { name: "Zrušit" }).click();
   await expect(page.locator(".add-row")).toHaveCount(0);
 });
+
+// covers: SCN-SESSION-EXPIRED, SCN-ADD-ROW
+test("keeps a filled-in form when the sign-in expires, and saves it once after signing in again", async ({ page, app, sheets, demoId }) => {
+  await app.ready();
+  await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
+  await page.getByRole("button", { name: "Přidat řádek" }).click();
+  await field(page, "Druh dokladu").selectOption("Výdaj");
+  await field(page, "Daňový / Nedaňový").selectOption("VD");
+  await field(page, "Popis transakce").selectOption("Poplatek správci");
+  await field(page, "Datum").fill("15. 3. 2026");
+  await field(page, "Číslo dokladu").fill("V-2026-003");
+  await field(page, "Nemovitost").fill("Byt B (demo)");
+  await field(page, "Částka").fill("1 200,50");
+
+  sheets.expired = true;
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Platnost přihlášení vypršela. Přihlaste se znovu.");
+  await expect(field(page, "Číslo dokladu")).toHaveValue("V-2026-003");
+
+  sheets.expired = false;
+  await page.getByRole("button", { name: "Přihlásit se znovu" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(field(page, "Popis transakce")).toHaveValue("Poplatek správci");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Řádek 10 byl uložen.")).toBeVisible();
+  await expect(page.getByText("7 řádků")).toBeVisible();
+  expect(sheets.row(demoId, "Příjmy a výdaje", 10)).toEqual([46096, "V-2026-003", "Výdaj", "VD", "Poplatek správci", "Byt B (demo)", 1200.5]);
+});
+
+// covers: SCN-SESSION-EXPIRED, SCN-ADD-ROW
+test("reads the choices of a dropdown again when the sign-in expired while changing it", async ({ page, app, sheets }) => {
+  await app.ready();
+  await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
+  await page.getByRole("button", { name: "Přidat řádek" }).click();
+  await field(page, "Druh dokladu").selectOption("Výdaj");
+  await field(page, "Daňový / Nedaňový").selectOption("VD");
+  sheets.expired = true;
+  await field(page, "Druh dokladu").selectOption("Příjem");
+  await expect(page.getByRole("alert")).toBeVisible();
+  sheets.expired = false;
+  await page.getByRole("button", { name: "Přihlásit se znovu" }).click();
+  await expect(field(page, "Daňový / Nedaňový").locator("option")).toHaveText(["Vyberte…", "PD", "PN"]);
+  await expect(field(page, "Daňový / Nedaňový")).toHaveValue("");
+});

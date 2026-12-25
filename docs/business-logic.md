@@ -82,7 +82,11 @@ Czech or Slovak; the choice is remembered on the device. Both languages must hav
 
 ### SCN-SESSION-EXPIRED: Expired sign-in
 
-When Google rejects the token (HTTP 401), the app signs the owner out and says why, on whichever screen it happened.
+When Google rejects the token (HTTP 401), the app says why, on whichever screen it happened, and offers "Přihlásit se znovu" there. The page stays as it was: an open form keeps what the owner has typed, and can be saved after signing in again. Google opens its sign-in window only after a click, so the app cannot renew the sign-in by itself.
+
+After the new sign-in the app reads again only what the expired sign-in left unfinished: a list that did not load, or the choices of a dropdown. A list behind an open form is read again once the form is saved; saving an edit checks the row anyway (SCN-EDIT-ROW).
+
+The typed values are only in the page's memory, never in the browser's storage ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)), so reloading the page, opening another page of the app, or signing out drops them. Code: [`session.ts`](../app/src/session.ts), [`components/SessionError.vue`](../app/src/components/SessionError.vue).
 
 ## Records
 

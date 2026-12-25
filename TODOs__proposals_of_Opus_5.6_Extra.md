@@ -17,7 +17,6 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 | 5 | [Edit forms and delete confirmations open off screen](#5-edit-forms-and-delete-confirmations-open-off-screen) | Bug, UX | S–M |
 | 6 | ["Pracuji…" disappears while a page is still loading](#6-pracuji-disappears-while-a-page-is-still-loading) | Bug, UX | S |
 | 7 | [A start page showing what needs attention](#7-a-start-page-showing-what-needs-attention) | UX | M–L |
-| 8 | [Understandable errors and automatic retry](#8-understandable-errors-and-automatic-retry) | UX | M |
 | 9 | [Enforce the key rules instead of only writing them down](#9-enforce-the-key-rules-instead-of-only-writing-them-down) | AI guardrails | S |
 | 10 | [Start sessions with the right Node.js](#10-start-sessions-with-the-right-nodejs) | AI, DX | S |
 | 11 | [Make the docs cheaper for AI to read](#11-make-the-docs-cheaper-for-ai-to-read) | AI | S |
@@ -150,22 +149,6 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 | Badges on the tabs | A number next to "Upozornění", "Opakované položky" and the records | No new page; cheap | The same requests at start; a number says little, and tabs outside the view on a phone hide theirs | Second choice |
 | A summary above each list | A line at the top of the existing pages | Smallest change | The owner still has to visit every page | Rejected |
 | A daily summary by e-mail | Apps Script sends the same lists | Works without opening the app | One more e-mail a day; nothing to click in the app | Possible addition |
-
-### 8. Understandable errors and automatic retry
-
-- **Reasons:** Czech pages show "Chyba: Sheets API 429: Quota exceeded" or "Chyba: The Google sign-in window was closed". The Slovak UI still shows some Czech texts.
-- **Surface (M):** `app/src/google/`, `session.ts` and both language files.
-- **Benefits:** errors say what to do, and brief outages fix themselves.
-- **Costs:** the retry must cover reads only, or it creates duplicates.
-
-**Solution:** Google's errors get a code instead of an English text (sign-in window closed or blocked, access denied, spreadsheet not found, quota, network, other), and one function turns the code into a Czech or Slovak message that says what to do. The technical text stays available behind "Podrobnosti". Reads are repeated up to three times with growing pauses after 429, 5xx and network errors; writes never are. The Slovak UI shows the repetition and the due-day choice in Slovak, while the sheet keeps the Czech values.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Error codes, and retry of reads | A mapping in one place; retry in `requestJson` for `GET` only | Clear messages in both languages; short outages go unnoticed | Every existing error text is touched | **Recommended** |
-| Translate only the five most common errors | A small mapping, no retry | Little work | The quota error still interrupts | Good first step |
-| Retry writes, too | The same retry for every request | Fewer failed saves | A write whose answer got lost would be done twice | Rejected |
-| Show Google's text as it is | No change | No work | English, and it does not say what to do | Rejected |
 
 ## AI guardrails
 

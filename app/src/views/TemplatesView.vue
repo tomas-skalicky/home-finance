@@ -7,7 +7,6 @@
 // operations on a template are in its menu (SCN-ROW-MENU); selected templates can be deleted at
 // once (SCN-BULK-DELETE) or recorded at once (SCN-TEMPLATE-RECORD).
 import {
-  PERIODS,
   type SavedTemplate,
   type Template,
   type TemplateSchedule,
@@ -240,7 +239,7 @@ function doBulkDelete() {
 const repetition = (template: Template) =>
   template.period === "monthly"
     ? t("templates.repetitionMonthly", { day: template.dueDay })
-    : t("templates.repetitionOther", { period: PERIODS[template.period], day: template.dueDay, month: template.dueMonth ?? 1 });
+    : t("templates.repetitionOther", { period: t(`alerts.period.${template.period}`), day: template.dueDay, month: template.dueMonth ?? 1 });
 const amountText = (template: Template) => (template.amount === null ? t("templates.amountVaries") : template.amount.toLocaleString("cs-CZ"));
 
 watch(

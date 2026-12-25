@@ -6,9 +6,11 @@ import { onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { STATE_PARAM, buildPickedLink, isValidState } from "../appLink";
 import { getGoogleConfig } from "../config";
+import { type ShownError, describeError } from "../errors";
 import { type RedirectResult, redirectSignInUrl } from "../google/auth";
 import { type PickedFile, pickSpreadsheet, preloadPicker } from "../google/picker";
 import AppBrand from "./AppBrand.vue";
+import ErrorText from "./ErrorText.vue";
 
 const props = defineProps<{ redirect: RedirectResult | null }>();
 const { t } = useI18n();
@@ -23,7 +25,7 @@ const accessToken = ref<string | null>(props.redirect && "token" in props.redire
 const picked = ref<PickedFile | null>(null);
 const returnLink = ref<string | null>(null);
 const busy = ref(false);
-const error = ref<string | null>(props.redirect && "error" in props.redirect ? props.redirect.error : null);
+const error = ref<ShownError | null>(props.redirect && "error" in props.redirect ? describeError(props.redirect.error) : null);
 
 onMounted(() => {
   if (!config || !state) return;
@@ -38,7 +40,7 @@ async function run(action: () => Promise<void>) {
   try {
     await action();
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = describeError(e);
   } finally {
     busy.value = false;
   }
@@ -88,7 +90,7 @@ function pick() {
           </li>
         </ol>
         <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
-        <p v-if="error" class="error" role="alert">{{ t("common.error", { message: error }) }}</p>
+        <ErrorText v-if="error" :error="error" />
       </template>
     </div>
   </main>

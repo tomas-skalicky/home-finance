@@ -31,7 +31,7 @@ test("reports a closed sign-in window", async ({ page, app }) => {
   await app.goto();
   await app.fake({ signIn: "popup_closed" });
   await page.getByRole("button", { name: "Přihlásit se přes Google" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Chyba: The Google sign-in window was closed");
+  await expect(page.getByRole("alert")).toHaveText("Okno přihlášení se zavřelo dřív, než se přihlášení dokončilo. Zkuste to znovu.");
 });
 
 // covers: SCN-DEMO

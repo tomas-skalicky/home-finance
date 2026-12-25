@@ -25,6 +25,22 @@ export default {
   errors: {
     sessionExpired: "Platnost přihlášení vypršela. Přihlaste se znovu.",
     needSpreadsheet: "Nejdřív se v Nastavení přihlaste a vyberte tabulku.",
+    details: "Podrobnosti",
+    code: {
+      popupClosed: "Okno přihlášení se zavřelo dřív, než se přihlášení dokončilo. Zkuste to znovu.",
+      popupBlocked: "Prohlížeč zablokoval okno přihlášení. Povolte pro tuto stránku vyskakovací okna a zkuste to znovu.",
+      signInDenied: "Přihlášení nebylo povoleno. Bez něj aplikace tabulku neotevře; zkuste to znovu.",
+      scopeNotGranted: "Při přihlášení nebyl povolen přístup k souborům, které v aplikaci vyberete. Přihlaste se znovu a přístup povolte.",
+      signInFailed: "Přihlášení se nepovedlo. Zkuste to znovu.",
+      accessDenied: "Google přístup odmítl: tabulku nesmíte otevřít nebo upravit. Zkontrolujte její sdílení, nebo ji v Nastavení vyberte znovu.",
+      notFound: "Tabulka nebyla nalezena, možná je smazaná. Vyberte ji v Nastavení znovu.",
+      quota: "Google teď odmítá další požadavky, protože jich dostal příliš mnoho. Počkejte minutu a zkuste to znovu.",
+      googleDown: "Google teď neodpovídá správně. Zkuste to za chvíli znovu.",
+      offline: "Nepodařilo se spojit s Googlem. Zkontrolujte připojení a zkuste to znovu.",
+      unsureWrite: "Při zápisu se přerušilo spojení s Googlem a není jisté, jestli se změna zapsala. Než ji uložíte znovu, podívejte se do tabulky.",
+      pickerFailed: "Výběr tabulky se nepodařilo otevřít nebo dokončit. Zkuste to znovu.",
+      unexpected: "Něco se nepovedlo. Zkuste to znovu.",
+    },
   },
   google: {
     title: "Nastavení Google",
@@ -122,6 +138,7 @@ export default {
     confirmBulkDelete: "Smazat vybrané šablony ({n})? Zapsané řádky zůstanou.",
     bulkDeleted: "Smazané šablony: {names}.",
     moved: "Řádek šablony se mezitím změnil. Nic nebylo změněno; seznam je načtený znovu.",
+    dueInValue: { same: "měsíce, za nějž se platí", previous: "měsíce předcházejícího měsíci, za nějž se platí" },
     column: { item: "Položka", next: "Příště", state: "Toto období" },
     field: {
       name: "Název šablony",

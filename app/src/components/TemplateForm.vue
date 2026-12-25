@@ -164,7 +164,8 @@ function submit() {
       <label>
         <span>{{ t("templates.field.dueIn") }}</span>
         <select v-model="form.dueIn">
-          <option v-for="(text, value) in DUE_IN_TEXT" :key="value" :value="value">{{ text }}</option>
+          <!-- The sheet keeps the Czech text (DUE_IN_TEXT). -->
+          <option v-for="(_, value) in DUE_IN_TEXT" :key="value" :value="value">{{ t(`templates.dueInValue.${value}`) }}</option>
         </select>
       </label>
       <label v-if="form.period !== 'monthly'">

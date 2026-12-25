@@ -546,7 +546,7 @@ test("says not to enter the payment again when its receivable could not be marke
   // Reading the receivable's row again fails, after the income row is written.
   await page.context().route(
     (url) => decodeURIComponent(url.pathname).includes("!A14:ZZ14"),
-    (route) => route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: { message: "Quota exceeded" } }) }),
+    (route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "Forbidden" } }) }),
   );
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Úhrada je zapsaná" })).toContainText(

@@ -1,23 +1,44 @@
 // Sheets API calls. Only the access token is sent; it already identifies the client and the project.
 // Nothing is cached: every call reads the current data (see ADR-0001).
+import { AppError, SheetsApiError } from "../errors";
+
 const BASE_URL = "https://sheets.googleapis.com/v4/spreadsheets";
 
-export class SheetsApiError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
-    super(message);
-  }
-}
+export { SheetsApiError };
 
+// Pauses before a read is tried again (SCN-ERRORS): an exhausted quota or a short outage often passes
+// within seconds.
+const RETRY_PAUSES_MS = [500, 1000, 2000];
+const passes = (e: unknown) => (e instanceof SheetsApiError ? e.status === 429 || e.status >= 500 : e instanceof AppError && e.code === "offline");
+
+// A read, tried again when the error may pass. Writes never are: one whose answer got lost would be
+// done twice.
 async function getJson<T>(accessToken: string, url: string): Promise<T> {
+  for (const pause of RETRY_PAUSES_MS) {
+    try {
+      return await requestJson<T>(accessToken, url);
+    } catch (e) {
+      if (!passes(e)) throw e;
+      await new Promise((resolve) => setTimeout(resolve, pause));
+    }
+  }
   return requestJson<T>(accessToken, url);
 }
 
+// Sends the request; without an answer it is not known whether a write reached Google.
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (e) {
+    const unsure = init.method !== "GET" && navigator.onLine !== false;
+    throw new AppError(unsure ? "unsureWrite" : "offline", e instanceof Error ? e.message : String(e));
+  }
+}
+
 async function requestJson<T>(accessToken: string, url: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
-  const response = await fetch(url, {
-    method: init.method ?? "GET",
+  const method = init.method ?? "GET";
+  const response = await send(url, {
+    method,
     headers: {
       Authorization: `Bearer ${accessToken}`,
       ...(init.body === undefined ? {} : { "Content-Type": "application/json" }),
@@ -26,7 +47,7 @@ async function requestJson<T>(accessToken: string, url: string, init: { method?:
   });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: { message?: string } } | null;
-    throw new SheetsApiError(response.status, `Sheets API ${response.status}: ${body?.error?.message ?? response.statusText}`);
+    throw new SheetsApiError(response.status, `Sheets API ${response.status}: ${body?.error?.message ?? response.statusText}`, method !== "GET");
   }
   return (await response.json()) as T;
 }

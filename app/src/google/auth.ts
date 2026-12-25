@@ -2,12 +2,15 @@
 // app (see ADR-0003). The access token is kept in memory only. There is no refresh token and no
 // client secret.
 import { Capacitor } from "@capacitor/core";
+import { AppError, signInError } from "../errors";
 import { loadScript } from "./loadScript";
 
 const GIS_SCRIPT = "https://accounts.google.com/gsi/client";
 
 // The app can open only files the user selects in Google Picker.
 export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+
+const NO_SCOPE = "Access to files selected in the app (drive.file) was not granted";
 
 export type AccessToken = {
   value: string;
@@ -35,9 +38,9 @@ export async function requestAccessToken(clientId: string, prompt: "" | "consent
       scope: DRIVE_FILE_SCOPE,
       callback: (response) => {
         if (response.error) {
-          reject(new Error(response.error_description || response.error));
+          reject(signInError(response.error, response.error_description || response.error));
         } else if (!google.accounts.oauth2.hasGrantedAllScopes(response, DRIVE_FILE_SCOPE)) {
-          reject(new Error("Access to files selected in the app (drive.file) was not granted"));
+          reject(new AppError("scopeNotGranted", NO_SCOPE));
         } else {
           resolve({
             value: response.access_token,
@@ -46,12 +49,7 @@ export async function requestAccessToken(clientId: string, prompt: "" | "consent
         }
       },
       error_callback: (error) => {
-        const messages = {
-          popup_closed: "The Google sign-in window was closed",
-          popup_failed_to_open: "The browser blocked the Google sign-in window",
-          unknown: error.message,
-        };
-        reject(new Error(messages[error.type] || error.message));
+        reject(signInError(error.type, error.message || error.type));
       },
     });
     client.requestAccessToken({ prompt });
@@ -83,7 +81,7 @@ export function redirectSignInUrl(clientId: string, redirectUri: string, state: 
   return url.toString();
 }
 
-export type RedirectResult = { state: string | null } & ({ token: AccessToken } | { error: string });
+export type RedirectResult = { state: string | null } & ({ token: AccessToken } | { error: AppError });
 
 // Reads Google's answer from the URL fragment once, then removes it from the address bar so the
 // token does not stay in the visible URL or in the history entry.
@@ -93,10 +91,10 @@ export function takeRedirectResult(): RedirectResult | null {
   history.replaceState(null, "", location.pathname + location.search);
   const state = params.get("state");
   const error = params.get("error");
-  if (error) return { state, error };
+  if (error) return { state, error: signInError(error) };
   const scopes = (params.get("scope") ?? "").split(" ");
   if (!scopes.includes(DRIVE_FILE_SCOPE)) {
-    return { state, error: "Access to files selected in the app (drive.file) was not granted" };
+    return { state, error: new AppError("scopeNotGranted", NO_SCOPE) };
   }
   return {
     state,

@@ -35,6 +35,7 @@ export default {
   account: {
     title: "Účet Google",
     signIn: "Přihlásit se přes Google",
+    signInAgain: "Přihlásit se znovu",
     signedIn: "Přihlášeno, platnost do {time}.",
     signOut: "Odhlásit",
   },

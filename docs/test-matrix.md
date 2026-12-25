@@ -6,8 +6,8 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 38
-    "One layer" : 10
+    "Two or more layers" : 39
+    "One layer" : 9
     "Manual only" : 1
     "Not covered" : 0
 ```
@@ -20,7 +20,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-PICK-ANDROID](business-logic.md#scn-pick-android-choose-a-spreadsheet-on-android): Choose a spreadsheet on Android | — | — | ✅ 2 | ✅ |
 | [SCN-DEMO](business-logic.md#scn-demo-create-the-demo-spreadsheet): Create the demo spreadsheet | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-LANGUAGE](business-logic.md#scn-language-switch-language): Switch language | ✅ 1 | — | ✅ 1 | ✅ |
-| [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | — | — | ✅ 1 | ✅ |
+| [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | ✅ 1 | — | ✅ 5 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
 | [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 3 | — |
@@ -30,7 +30,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-DUE-EXCEPTION](business-logic.md#scn-due-exception-approved-due-dates-that-are-not-dates): Approved due dates that are not dates | ✅ 1 | — | ✅ 1 | — |
-| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 5 | ✅ |
+| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 7 | ✅ |
 | [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 3 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
@@ -54,7 +54,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template): The alert as a flag on a receivable's template | ✅ 3 | ✅ 1 | ✅ 2 | ✅ |
 | [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 6 | — | ✅ 5 | ✅ |
 | [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alerts): Save alerts | ✅ 3 | — | ✅ 3 | ✅ |
-| [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert): Add an alert | ✅ 2 | — | ✅ 3 | ✅ |
+| [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert): Add an alert | ✅ 2 | — | ✅ 4 | ✅ |
 | [SCN-ALERT-EDIT](business-logic.md#scn-alert-edit-edit-an-alert): Edit an alert | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-ALERT-MANAGE](business-logic.md#scn-alert-manage-switch-off-or-delete-an-alert): Switch off or delete an alert | — | — | ✅ 2 | ✅ |
 | [SCN-ALERT-REJECT](business-logic.md#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones): Reject a proposal and list the rejected ones | ✅ 4 | ✅ 1 | ✅ 3 | ✅ |
@@ -101,7 +101,12 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-SESSION-EXPIRED: Expired sign-in
 
+- Unit: [expired sign-in](../app/src/session.test.ts#L23) (`app/src/session.test.ts`)
+- End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
+- End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
+- End-to-end: [keeps the alert form when the sign-in expires](../e2e/alertDefinitions.spec.ts#L150) (`e2e/alertDefinitions.spec.ts`)
 - End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L82) (`e2e/lists.spec.ts`)
+- End-to-end: [loads the list after signing in again on the same page](../e2e/lists.spec.ts#L93) (`e2e/lists.spec.ts`)
 
 ### SCN-LIST: Browse and search a sheet
 
@@ -169,6 +174,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [adds an expense through the whole dropdown chain](../e2e/addRow.spec.ts#L11) (`e2e/addRow.spec.ts`)
 - End-to-end: [changing the document type resets the dependent choices](../e2e/addRow.spec.ts#L40) (`e2e/addRow.spec.ts`)
 - End-to-end: [refuses to save without the required choices](../e2e/addRow.spec.ts#L54) (`e2e/addRow.spec.ts`)
+- End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
+- End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
 - End-to-end: [the row form lists only the columns of the entry](../e2e/rowFormFields.spec.ts#L22) (`e2e/rowFormFields.spec.ts`)
 - End-to-end: [the row form sizes each field by its column](../e2e/rowFormFields.spec.ts#L46) (`e2e/rowFormFields.spec.ts`)
 
@@ -392,6 +399,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [adds an alert with every field, checking the values first](../e2e/alertDefinitions.spec.ts#L23) (`e2e/alertDefinitions.spec.ts`)
 - End-to-end: [refuses a second alert for the same tenant and type](../e2e/alertDefinitions.spec.ts#L83) (`e2e/alertDefinitions.spec.ts`)
 - End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L99) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [keeps the alert form when the sign-in expires](../e2e/alertDefinitions.spec.ts#L150) (`e2e/alertDefinitions.spec.ts`)
 
 ### SCN-ALERT-EDIT: Edit an alert
 

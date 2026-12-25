@@ -9,7 +9,7 @@ import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
 import { a1Range, getSheetTitles, getValues } from "../google/sheets";
 import { HEADER_SCAN_ROWS, guessHeaderRow } from "../headerRow";
-import { useSession } from "../session";
+import { useReloadAfterSignIn, useSession } from "../session";
 import SheetListView from "./SheetListView.vue";
 
 defineProps<{ title: string }>();
@@ -18,7 +18,7 @@ defineProps<{ title: string }>();
 const DEDICATED = new Set<string>([INCOME_EXPENSES.sheetName, RECEIVABLES_PAYABLES.sheetName, LISTS.sheetName, ALERTS.sheetName, TEMPLATES.sheetName]);
 
 const { t } = useI18n();
-const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+const { ready, showData, spreadsheet, spreadsheetVersion, busy, error, run, withToken } = useSession();
 
 const titles = ref<string[] | null>(null);
 const chosen = ref<string>("");
@@ -31,21 +31,28 @@ const headerRowNumber = computed(() => {
 // has been, so the list is not read twice.
 const guessedFor = ref<string | null>(null);
 let guessing: string | null = null;
+const listShown = computed(() => chosen.value !== "" && guessedFor.value === chosen.value && headerRowNumber.value !== null);
+
+const stale = useReloadAfterSignIn(load);
 
 async function guess(id: string, name: string) {
   guessing = name;
   guessedFor.value = null;
+  stale.value = true;
   try {
     const top = await withToken((accessToken) => getValues(accessToken, id, a1Range(name, `A1:ZZ${HEADER_SCAN_ROWS}`))).catch(() => [] as string[][]);
-    if (chosen.value !== name) return;
+    // Without a sign-in nothing was read: guessed again after the next one.
+    if (chosen.value !== name || !ready.value) return;
     headerRowText.value = String(guessHeaderRow(top));
     guessedFor.value = name;
+    stale.value = false;
   } finally {
     if (guessing === name) guessing = null;
   }
 }
 
 function load() {
+  stale.value = true;
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   void run(async () => {
@@ -53,6 +60,7 @@ function load() {
     titles.value = all.filter((title) => !DEDICATED.has(title));
     if (!titles.value.includes(chosen.value)) chosen.value = titles.value[0] ?? "";
     if (chosen.value) await guess(id, chosen.value);
+    else stale.value = false;
   });
 }
 
@@ -63,21 +71,22 @@ function onChosen(name: string) {
   void run(() => guess(id, name));
 }
 
-watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true });
+watch(spreadsheetVersion, load, { immediate: true });
 watch(chosen, onChosen);
 </script>
 
 <template>
   <h2>{{ title }}</h2>
 
-  <SessionError v-if="!ready" :error="error" />
-  <p v-if="!ready" class="hint">
+  <SessionError v-if="!showData" :error="error" />
+  <p v-if="!showData" class="hint">
     {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
   </p>
 
   <template v-else>
     <p class="hint">{{ t("otherSheets.intro") }}</p>
-    <SessionError v-if="titles === null" :error="error" />
+    <!-- The list below shows errors itself. -->
+    <SessionError v-if="!listShown" :error="error" />
     <p v-if="titles !== null && titles.length === 0" class="hint">{{ t("otherSheets.none") }}</p>
     <div v-else-if="titles !== null" class="fields sheet-choice">
       <label>
@@ -93,13 +102,6 @@ watch(chosen, onChosen);
       </label>
     </div>
     <!-- The list's own heading names the sheet. -->
-    <SheetListView
-      v-if="chosen && guessedFor === chosen && headerRowNumber !== null"
-      :title="chosen"
-      :sheet="null"
-      nested
-      :sheet-name="chosen"
-      :header-row-number="headerRowNumber"
-    />
+    <SheetListView v-if="listShown" :title="chosen" :sheet="null" nested :sheet-name="chosen" :header-row-number="headerRowNumber!" />
   </template>
 </template>

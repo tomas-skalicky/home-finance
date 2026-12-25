@@ -71,7 +71,7 @@ import { usePagination } from "../pagination";
 import { useSelection } from "../selection";
 import { knownProperties, loadProperties, propertyColumnByValues, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
 import { useStoredFilters } from "../storedFilters";
-import { useSession } from "../session";
+import { useReloadAfterSignIn, useSession } from "../session";
 import { type SavedTemplates, loadItems, loadPayments, loadTemplateLists, loadTemplates, saveTemplate, updateTemplate } from "../templates/templatesData";
 
 // `sheet`: a sheet with rules; or null with `sheetName` and `headerRowNumber` for any other sheet.
@@ -84,7 +84,7 @@ const definition = computed(() =>
 );
 
 const { t } = useI18n();
-const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+const { ready, showData, spreadsheet, spreadsheetVersion, busy, error, run, withToken } = useSession();
 
 type Row = { rowNumber: number; cells: string[] };
 const headers = ref<string[]>([]);
@@ -209,7 +209,14 @@ function issueText(issue: RowIssue): string {
   }
 }
 
+// Loading takes the row forms off the page, so an open form is kept instead; saving it loads the list.
+const stale = useReloadAfterSignIn(
+  load,
+  () => adding.value || [editing, repeating, paying, templating, confirmDelete, confirmBulk].some((form) => form.value !== null),
+);
+
 function load() {
+  stale.value = true;
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   const { sheetName, headerRowNumber } = definition.value;
@@ -254,7 +261,10 @@ function load() {
 
     const info = await withToken((accessToken) => getSheetInfo(accessToken, id, sheetName, headerRowNumber + 1));
     sheetId.value = info.sheetId;
-    if (!sheet) return;
+    if (!sheet) {
+      stale.value = !ready.value;
+      return;
+    }
     // Check every row against the lists its dropdowns use.
     const rootIndex = lookup.columns[DEPENDENT_SHEETS[sheet].rootKey]!.index;
     const source = validationSource(info.validations[rootIndex] ?? null);
@@ -265,6 +275,7 @@ function load() {
     const exceptions = sheet === "receivablesPayables" ? await loadDueExceptions(withToken, id) : [];
     const result = validateRows(sheet, headerRow, dataRows, listMap, rootValues, headerRowNumber + 1, exceptions);
     validation.value = new Map(result.ok ? result.rows.map((r: RowValidation) => [r.rowNumber, r.issues]) : []);
+    stale.value = !ready.value;
   });
 }
 
@@ -359,6 +370,8 @@ function onPaid(incomeRowNumber: number, values: string[]) {
   const dateIndex = detectPaymentDateColumn(target.headers);
   const paidOn = (dateIndex === null ? "" : values[dateIndex]) || sheetDate(parseDate(new Date())!);
   closeForms();
+  // The row may be written before the sign-in expires.
+  stale.value = true;
   void run(async () => {
     const [current = []] = await withToken((accessToken) =>
       getValues(accessToken, id, a1Range(definition.value.sheetName, `A${target.row.rowNumber}:ZZ${target.row.rowNumber}`)),
@@ -525,15 +538,17 @@ function onSaved(rowNumber: number) {
   })();
 }
 
-// Load when signed in with a spreadsheet, and again whenever the spreadsheet changes.
+// Load the list when the page opens, and again whenever the spreadsheet or the sheet changes.
 watch(
-  [() => token.value !== null, spreadsheetVersion, () => props.sheet, () => props.sheetName, () => props.headerRowNumber],
+  [spreadsheetVersion, () => props.sheet, () => props.sheetName, () => props.headerRowNumber],
   () => {
     closeForms();
     status.value = null;
     filter.value = "";
     onlyInvalid.value = false;
     pagination.goLast();
+    // Also when nothing can be read: the rows shown are of another sheet or header row.
+    loaded.value = false;
     void load();
   },
   { immediate: true },
@@ -544,8 +559,8 @@ watch(
   <component :is="nested ? 'h3' : 'h2'">{{ title }}</component>
 
   <!-- Shown in every state, so a sign-out caused by an expired token says why. -->
-  <SessionError v-if="!ready" :error="error" />
-  <p v-if="!ready" class="hint">
+  <SessionError v-if="!showData" :error="error" />
+  <p v-if="!showData" class="hint">
     {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
   </p>
 

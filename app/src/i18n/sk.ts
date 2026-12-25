@@ -37,6 +37,7 @@ const sk: typeof cs = {
   account: {
     title: "Účet Google",
     signIn: "Prihlásiť sa cez Google",
+    signInAgain: "Prihlásiť sa znova",
     signedIn: "Prihlásené, platnosť do {time}.",
     signOut: "Odhlásiť",
   },

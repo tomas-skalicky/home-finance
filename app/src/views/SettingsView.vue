@@ -45,7 +45,7 @@ const tokenExpiry = computed(() => token.value?.expiresAt.toLocaleTimeString(LOC
   </section>
 
   <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
-  <SessionError :error="error" />
+  <SessionError :error="error" no-sign-in />
 
   <section class="card" aria-labelledby="language">
     <h2 id="language">{{ t("language.title") }}</h2>

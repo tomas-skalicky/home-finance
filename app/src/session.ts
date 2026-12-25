@@ -2,7 +2,7 @@
 // The access token lives in memory only (ADR-0003); the spreadsheet ID and name are the only
 // things kept on the device (ADR-0001).
 import { Capacitor } from "@capacitor/core";
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import { getGoogleConfig } from "./config";
 import { type AccessToken, preloadSignIn, requestAccessToken, revokeAccessToken } from "./google/auth";
 import { type PickedFile, pickSpreadsheet, preloadPicker } from "./google/picker";
@@ -20,47 +20,60 @@ const webAppUrl = import.meta.env.VITE_WEB_APP_URL?.trim() || null;
 
 const token = ref<AccessToken | null>(null);
 const spreadsheet = ref<PickedFile | null>(loadSavedSpreadsheet());
-const busy = ref(false);
+// Google rejected the token (about an hour after signing in): the views stay open, with what the
+// owner has typed, until a new sign-in (SCN-SESSION-EXPIRED). Nothing of it is stored (ADR-0001).
+const expired = ref(false);
+// How many actions run: one that ends while another still runs must not end "busy".
+const running = ref(0);
+const busy = computed(() => running.value > 0);
 const error = ref<SessionError | null>(null);
 // Increases whenever the spreadsheet changes, so views know to reload.
 const spreadsheetVersion = ref(0);
 
 const ready = computed(() => token.value !== null && spreadsheet.value !== null);
+// Whether the views show the spreadsheet: signed in, or the sign-in expired while they were open.
+const showData = computed(() => spreadsheet.value !== null && (token.value !== null || expired.value));
 
 function setSpreadsheet(file: PickedFile) {
   spreadsheet.value = file;
+  // What an expired sign-in left open belongs to the previous spreadsheet.
+  expired.value = false;
   saveSpreadsheet(file);
   spreadsheetVersion.value++;
 }
 
+export const SESSION_EXPIRED = "errors.sessionExpired";
+
 function toError(e: unknown): SessionError {
-  if (e instanceof SheetsApiError && e.status === 401) {
-    token.value = null;
-    return { key: "errors.sessionExpired" };
-  }
+  if (e instanceof SheetsApiError && e.status === 401) return { key: SESSION_EXPIRED };
   return { key: "common.error", params: { message: e instanceof Error ? e.message : String(e) } };
 }
 
 // Runs an action with the shared busy flag and error handling.
 async function run(action: () => Promise<void>): Promise<void> {
-  busy.value = true;
+  running.value++;
   error.value = null;
   try {
     await action();
   } catch (e) {
     error.value = toError(e);
   } finally {
-    busy.value = false;
+    running.value--;
   }
 }
 
-// Calls Google with the current token. A 401 signs the user out with a clear message.
+// Calls Google with the current token. A 401 means the sign-in expired; a late one, for a token
+// that a new sign-in has replaced meanwhile, does not end the new sign-in.
 async function withToken<T>(call: (accessToken: string) => Promise<T>): Promise<T> {
-  if (!token.value) throw new Error("Not signed in");
+  const used = token.value;
+  if (!used) throw expired.value ? new SheetsApiError(401, "The sign-in expired") : new Error("Not signed in");
   try {
-    return await call(token.value.value);
+    return await call(used.value);
   } catch (e) {
-    if (e instanceof SheetsApiError && e.status === 401) token.value = null;
+    if (e instanceof SheetsApiError && e.status === 401 && token.value === used) {
+      token.value = null;
+      expired.value = true;
+    }
     throw e;
   }
 }
@@ -69,12 +82,14 @@ function signIn() {
   if (!config) return;
   return run(async () => {
     token.value = await requestAccessToken(config.clientId);
+    expired.value = false;
   });
 }
 
 function signOut() {
   const current = token.value;
   token.value = null;
+  expired.value = false;
   if (current) return run(() => revokeAccessToken(current));
 }
 
@@ -105,6 +120,18 @@ function createDemo() {
   });
 }
 
+// For a view that stays open when the sign-in expires: loads again after the new sign-in, but only
+// what an expired sign-in left unfinished, so nothing the owner has typed is thrown away. The view
+// sets the returned ref to true when a load starts or it changes the sheet, and to `!ready` when a
+// load is done. `hold` says that a form is open which loading would close.
+export function useReloadAfterSignIn(load: () => unknown, hold: () => boolean = () => false) {
+  const stale = ref(false);
+  watch(ready, (signedIn) => {
+    if (signedIn && stale.value && !hold()) void load();
+  });
+  return stale;
+}
+
 let started = false;
 
 // Call once at start-up.
@@ -131,6 +158,8 @@ export function useSession() {
     busy,
     error,
     ready,
+    expired,
+    showData,
     run,
     withToken,
     signIn,

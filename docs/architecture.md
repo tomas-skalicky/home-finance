@@ -72,7 +72,7 @@ flowchart TB
 | [`app/src/session.ts`](../app/src/session.ts) | Sign-in state, selected spreadsheet, shared busy and error handling |
 | [`app/src/google/`](../app/src/google/) | Sign-in (web and Android), Google Picker (web and Android), Sheets API calls, and what every place that writes rows shares ([`rows.ts`](../app/src/google/rows.ts)) |
 | [`app/src/views/`](../app/src/views/) | The overview, and one page per sheet: the record lists with validation (also for any other sheet), the templates of "Opakované položky", the dropdown lists of "Seznamy", the alerts, the annual tax overview; settings |
-| [`app/src/components/`](../app/src/components/) | The row form (add, edit, repeat and a payment's row), the template form, the alert form, the page controls, a record's menu, the bar of selected records, the confirmation of a deletion, the "pick for the app" page |
+| [`app/src/components/`](../app/src/components/) | The row form (add, edit, repeat and a payment's row), the template form, the alert form, the proposed alerts, the page controls, a record's menu, the bar of selected records, the confirmation of a deletion, the "pick for the app" page |
 | [`app/src/records/`](../app/src/records/) | What is done with the records of a list: the payment of a receivable or liability, and deleting one or several |
 | [`app/src/pagination.ts`](../app/src/pagination.ts) | Pages of every list: 10, 20, 50 or 100 rows, the last (newest) page first |
 | [`app/src/selection.ts`](../app/src/selection.ts) | Records selected for deleting at once, let go when a filter hides them |

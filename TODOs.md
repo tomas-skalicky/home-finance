@@ -1,21 +1,19 @@
 # TODOs
 
-Ordered by added value, highest first. Checked against `main` on 2026-12-07 (after PR 27: templates of recurring items with the overdue alert as their flag, ADR-0013 and ADR-0014; and the annual tax overview per property, ADR-0016).
+Ordered by added value, highest first. Checked against `main` on 2026-12-25. Findings of the review by Claude Opus 5.6 are in [their own file](TODOs__proposals_of_Opus_5.6_Extra.md). A pull request that finishes an item removes it here.
 
-1. **Bank statement import** (business logic): for example, the Fio bank API or a CSV export. Incoming payments would be matched by variable symbol and amount, and receivables marked as paid automatically. This removes the main cause of false overdue alerts: payments that arrived but weren't marked. The income row can take its document type, tax category and transaction type from the item's template, as "Uhrazeno" does (ADR-0013).
-2. **Document numbering, and the cross-check with your personal accounting workbook** (business logic): both still wait for your answers. The README lists them as not built.
-3. **Privacy policy** (project): Google needs it before the sign-in can leave "Testing".
-4. **Reminders** (business logic): returning deposits, contract ends, and rent increases.
-5. **Signed APK releases built by CI from version tags** (automation), with versions and changelog generated from commit messages. Needs keystore management for signed release builds.
-6. **Receipts** (business logic): link scanned receipts in Drive to their rows, in case of a tax audit.
-7. **Instant fake-Google mode with hot reload** (`npm run dev:fake`, development speed). Today the fakes from the end-to-end tests only run as a production build: `npm run build:e2e -w app`, then `npm run preview:e2e -w app` (port 5174).
-8. **Component tests for the other forms** (development speed): the row form has them (`RowForm.test.ts`, with `@vue/test-utils`); the template form and the alert form do not.
-9. **Code coverage shown in each CI run** (automation).
-10. **More security scanning** (automation): CodeQL code scanning, Dependabot alerts as a second opinion (alerts and Dependabot security updates are off; the `security-audit` workflow runs npm audit twice a day), and an OpenSSF Scorecard.
-11. **Release versioning and a changelog** (project): the app is still at 0.0.0. Goes together with item 5.
-12. **README badges and screenshots** (project), for the portfolio.
-13. **SECURITY.md and CONTRIBUTING.md** (project): how to report vulnerabilities and how to contribute.
-14. **A nightly live smoke test with a dedicated test Google account** (automation).
-15. **Apps Script deployed by CI with clasp** (automation). Weigh this against ADR-0001, since it means storing credentials in GitHub.
-16. **Issue and PR templates, and a CODEOWNERS file** (project): of little use while you are the only contributor.
-17. **A dev container** (developer experience).
+1. **Bank statement import** (business logic). Incoming payments are matched by variable symbol and amount, and the receivables marked as paid with their income row, as "Uhrazeno" does ([SCN-PAY-FORM](docs/business-logic.md#scn-pay-form-what-the-payment-form-holds)). This removes the main cause of false overdue alerts: payments that arrived but weren't marked. The income side comes from the item's template, and a part of the amount leaves the item partly paid. *Done when* a CSV export of one bank can be loaded in the app, which proposes the matches and writes only the confirmed ones. A bank API (for example Fio) comes later, if at all.
+2. **Instant fake-Google mode with hot reload** (`npm run dev:fake`, development speed). Today the fakes of the end-to-end tests run only with a production build (`npm run build:e2e -w app`, then `npm run preview:e2e -w app`). *Done when* one command opens the app on the demo data without an account, and a saved file shows at once.
+3. **Component tests for the other forms** (development speed). The row form has them (`RowForm.test.ts`). *Done when* the template form and the alert form have them for their checks and for what they save.
+4. **Code coverage in each CI run** (automation). *Done when* the summary of a CI run shows the coverage of `packages/rules` and `app/src`, without a limit that fails the run.
+5. **Reminders** (business logic): returning deposits, contract ends and rent increases. *Done when* the owner can enter a date with a text, "Přehled" shows it in time, and the daily check sends it once.
+6. **Privacy policy** (project). Google needs it before the sign-in can leave "Testing". *Done when* a page on the app's address says what the app reads and stores, and Google's consent screen links to it.
+7. **Signed APK releases with versions and a changelog** (automation). The app is still at 0.0.0 and installed as a debug build. *Done when* a version tag makes CI build a signed APK and a release whose notes come from the commit messages. The signing key needs a safe place first.
+8. **Document numbers for rows without a template, and the cross-check with the personal accounting workbook** (business logic). A template already numbers its rows ([SCN-TEMPLATE-VALUES](docs/business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows)); a row added by hand, repeated, or written as a payment gets no number of its own. Both wait for the owner's answers: which series exist, and what is compared. *Done when* those are written down as scenarios and work.
+9. **Receipts** (business logic), in case of a tax audit. *Done when* a row can hold a link to its scanned receipt in Drive, and the app opens it.
+10. **More security scanning** (automation). *Done when* CodeQL runs on pull requests and an OpenSSF Scorecard is published. Dependabot alerts stay off: the `security-audit` workflow runs npm audit twice a day.
+11. **README badges and screenshots** (project), for the portfolio, with demo data only.
+12. **SECURITY.md and CONTRIBUTING.md** (project): how to report a vulnerability and how to contribute.
+13. **A nightly live smoke test with a dedicated test Google account** (automation). Weigh it against the credentials it needs in GitHub, and its false alarms.
+
+Decided against, so nobody proposes them again: deploying the Apps Script from CI (it needs the owner's credentials in GitHub, see [ADR-0001](docs/adr/0001-public-repository-data-only-in-google-sheets.md)), issue and pull request templates with a CODEOWNERS file (one contributor), and a dev container (Chrome, the Android SDK and the phone would need extra setup; the session-start hook covers the Node.js version).

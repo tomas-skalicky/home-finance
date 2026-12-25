@@ -13,15 +13,10 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | # | Proposal | Area | Size |
 |---|---|---|---|
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
-| 15 | [Refresh TODOs.md](#15-refresh-todosmd) | TODOs | S |
 
 **Sizes** are estimates: **S** is up to about 5 files, **M** about 5–15, **L** more.
 
-**Recommended order:** 15, then the rest of 13.
-
 **In the tables** of options, "recommended" is what is proposed.
-
-**What was checked:** The Android build and a real spreadsheet were not tested. The other proposals come from reading the code and the configuration.
 
 ## Code quality and DX
 
@@ -40,24 +35,3 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Only when a feature touches the code | No separate work | No conflicts, no extra review | The duplicates stay until then, and fixes have to be made twice | After slice 1 |
 | One large refactoring | Everything at once | Done in one go | Hard to review; conflicts with every open branch; the highest risk | Rejected |
 | A lint limit on file length | ESLint `max-lines` as a warning | Stops further growth | Fixes nothing; splitting only to satisfy a number | Possible addition |
-
-## TODOs
-
-### 15. Refresh TODOs.md
-
-- **Reasons:** [TODOs.md](TODOs.md) was last checked on 2026-12-07 and cites deleted ADRs. Document numbering is partly built through templates.
-- **Surface (S):** `TODOs.md` and the status in the README.
-  - Keep the bank import (1) first, starting with CSV.
-  - Move 7, 8 and 9 up, and combine 5 with 11.
-  - Drop 15 (credentials in GitHub), 16 and 17.
-- **Benefits:** a list that can be trusted.
-- **Costs:** it goes stale again without upkeep.
-
-**Solution:** One pull request updates `TODOs.md` against `main`: new check date, no references to deleted ADRs, the order and removals listed above, and the document numbering narrowed to what is missing. Each remaining item says what "done" means in one sentence. The README status names document numbers from templates as built.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Refresh the file | Edit `TODOs.md` and the README | Simple; the list stays next to the code and is readable for AI sessions | Goes stale again without upkeep | **Recommended** |
-| GitHub issues | One issue per item, the file only links to them | Closed by pull requests; discussion and labels | Public; a session needs `gh` to read them | If the list grows or others contribute |
-| An external board | For example Trello | Comfortable on a phone | Away from the code; pull requests do not close anything | Rejected |
-| Keep it as it is | No change | No work | Wrong references and finished items mislead | Rejected |

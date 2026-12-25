@@ -2,7 +2,7 @@
 
 An Android and web app for keeping tax records of rented properties (Czech, later Slovak) **alongside Google Sheets**. The sheets stay the only data store: the app reads and writes them directly and keeps no copy of any record.
 
-> **Status:** early. The app (web on GitHub Pages, and a debug APK for Android) signs in to Google, selects or creates a demo spreadsheet, lists "Příjmy a výdaje" and "Pohledávky a závazky", adds rows with the same dependent dropdowns as the Apps Script, proposes alerts for recurring receivables, and sums each year per property with the comparison of actual expenses and the 30 % flat rate. Apps Script checks them daily and e-mails overdue payments, with a draft reminder to the tenant. UI in Czech and Slovak. Cross-checks with the personal accounting workbook and document numbering are not built yet.
+> **Status:** early. The app (web on GitHub Pages, and a debug APK for Android) signs in to Google and selects or creates a demo spreadsheet. "Přehled" shows what needs attention. It lists, adds, edits and deletes records with the same dependent dropdowns as the Apps Script, records recurring items from templates with their document numbers, takes payments, also in parts, manages the alerts for overdue receivables, and sums each year per property with the comparison of actual expenses and the 30 % flat rate. Apps Script records fixed amounts daily and e-mails overdue payments, with a draft reminder to the tenant. UI in Czech and Slovak. Not built yet: the bank import, document numbers for rows without a template, and cross-checks with the personal accounting workbook ([TODOs](TODOs.md)).
 
 Documentation: **[docs/](docs/README.md)** (architecture, business logic, test matrix, manual testing, workflows).
 

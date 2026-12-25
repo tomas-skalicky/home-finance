@@ -657,7 +657,7 @@ export function fillPlaceholders(text: string, dueDate: IsoDate, dueIn: DueIn = 
   return text.replace(YEAR, String(Math.floor(index / 12))).replace(MONTH, String((index % 12) + 1).padStart(2, "0"));
 }
 
-// A document number from a pattern such as "CIO-SPR-YYYY-NNN": YYYY (or the older RRRR) is the year
+// A document number from a pattern such as "ABC-SPR-YYYY-NNN": YYYY (or the older RRRR) is the year
 // of `entryDate`, the date the row arose, because a series is numbered by the year a document is made,
 // not the year it is paid. The N's are the highest number used with the same rest plus one.
 export function nextDocumentNumber(pattern: string, used: readonly string[], entryDate: IsoDate): string {
@@ -949,7 +949,7 @@ export function templateFromItem(
   const amounts = recent.map((i) => i.amount);
   const fixedAmount = item.amount !== null && amounts.length >= 3 && amounts.every((a) => a === item.amount);
   const chosen = period ?? "monthly";
-  // "CIO-SPR-2026-004" repeats as "CIO-SPR-YYYY-NNN"; only a placeholder external number repeats.
+  // "ABC-SPR-2026-004" repeats as "ABC-SPR-YYYY-NNN"; only a placeholder external number repeats.
   const numbered = /^(.*-)\d{4}-(\d+)$/.exec(item.documentNumber ?? "");
   const note = templateNoteFromItem(item.note ?? "", dueDate);
   return {

@@ -14,11 +14,10 @@ Only open proposals are listed: a pull request that implements one removes it fr
 |---|---|---|---|
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
 | 15 | [Refresh TODOs.md](#15-refresh-todosmd) | TODOs | S |
-| 16 | [Small fixes](#16-small-fixes) | Housekeeping | S |
 
 **Sizes** are estimates: **S** is up to about 5 files, **M** about 5–15, **L** more.
 
-**Recommended order:** 16, then 15 and the rest of 13.
+**Recommended order:** 15, then the rest of 13.
 
 **In the tables** of options, "recommended" is what is proposed.
 
@@ -42,7 +41,7 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | One large refactoring | Everything at once | Done in one go | Hard to review; conflicts with every open branch; the highest risk | Rejected |
 | A lint limit on file length | ESLint `max-lines` as a warning | Stops further growth | Fixes nothing; splitting only to satisfy a number | Possible addition |
 
-## TODOs and small fixes
+## TODOs
 
 ### 15. Refresh TODOs.md
 
@@ -62,22 +61,3 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | GitHub issues | One issue per item, the file only links to them | Closed by pull requests; discussion and labels | Public; a session needs `gh` to read them | If the list grows or others contribute |
 | An external board | For example Trello | Comfortable on a phone | Away from the code; pull requests do not close anything | Rejected |
 | Keep it as it is | No change | No work | Wrong references and finished items mislead | Rejected |
-
-### 16. Small fixes
-
-- **Reasons and surface (S):**
-  - **Document number example:** the UI hint, a test and two code comments use another prefix than the made-up `ABC-SPR-…` of the docs. Use the made-up one everywhere.
-  - **Android backup:** `allowBackup="true"` may copy saved filters, including names, to Google's backup. Turn it off.
-  - **Old worktrees** (local only): five take 1.5 GB and their commits are all in `main`. Two have an uncommitted generated file, so check those before deleting.
-  - **Local `main`** was two dependency pull requests behind GitHub.
-- **Benefits:** better privacy and less clutter.
-- **Costs:** little effort.
-
-**Solution:** One small pull request replaces the example prefix with `ABC-SPR-…` in both language files, the test and the two comments, and sets `android:allowBackup="false"`. The two local points need no pull request: look at the uncommitted generated file in the two worktrees, then remove all five with `git worktree remove`.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| One pull request for both changes in the repository | Text, test, comments and the Android manifest | Done at once, quick to review | Two unrelated topics in one pull request | **Recommended** |
-| Fix each one when that area is next touched | No separate work | No extra review | Easily forgotten; the backup setting affects privacy | Rejected |
-| Backup rules instead of no backup | An XML file excludes only the web view's data | Other app data would still be backed up | The app has no other data worth a backup | Rejected |
-| Keep the old worktrees | No change | Nothing can be lost | 1.5 GB, and searches find old copies of the code | Rejected |

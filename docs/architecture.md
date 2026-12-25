@@ -126,7 +126,7 @@ Every sheet of the spreadsheet can be read, added to, edited and deleted from in
 | Access token | App memory only | About 1 hour; no refresh token ([ADR-0003](adr/0003-github-pages-and-google-sign-in-without-server.md)) |
 | Values typed into an open form | App memory only | Kept when the sign-in expires ([SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in)) |
 | Selected spreadsheet (ID, name), language | The device's local storage | |
-| List filters, per spreadsheet and list | The device's local storage | May hold a value of a record that the owner typed or chose (e.g. a counterparty), never a row: the one exception to "no browser storage of records" of [ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md). Not shared between devices ([SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns)) |
+| List filters, per spreadsheet and list | The device's local storage | May hold a value of a record that the owner typed or chose (e.g. a counterparty), never a row: the one exception to "no browser storage of records" of [ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md). Not shared between devices, nor in Android's backup (`allowBackup` is off) ([SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns)) |
 | Telegram bot token and chat ID | Apps Script Script Properties | Never in the repository ([push notifications](push-notifications.md#why-telegram)) |
 | Client ID, API key, project number | Build-time variables | Public by design ([Google credentials](google-credentials.md)) |
 

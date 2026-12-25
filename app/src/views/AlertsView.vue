@@ -11,8 +11,6 @@ import {
   type AlertDefinition,
   type AlertProposal,
   type ExtraColumns,
-  PERIODS,
-  type Period,
   RECEIVABLES_PAYABLES,
   type SavedTemplate,
   alertDefinitionOf,
@@ -24,7 +22,6 @@ import {
   detectExtraColumns,
   formatAmountCs,
   isAlertable,
-  parseDefinitionInput,
   proposeTemplateAlerts,
   readItems,
   toIso,
@@ -48,14 +45,14 @@ import {
   saveAlert,
   setAlertFlag,
 } from "../alerts/alertsData";
-import { definitionErrorText } from "../alerts/definitionErrors";
 import AlertForm from "../components/AlertForm.vue";
+import AlertProposals from "../components/AlertProposals.vue";
 import ConfirmDialog from "../components/ConfirmDialog.vue";
 import Pager from "../components/Pager.vue";
 import RowMenu from "../components/RowMenu.vue";
 import SessionError from "../components/SessionError.vue";
 import SignInFirst from "../components/SignInFirst.vue";
-import { LOCALE_TAGS, currentLocale } from "../i18n";
+import { LOCALE_TAGS, currentLocale, formatDate } from "../i18n";
 import { usePagination } from "../pagination";
 import { loadProperties, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
 import { useReloadAfterSignIn, useSession } from "../session";
@@ -144,12 +141,12 @@ function remove(template: SavedTemplate) {
 }
 
 // Dismisses a proposal: stored in "Upozornění" as rejected, so it is not proposed again (SCN-ALERT-REJECT).
-function reject(item: Editable) {
+function reject(proposal: AlertProposal) {
   const id = spreadsheet.value!.id;
   const header = saved.value.exists ? saved.value.header : null;
-  const { counterparty: tenant } = item.proposal;
-  const type = itemLabel(item.proposal);
-  manage(() => rejectProposal(withToken, id, header, item.proposal), t("alerts.rejected", { tenant, type }), rejectStatus);
+  const { counterparty: tenant } = proposal;
+  const type = itemLabel(proposal);
+  manage(() => rejectProposal(withToken, id, header, proposal), t("alerts.rejected", { tenant, type }), rejectStatus);
 }
 
 // Deletes the rejected row, so the item is proposed again.
@@ -207,21 +204,7 @@ function onFormSave(definition: AlertDefinition) {
 }
 const problem = ref<string | null>(null);
 const savedCount = ref<number | null>(null);
-
-// Editable proposals; numbers are edited as text and checked on save.
-type Editable = {
-  selected: boolean;
-  proposal: AlertProposal;
-  tenantEmail: string;
-  amount: string;
-  period: Period;
-  dueDay: string;
-  dueMonth: string;
-  graceDays: string;
-  note: string;
-  errors: Record<string, string>;
-};
-const editable = ref<Editable[]>([]);
+const proposals = ref<AlertProposal[]>([]);
 
 const today = (() => {
   const now = new Date();
@@ -233,11 +216,6 @@ const receivables = computed(() => {
   return receivablesFrom(sheet.value, extra);
 });
 
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y!, m! - 1, d).toLocaleDateString(LOCALE_TAGS[currentLocale()]);
-}
-
 function formatAmount(amount: number | null): string {
   return amount === null ? "–" : amount.toLocaleString(LOCALE_TAGS[currentLocale()], { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -248,27 +226,16 @@ function formatAmount(amount: number | null): string {
 function rebuildProposals() {
   const result = receivables.value;
   if (!result?.ok) {
-    editable.value = [];
+    proposals.value = [];
     return;
   }
-  editable.value = proposeTemplateAlerts({
+  proposals.value = proposeTemplateAlerts({
     rows: result.rows,
     templates: templates.value.templates,
     legacy: saved.value.definitions,
     rejected: saved.value.rejected,
     defaultSubtype: receivableTypes.value[0] ?? "Nájemné",
-  }).map((proposal) => ({
-    selected: proposal.confidence === "high",
-    proposal,
-    tenantEmail: proposal.tenantEmail,
-    amount: proposal.amount === null ? "" : String(proposal.amount),
-    period: proposal.period,
-    dueDay: String(proposal.dueDay),
-    dueMonth: proposal.dueMonth === null ? "" : String(proposal.dueMonth),
-    graceDays: String(proposal.graceDays),
-    note: proposal.note,
-    errors: {},
-  }));
+  });
 }
 
 const stale = useReloadAfterSignIn(load);
@@ -311,25 +278,6 @@ function load() {
 watch(spreadsheetVersion, () => void load(), { immediate: true });
 watch(() => [extra.dueDate, extra.amount, extra.paid], rebuildProposals);
 
-function toDefinition(item: Editable): AlertDefinition | null {
-  const result = parseDefinitionInput({
-    active: true,
-    counterparty: item.proposal.counterparty,
-    tenantEmail: item.tenantEmail,
-    itemSubtype: item.proposal.itemSubtype,
-    property: item.proposal.property,
-    amount: item.amount,
-    period: item.period,
-    dueDay: item.dueDay,
-    dueMonth: item.dueMonth,
-    graceDays: item.graceDays,
-    lastAlertedPeriod: item.proposal.lastAlertedPeriod,
-    note: item.note,
-  });
-  item.errors = result.ok ? {} : Object.fromEntries(Object.entries(result.errors).map(([field, error]) => [field, definitionErrorText(t, error)]));
-  return result.ok ? result.definition : null;
-}
-
 // Adds the columns an older "Upozornění" sheet lacks (e.g. "E-mail dlužníka"), so its
 // rejected proposals and definitions can be read.
 function fixHeaders() {
@@ -345,21 +293,17 @@ function fixHeaders() {
 
 // The templates sheet must have its required columns before an alert can be written into it.
 const templatesBroken = computed(() => templates.value.missingHeaders.length > 0);
-const selectedCount = computed(() => editable.value.filter((e) => e.selected).length);
 
 // "Uložit vybrané": flags each chosen item's template, or creates one. Stops at a template whose row
 // changed meanwhile: those before it stay saved, so the message says how many.
-function save() {
+function save(definitions: AlertDefinition[]) {
   if (!spreadsheet.value) return;
-  const chosen = editable.value.filter((e) => e.selected);
-  const definitions = chosen.map(toDefinition);
-  if (definitions.some((d) => d === null)) return;
   const id = spreadsheet.value.id;
   const context = newTemplateContext();
   void run(async () => {
     let state = templates.value;
     let count = 0;
-    for (const definition of definitions as AlertDefinition[]) {
+    for (const definition of definitions) {
       try {
         const header = await saveAlert(withToken, id, state, definition, context);
         state = { ...state, header };
@@ -407,19 +351,6 @@ function migrate() {
       return t("alerts.migratedFlagged", params);
     });
   });
-}
-
-function evidenceText(proposal: AlertProposal): string {
-  if (proposal.occurrences === 0 || !proposal.firstDueDate || !proposal.lastDueDate) {
-    return proposal.templateRowNumber === null ? t("alerts.evidenceNone") : t("alerts.evidenceTemplate");
-  }
-  const params = {
-    count: proposal.occurrences,
-    first: formatDate(proposal.firstDueDate),
-    last: formatDate(proposal.lastDueDate),
-    unpaid: proposal.unpaidCount,
-  };
-  return proposal.confidence === "low" ? t("alerts.evidenceFew", params) : t("alerts.evidence", params);
 }
 
 // What the daily job would do today; the kind colours the card's status line.
@@ -558,82 +489,15 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
         <Pager v-if="savedList.length > 0" :pagination="savedPages" :label="t('list.pager')" />
       </section>
 
-      <section aria-labelledby="alert-proposals">
-        <h3 id="alert-proposals">{{ t("alerts.proposals") }}</h3>
-        <p v-if="editable.length === 0" class="hint">{{ t("alerts.noProposals") }}</p>
-        <form v-else novalidate @submit.prevent="save">
-          <div v-for="(item, i) in editable" :key="i" class="add-row">
-            <div class="proposal-head">
-              <label class="choice">
-                <input v-model="item.selected" type="checkbox" />
-                <span
-                  ><strong>{{ item.proposal.counterparty }}</strong> · {{ itemLabel(item.proposal) }}</span
-                >
-                <span v-if="item.proposal.templateRowNumber !== null" class="badge ok">{{ t("alerts.fromTemplate") }}</span>
-                <span v-else class="badge" :class="item.proposal.confidence === 'high' ? 'ok' : 'missing'">{{
-                  t(`alerts.confidence.${item.proposal.confidence}`)
-                }}</span>
-              </label>
-              <RowMenu :label="t('alerts.proposalMenu', { tenant: item.proposal.counterparty, type: itemLabel(item.proposal) })" :disabled="busy">
-                <button type="button" role="menuitem" @click="openAdd({ ...item.proposal, tenantEmail: item.tenantEmail, note: item.note })">
-                  {{ t("alerts.openInForm") }}
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  :disabled="saved.missingHeaders.length > 0"
-                  :aria-label="t('alerts.rejectLabel', { tenant: item.proposal.counterparty, type: itemLabel(item.proposal) })"
-                  @click="reject(item)"
-                >
-                  {{ t("alerts.reject") }}
-                </button>
-              </RowMenu>
-            </div>
-            <p class="hint">{{ evidenceText(item.proposal) }}</p>
-            <div class="fields">
-              <label>
-                <span>{{ t("alerts.form.tenantEmail") }}</span>
-                <input v-model="item.tenantEmail" type="email" autocomplete="off" :aria-invalid="item.errors.tenantEmail ? 'true' : undefined" />
-                <small v-if="item.errors.tenantEmail" class="error">{{ item.errors.tenantEmail }}</small>
-              </label>
-              <label>
-                <span>{{ t("alerts.field.amount") }}</span>
-                <input v-model="item.amount" type="text" inputmode="decimal" :aria-invalid="item.errors.amount ? 'true' : undefined" />
-                <small v-if="item.errors.amount" class="error">{{ item.errors.amount }}</small>
-              </label>
-              <label>
-                <span>{{ t("alerts.field.period") }}</span>
-                <select v-model="item.period">
-                  <option v-for="(_, period) in PERIODS" :key="period" :value="period">{{ t(`alerts.period.${period}`) }}</option>
-                </select>
-              </label>
-              <label>
-                <span>{{ t("alerts.field.dueDay") }}</span>
-                <input v-model="item.dueDay" type="text" inputmode="numeric" :aria-invalid="item.errors.dueDay ? 'true' : undefined" />
-                <small v-if="item.errors.dueDay" class="error">{{ item.errors.dueDay }}</small>
-              </label>
-              <label v-if="item.period !== 'monthly'">
-                <span>{{ t("alerts.field.dueMonth") }}</span>
-                <input v-model="item.dueMonth" type="text" inputmode="numeric" :aria-invalid="item.errors.dueMonth ? 'true' : undefined" />
-                <small v-if="item.errors.dueMonth" class="error">{{ item.errors.dueMonth }}</small>
-              </label>
-              <label>
-                <span>{{ t("alerts.field.graceDays") }}</span>
-                <input v-model="item.graceDays" type="text" inputmode="numeric" :aria-invalid="item.errors.graceDays ? 'true' : undefined" />
-                <small v-if="item.errors.graceDays" class="error">{{ item.errors.graceDays }}</small>
-              </label>
-              <label>
-                <span>{{ t("alerts.field.note") }}</span>
-                <input v-model="item.note" type="text" />
-              </label>
-            </div>
-          </div>
-          <p class="actions sticky-actions">
-            <button type="submit" :disabled="busy || selectedCount === 0 || templatesBroken">{{ t("alerts.save", { n: selectedCount }) }}</button>
-          </p>
-        </form>
-        <p v-if="savedCount !== null" class="ok" role="status">{{ t("alerts.saved", { n: savedCount }) }}</p>
-      </section>
+      <AlertProposals
+        :proposals="proposals"
+        :saved-count="savedCount"
+        :can-save="!templatesBroken"
+        :can-reject="saved.missingHeaders.length === 0"
+        @save="save"
+        @open="openAdd"
+        @reject="reject"
+      />
 
       <section aria-labelledby="alert-rejected">
         <h3 id="alert-rejected">{{ t("alerts.rejectedTitle") }}</h3>

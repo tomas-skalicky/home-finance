@@ -50,3 +50,9 @@ export function setLocale(locale: Locale): void {
     // Not saved; the choice still applies for this visit.
   }
 }
+
+// A date as the chosen language shows it.
+export function formatDate(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y!, m! - 1, d).toLocaleDateString(LOCALE_TAGS[currentLocale()]);
+}

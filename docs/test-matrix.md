@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 40
+    "Two or more layers" : 41
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -14,13 +14,14 @@ pie showData title Scenarios by automated test layers
 
 | Scenario | Unit | Apps Script | End-to-end | Manual |
 |---|---|---|---|---|
-| [SCN-SIGNIN-WEB](business-logic.md#scn-signin-web-sign-in-on-the-web): Sign in on the web | — | — | ✅ 3 | ✅ |
+| [SCN-SIGNIN-WEB](business-logic.md#scn-signin-web-sign-in-on-the-web): Sign in on the web | — | — | ✅ 4 | ✅ |
 | [SCN-SIGNIN-ANDROID](business-logic.md#scn-signin-android-sign-in-in-the-android-app): Sign in in the Android app | — | — | — | ✅ |
 | [SCN-PICK-WEB](business-logic.md#scn-pick-web-choose-a-spreadsheet-on-the-web): Choose a spreadsheet on the web | — | — | ✅ 2 | ✅ |
 | [SCN-PICK-ANDROID](business-logic.md#scn-pick-android-choose-a-spreadsheet-on-android): Choose a spreadsheet on Android | — | — | ✅ 2 | ✅ |
 | [SCN-DEMO](business-logic.md#scn-demo-create-the-demo-spreadsheet): Create the demo spreadsheet | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-LANGUAGE](business-logic.md#scn-language-switch-language): Switch language | ✅ 1 | — | ✅ 1 | ✅ |
 | [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | ✅ 1 | — | ✅ 6 | ✅ |
+| [SCN-OVERVIEW](business-logic.md#scn-overview-what-needs-attention): What needs attention | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
 | [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 3 | — |
@@ -72,6 +73,7 @@ Counts are the annotated `describe`/`it`/`test` blocks; a `describe` usually hol
 
 ### SCN-SIGNIN-WEB: Sign in on the web
 
+- End-to-end: [goes on to the overview after signing in when the app was opened without a page](../e2e/overview.spec.ts#L59) (`e2e/overview.spec.ts`)
 - End-to-end: [starts on Settings and asks to sign in before showing data](../e2e/settings.spec.ts#L4) (`e2e/settings.spec.ts`)
 - End-to-end: [signs in and picks a spreadsheet with the token, API key and project number](../e2e/settings.spec.ts#L12) (`e2e/settings.spec.ts`)
 - End-to-end: [reports a closed sign-in window](../e2e/settings.spec.ts#L30) (`e2e/settings.spec.ts`)
@@ -110,6 +112,14 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [shows an expired sign-in in the dialog, and deletes after signing in there](../e2e/confirmDialogs.spec.ts#L29) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L82) (`e2e/lists.spec.ts`)
 - End-to-end: [loads the list after signing in again on the same page](../e2e/lists.spec.ts#L93) (`e2e/lists.spec.ts`)
+
+### SCN-OVERVIEW: What needs attention
+
+- Unit: [openReceivables](../packages/rules/src/overview.test.ts#L40) (`packages/rules/src/overview.test.ts`)
+- Unit: [templatesToRecord](../packages/rules/src/overview.test.ts#L71) (`packages/rules/src/overview.test.ts`)
+- End-to-end: [shows receivables to be paid, items to record and faulty rows, with links to their pages](../e2e/overview.spec.ts#L8) (`e2e/overview.spec.ts`)
+- End-to-end: [says when nothing needs attention, and works without templates](../e2e/overview.spec.ts#L50) (`e2e/overview.spec.ts`)
+- End-to-end: [goes on to the overview after signing in when the app was opened without a page](../e2e/overview.spec.ts#L59) (`e2e/overview.spec.ts`)
 
 ### SCN-LIST: Browse and search a sheet
 

@@ -10,6 +10,7 @@ import { startSession, useSession } from "./session";
 import AlertsView from "./views/AlertsView.vue";
 import ListsView from "./views/ListsView.vue";
 import OtherSheetsView from "./views/OtherSheetsView.vue";
+import OverviewView from "./views/OverviewView.vue";
 import SettingsView from "./views/SettingsView.vue";
 import SheetListView from "./views/SheetListView.vue";
 import TaxOverviewView from "./views/TaxOverviewView.vue";
@@ -24,9 +25,20 @@ const native = Capacitor.isNativePlatform();
 const redirect = native ? null : takeRedirectResult();
 const pickForApp = !native && (redirect !== null || new URLSearchParams(location.search).has(PICK_FOR_APP_PARAM));
 
-const VIEWS = ["prijmy-vydaje", "pohledavky-zavazky", "opakovane-polozky", "upozorneni", "danovy-prehled", "seznamy", "dalsi-listy", "nastaveni"] as const;
+const VIEWS = [
+  "prehled",
+  "prijmy-vydaje",
+  "pohledavky-zavazky",
+  "opakovane-polozky",
+  "upozorneni",
+  "danovy-prehled",
+  "seznamy",
+  "dalsi-listy",
+  "nastaveni",
+] as const;
 type View = (typeof VIEWS)[number];
 const NAV_KEYS: Record<View, string> = {
+  prehled: "nav.overview",
   "prijmy-vydaje": "nav.incomeExpenses",
   "pohledavky-zavazky": "nav.receivablesPayables",
   "opakovane-polozky": "nav.templates",
@@ -39,6 +51,7 @@ const NAV_KEYS: Record<View, string> = {
 
 // Icons of the navigation (24×24 outline paths, drawn with the text colour).
 const NAV_ICONS: Record<View, string> = {
+  prehled: "M3 11l9-8 9 8M5 9.5V20h5v-6h4v6h5V9.5",
   "prijmy-vydaje": "M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4",
   "pohledavky-zavazky": "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8zM14 3v5h5M9 13h6M9 17h4",
   "opakovane-polozky": "M17 2l4 4-4 4M3 11V9a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v2a4 4 0 0 1-4 4H3",
@@ -54,10 +67,15 @@ function viewFromHash(): View | null {
   const name = location.hash.replace(/^#\/?/, "");
   return VIEWS.includes(name as View) ? (name as View) : null;
 }
-// Without a view in the URL: the lists once there is something to show, otherwise settings.
-const defaultView = (): View => (ready.value ? "prijmy-vydaje" : "nastaveni");
+// Without a view in the URL: the overview once there is something to show, otherwise settings.
+const defaultView = (): View => (ready.value ? "prehled" : "nastaveni");
 const view = ref<View>(viewFromHash() ?? defaultView());
 const onHashChange = () => (view.value = viewFromHash() ?? defaultView());
+// Opened without a view in the URL (also the Android app), the app starts on settings, as signing in
+// always takes a click, and goes on to the overview after it.
+watch(ready, (now) => {
+  if (now && viewFromHash() === null) location.hash = "#/prehled";
+});
 const title = computed(() => t(NAV_KEYS[view.value]));
 watchEffect(() => (document.title = pickForApp ? t("app.title") : `${title.value} – ${t("app.title")}`));
 
@@ -95,6 +113,7 @@ onUnmounted(() => window.removeEventListener("hashchange", onHashChange));
     </nav>
     <main>
       <SettingsView v-if="view === 'nastaveni'" />
+      <OverviewView v-else-if="view === 'prehled'" :title="title" />
       <SheetListView v-else-if="view === 'prijmy-vydaje'" :title="title" sheet="incomeExpenses" />
       <SheetListView v-else-if="view === 'pohledavky-zavazky'" :title="title" sheet="receivablesPayables" />
       <TemplatesView v-else-if="view === 'opakovane-polozky'" :title="title" />

@@ -17,7 +17,6 @@ import {
   type Template,
   TEMPLATES,
   type RowIssue,
-  type RowValidation,
   columnNumberToLetter,
   sheetDate,
   detectExtraColumns,
@@ -25,7 +24,6 @@ import {
   detectPaymentDateColumn,
   findColumns,
   guessPaymentMapping,
-  namedRangesFor,
   normalizeHeader,
   parseDate,
   paidRowCells,
@@ -42,7 +40,6 @@ import {
   itemLabel,
   propertiesOf,
   templateOf,
-  validateRows,
 } from "@home-finance/rules";
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -55,19 +52,9 @@ import SelectionBar from "../components/SelectionBar.vue";
 import RowForm, { type EditTarget, type Prefill, type RepeatSource } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
 import TemplateForm from "../components/TemplateForm.vue";
-import {
-  SheetsApiError,
-  a1Range,
-  deleteRow,
-  deleteRows,
-  getRangeLists,
-  getRowFormulas,
-  getSheetInfo,
-  getValues,
-  updateCells,
-  validationSource,
-} from "../google/sheets";
-import { approveDueException, loadDueExceptions } from "../dueExceptions";
+import { SheetsApiError, a1Range, deleteRow, deleteRows, getRowFormulas, getSheetInfo, getValues, updateCells } from "../google/sheets";
+import { approveDueException } from "../dueExceptions";
+import { checkRows } from "../rowValidation";
 import { usePagination } from "../pagination";
 import { useSelection } from "../selection";
 import { knownProperties, loadProperties, propertyColumnByValues, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
@@ -270,15 +257,8 @@ function load() {
       return;
     }
     // Check every row against the lists its dropdowns use.
-    const rootIndex = lookup.columns[DEPENDENT_SHEETS[sheet].rootKey]!.index;
-    const source = validationSource(info.validations[rootIndex] ?? null);
-    const rangeNames = namedRangesFor(sheet);
-    const lists = await withToken((accessToken) => getRangeLists(accessToken, id, [...rangeNames, ...(source?.kind === "range" ? [source.range] : [])]));
-    const listMap = new Map(rangeNames.map((name, i) => [name, lists[i] ?? []]));
-    const rootValues = source?.kind === "list" ? source.values : source?.kind === "range" ? (lists[rangeNames.length] ?? null) : null;
-    const exceptions = sheet === "receivablesPayables" ? await loadDueExceptions(withToken, id) : [];
-    const result = validateRows(sheet, headerRow, dataRows, listMap, rootValues, headerRowNumber + 1, exceptions);
-    validation.value = new Map(result.ok ? result.rows.map((r: RowValidation) => [r.rowNumber, r.issues]) : []);
+    const checked = await checkRows(withToken, id, sheet, headerRow, dataRows, info);
+    validation.value = new Map(checked.map((r) => [r.rowNumber, r.issues]));
     stale.value = !ready.value;
   });
 }

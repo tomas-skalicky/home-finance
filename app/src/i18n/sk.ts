@@ -8,6 +8,7 @@ const sk: typeof cs = {
   },
   nav: {
     label: "Hlavná navigácia",
+    overview: "Prehľad",
     incomeExpenses: "Príjmy a výdavky",
     receivablesPayables: "Pohľadávky a záväzky",
     templates: "Opakované položky",
@@ -27,6 +28,18 @@ const sk: typeof cs = {
   errors: {
     sessionExpired: "Platnosť prihlásenia vypršala. Prihláste sa znova.",
     needSpreadsheet: "Najprv sa v Nastaveniach prihláste a vyberte tabuľku.",
+  },
+  overview: {
+    receivables: "Pohľadávky čakajúce na úhradu",
+    noReceivables: "Žiadna pohľadávka nie je po splatnosti ani uhradená len sčasti.",
+    due: "splatnosť {date}",
+    daysOverdue: "dnes splatné | {n} deň po splatnosti | {n} dni po splatnosti | {n} dní po splatnosti",
+    partlyPaid: "uhradené len sčasti",
+    notRecorded: "za {period} nie je zapísaná",
+    toRecord: "Na zapísanie",
+    nothingToRecord: "Žiadna opakovaná položka teraz nečaká na zapísanie.",
+    more: "Nič ďalšie. | A ešte {n} ďalšia. | A ešte {n} ďalšie. | A ešte {n} ďalších.",
+    open: "Otvoriť „{sheet}“",
   },
   google: {
     title: "Nastavenia Google",

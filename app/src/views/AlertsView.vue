@@ -345,7 +345,8 @@ function fixHeaders() {
 const templatesBroken = computed(() => templates.value.missingHeaders.length > 0);
 const selectedCount = computed(() => editable.value.filter((e) => e.selected).length);
 
-// "Uložit vybrané": flags each chosen item's template, or creates one.
+// "Uložit vybrané": flags each chosen item's template, or creates one. Stops at a template whose row
+// changed meanwhile: those before it stay saved, so the message says how many.
 function save() {
   if (!spreadsheet.value) return;
   const chosen = editable.value.filter((e) => e.selected);
@@ -355,13 +356,22 @@ function save() {
   const context = newTemplateContext();
   void run(async () => {
     let state = templates.value;
+    let count = 0;
     for (const definition of definitions as AlertDefinition[]) {
-      const header = await saveAlert(withToken, id, state, definition, context);
-      state = { ...state, header };
+      try {
+        const header = await saveAlert(withToken, id, state, definition, context);
+        state = { ...state, header };
+      } catch (e) {
+        if (!(e instanceof TemplateMovedError)) throw e;
+        // The message comes after loading, which clears the previous one.
+        await load();
+        problem.value = t("alerts.saveMoved", { tenant: definition.counterparty, n: count, total: definitions.length });
+        return;
+      }
+      count++;
       // Saving the rest again would add this one twice: after a new sign-in the page is read again.
       stale.value = true;
     }
-    const count = definitions.length;
     await load();
     savedCount.value = count;
   });

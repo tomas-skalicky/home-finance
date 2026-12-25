@@ -16,7 +16,6 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 | 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
 | 5 | [Edit forms and delete confirmations open off screen](#5-edit-forms-and-delete-confirmations-open-off-screen) | Bug, UX | S–M |
 | 6 | ["Pracuji…" disappears while a page is still loading](#6-pracuji-disappears-while-a-page-is-still-loading) | Bug, UX | S |
-| 7 | [A start page showing what needs attention](#7-a-start-page-showing-what-needs-attention) | UX | M–L |
 | 8 | [Understandable errors and automatic retry](#8-understandable-errors-and-automatic-retry) | UX | M |
 | 9 | [Enforce the key rules instead of only writing them down](#9-enforce-the-key-rules-instead-of-only-writing-them-down) | AI guardrails | S |
 | 10 | [Start sessions with the right Node.js](#10-start-sessions-with-the-right-nodejs) | AI, DX | S |
@@ -134,22 +133,6 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 | Cancel requests when leaving a page | `AbortController` per view | Saves requests, too | A write must never be cancelled half-way, so reads and writes need separate handling | Later, if loading gets slow |
 
 ## UX
-
-### 7. A start page showing what needs attention
-
-- **Reasons:** overdue rents, items to record and faulty rows are spread over 8 tabs.
-- **Surface (M–L):** one view, the navigation, both languages, a scenario and tests. Most of the rules already exist.
-- **Benefits:** one glance replaces three pages, especially on a phone.
-- **Costs:** a ninth tab and more Google requests at start.
-
-**Solution:** A page "Přehled" that becomes the default once a spreadsheet is open. It has three short lists, each linking to its page: overdue and partly paid receivables (`checkOverdue`), items to record now (`orderTemplates`), and the number of faulty rows (`validateRows`). It only reads, fresh each time, and stores nothing (ADR-0001). It starts with links and gets actions such as "Zapsat" later, if the owner misses them.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| A start page | A new view with three lists | Everything at a glance, also on a phone; the rules exist | A ninth tab; more requests at start | **Recommended** |
-| Badges on the tabs | A number next to "Upozornění", "Opakované položky" and the records | No new page; cheap | The same requests at start; a number says little, and tabs outside the view on a phone hide theirs | Second choice |
-| A summary above each list | A line at the top of the existing pages | Smallest change | The owner still has to visit every page | Rejected |
-| A daily summary by e-mail | Apps Script sends the same lists | Works without opening the app | One more e-mail a day; nothing to click in the app | Possible addition |
 
 ### 8. Understandable errors and automatic retry
 

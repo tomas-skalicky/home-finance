@@ -55,6 +55,9 @@ Each item names the scenario it checks. Expected results are in quotes as the ap
 - [ ] [SCN-LANGUAGE] Switch to "Slovenčina": navigation reads "Príjmy a výdavky"; reload: still Slovak.
 - [ ] [SCN-SESSION-EXPIRED] Wait more than an hour (or revoke access in your Google account), open a list: "Platnost přihlášení vypršela. Přihlaste se znovu." and "Přihlásit se znovu", which loads it. The same with a filled-in "Přidat řádek": "Uložit" says so, the form stays; after "Přihlásit se znovu", "Uložit" adds the row once. Check it in the Android app too.
 
+**Overview**
+- [ ] [SCN-OVERVIEW] "Přehled" on the demo: "Pohledávky čekající na úhradu" lists Nájemce A's April rent and B's "Vyúčtování" with the days past due, "Kontrola dat" says that both sheets follow the rules. Change a tax category in the sheet to a wrong one, "Načíst znovu": "1 řádek s chybou". Open the app's address without a page and sign in: it goes on to "Přehled".
+
 **Records**
 - [ ] [SCN-LIST] "Příjmy a výdaje": 6 demo rows, dates and amounts formatted in Czech. Search "nájemné": "Zobrazeno 2 z 6".
 - [ ] [SCN-PAGINATION] "Pohledávky a závazky": "12 řádků", the table shows sheet rows 9–18 and "Stránka 2 z 2 (3–12 z 12)". "‹" shows rows 7–8; "Na stránku" 20 shows all 12. Search "nájemné": the matches start again on their last page.

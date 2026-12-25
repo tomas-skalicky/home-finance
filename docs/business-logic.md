@@ -27,6 +27,7 @@ flowchart LR
         SV --> MG[Edit every field, switch off, delete]
         SV --> CK[Daily check] --> NT[E-mail or push + draft to tenant]
     end
+    access --> OV[Přehled: what needs attention]
     access --> records & recurring & tax & lists & alerts
     ST --> recurring
     records --> tax
@@ -87,6 +88,22 @@ When Google rejects the token (HTTP 401), the app says why, on whichever screen 
 After the new sign-in the app reads again only what the expired sign-in left unfinished: a list that did not load, or the choices of a dropdown. A list behind an open form is read again once the form is saved; saving an edit checks the row anyway (SCN-EDIT-ROW).
 
 The typed values are only in the page's memory, never in the browser's storage ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)), so reloading the page, opening another page of the app, or signing out drops them. Code: [`session.ts`](../app/src/session.ts), [`components/SessionError.vue`](../app/src/components/SessionError.vue).
+
+## Overview
+
+### SCN-OVERVIEW: What needs attention
+
+The page "Přehled" gathers what is otherwise spread over several pages. It only reads, fresh each time ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). Each part shows at most five entries, says how many more there are, and links to its page, where they are dealt with:
+
+| Part | What it lists | Page |
+|---|---|---|
+| "Pohledávky čekající na úhradu" | Receivables past their due date and not paid, and partly paid ones (SCN-TEMPLATE-PAID) with what remains, the oldest due date first. Also an alerted item whose receivable for the last period past its deadline is not in the sheet (SCN-OVERDUE-CHECK) | "Pohledávky a závazky" |
+| "K zapsání" | Active templates whose expected entry date has come and whose period has no row (SCN-TEMPLATE-ORDER) | "Opakované položky" |
+| "Kontrola dat" | The number of faulty rows of both record sheets, by the same check as on their pages (SCN-VALIDATE-DATA) | Both |
+
+A receivable is listed from the day after its due date, with or without an alert, without the alert's grace days, and also after the daily check has alerted it: it still waits for its payment. Liabilities are not listed. A missing sheet or column is named in its part; the other parts still work.
+
+The app opens on "Nastavení", because Google opens its sign-in window only after a click. Opened without a page in the address (also the Android app), it goes on to "Přehled" once the owner has signed in and a spreadsheet is chosen. Code: [`overview.ts`](../packages/rules/src/overview.ts), [`overviewData.ts`](../app/src/overviewData.ts), [`views/OverviewView.vue`](../app/src/views/OverviewView.vue).
 
 ## Records
 

@@ -124,6 +124,7 @@ var HomeFinanceRules = (() => {
     nextDocumentNumber: () => nextDocumentNumber,
     normalizeHeader: () => normalizeHeader,
     occurrenceAt: () => occurrenceAt,
+    openReceivables: () => openReceivables,
     orderTemplates: () => orderTemplates,
     overduePush: () => overduePush,
     ownerAlert: () => ownerAlert,
@@ -174,6 +175,7 @@ var HomeFinanceRules = (() => {
     templateTitle: () => templateTitle,
     templateToInput: () => templateToInput,
     templateToSheetRow: () => templateToSheetRow,
+    templatesToRecord: () => templatesToRecord,
     tenantDraft: () => tenantDraft,
     testEmail: () => testEmail,
     testPush: () => testPush,
@@ -1690,6 +1692,24 @@ ${escapeHtml(push.message)}`,
   }
   function testPush() {
     return { emoji: "✅", title: "Test upozornění", message: "Push upozornění z home-finance fungují.", silent: false };
+  }
+
+  // packages/rules/src/overview.ts
+  function openReceivables(rows, templates, today) {
+    const recorded = rows.flatMap((row) => {
+      const overdue = row.dueDate !== null && row.dueDate < today;
+      if (row.paid || !overdue && row.remaining === void 0) return [];
+      return [{ kind: "recorded", row, dueDate: row.dueDate, daysOverdue: overdue ? daysBetween(row.dueDate, today) : null }];
+    });
+    const missing = alertDefinitions(templates).flatMap((item) => {
+      const check = checkOverdue({ ...item, lastAlertedPeriod: "" }, rows, today);
+      if (check.status !== "overdue" || check.row !== null) return [];
+      return [{ kind: "missing", item, periodKey: check.periodKey, dueDate: check.dueDate, daysOverdue: check.daysOverdue }];
+    });
+    return [...recorded, ...missing].sort((a, b) => (a.dueDate ?? "9999").localeCompare(b.dueDate ?? "9999"));
+  }
+  function templatesToRecord(templates, items, today) {
+    return orderTemplates(templates, items, today).filter((s) => s.template.active && s.next.entryDate <= today);
   }
 
   // packages/rules/src/repeat.ts

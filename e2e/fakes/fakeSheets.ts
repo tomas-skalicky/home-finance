@@ -29,6 +29,11 @@ type CreateBody = {
   }[];
 };
 
+// A request as the app sends it; `path` after ".../v4/spreadsheets/", decoded.
+export type SheetsRequest = { method: string; path: string; body: any };
+// The request that gives cells their dropdowns, the second one of saving a row.
+export const setsDropdowns = ({ body }: SheetsRequest): boolean => (body?.requests ?? []).some((r: Record<string, unknown>) => r.setDataValidation);
+
 export type FakeSheet = { sheetId: number; title: string; cells: Map<string, Cell>; validations: Map<string, Rule> };
 export type FakeSpreadsheet = { id: string; title: string; sheets: FakeSheet[]; namedRanges: Map<string, { sheet: string } & Grid> };
 
@@ -98,8 +103,7 @@ export class FakeSheets {
   readonly spreadsheets = new Map<string, FakeSpreadsheet>();
   // Set to make every call answer 401, like an expired token.
   expired = false;
-  // Set to make the requests that set dropdowns answer 429, like an exhausted quota.
-  dropdownsFail = false;
+  private failures: { matches: (request: SheetsRequest) => boolean; status: number; left: number; failed: number }[] = [];
   private nextId = 1;
 
   // Creates a spreadsheet from a spreadsheets.create body (as the app sends it).
@@ -330,6 +334,14 @@ export class FakeSheets {
     return rule ? `${rule.condition.type} ${(rule.condition.values ?? []).map((v) => v.userEnteredValue).join(",")}` : null;
   }
 
+  // Refuses the requests that match, before anything is read or written: all of them, or the first
+  // `times`. So a save can be tested when its second or third request fails. `failed` counts them.
+  fail(matches: (request: SheetsRequest) => boolean, { status = 503, times = Infinity } = {}) {
+    const failure = { matches, status, left: times, failed: 0 };
+    this.failures.push(failure);
+    return { failed: () => failure.failed, stop: () => (failure.left = 0) };
+  }
+
   // Handles one intercepted request to sheets.googleapis.com.
   async handle(route: Route) {
     const request = route.request();
@@ -340,6 +352,12 @@ export class FakeSheets {
       const path = decodeURIComponent(url.pathname).replace(/^\/v4\/spreadsheets\/?/, "");
       const method = request.method();
       const body = request.postData() ? JSON.parse(request.postData()!) : undefined;
+      const failure = this.failures.find((f) => f.left > 0 && f.matches({ method, path, body }));
+      if (failure) {
+        failure.left--;
+        failure.failed++;
+        throw new HttpError(failure.status, "Refused by the test");
+      }
       const respond = (json: unknown) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(json) });
 
       if (method === "POST" && path === "") {
@@ -352,7 +370,6 @@ export class FakeSheets {
       if (!spreadsheet) throw new HttpError(404, "Requested entity was not found.");
 
       if (method === "POST" && action === "batchUpdate") {
-        if (this.dropdownsFail && body.requests.some((r: Record<string, unknown>) => r.setDataValidation)) throw new HttpError(429, "Quota exceeded");
         this.batchUpdate(spreadsheet, body.requests);
         return respond({ spreadsheetId, replies: [] });
       }

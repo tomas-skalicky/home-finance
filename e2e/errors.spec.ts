@@ -1,25 +1,13 @@
-import { expect, test, type Page } from "./fixtures";
-
-// Answers the given number of requests matching `matches` with an error, then lets the fake Google answer.
-async function fail(page: Page, times: number, status: number, matches: (method: string, path: string) => boolean) {
-  let failed = 0;
-  await page.context().route("https://sheets.googleapis.com/**", (route) => {
-    const request = route.request();
-    if (failed >= times || !matches(request.method(), decodeURIComponent(new URL(request.url()).pathname))) return route.fallback();
-    failed++;
-    return route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ error: { message: "Technical text" } }) });
-  });
-  return () => failed;
-}
+import { expect, test } from "./fixtures";
 
 // covers: SCN-ERRORS
-test("tries a read again, so a short outage goes unnoticed", async ({ page, app }) => {
+test("tries a read again, so a short outage goes unnoticed", async ({ page, app, sheets }) => {
   await app.ready();
-  const failed = await fail(page, 2, 503, (method, path) => method === "GET" && path.includes("'Příjmy a výdaje'!A3"));
+  const refused = sheets.fail(({ method, path }) => method === "GET" && path.includes("'Příjmy a výdaje'!A3"), { times: 2 });
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
   await expect(page.getByText("6 řádků")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(failed()).toBe(2);
+  expect(refused.failed()).toBe(2);
 });
 
 // covers: SCN-ERRORS, SCN-ADD-ROW
@@ -33,11 +21,11 @@ test("never repeats a write, and says in Czech what to do", async ({ page, app, 
   await page.getByRole("combobox", { name: "List", exact: true }).selectOption("Poznámky");
   await page.getByRole("button", { name: "Přidat řádek" }).click();
   await page.locator("form.add-row").getByLabel("Text").fill("druhá");
-  const failed = await fail(page, 99, 503, (method, path) => method === "POST" && path.endsWith(":append"));
+  const refused = sheets.fail(({ method, path }) => method === "POST" && path.endsWith(":append"));
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("není jisté, jestli se změna zapsala");
-  expect(failed()).toBe(1);
-  await expect(page.getByText("Technical text")).toBeHidden();
+  expect(refused.failed()).toBe(1);
+  await expect(page.getByText("Refused by the test")).toBeHidden();
   await page.getByText("Podrobnosti").click();
-  await expect(page.getByText("Sheets API 503: Technical text")).toBeVisible();
+  await expect(page.getByText("Sheets API 503: Refused by the test")).toBeVisible();
 });

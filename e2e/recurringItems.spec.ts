@@ -1,6 +1,7 @@
 import { TEMPLATE_HEADER_ROW } from "../packages/rules/src/templates";
 import { dateSerial } from "../app/src/demo/demoSpreadsheet";
 import { expect, test, type Page, rowAction, rowActions } from "./fixtures";
+import { setsDropdowns } from "./fakes/fakeSheets";
 
 const PROPERTY = "Týkající se těchto nemovitostí";
 const TEMPLATES_HEADER = [
@@ -549,7 +550,7 @@ test("marks the receivable as paid also when the dropdowns of the income row cou
   await open(page, app, "Pohledávky a závazky");
   await rowAction(sheetRow(page, 14), "Uhrazeno");
   await expect(field(page, "Úhrada řádku 14", "Částka")).toHaveValue("15000");
-  sheets.dropdownsFail = true;
+  sheets.fail(setsDropdowns, { status: 429 });
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByText("řádek 14 je uhrazený (03.05.2026).")).toBeVisible();
   await expect(page.getByRole("alert")).toContainText("Rozbalovací pole řádku 10 v listu „Příjmy a výdaje“ se nepodařilo nastavit.");
@@ -577,10 +578,7 @@ test("says not to enter the payment again when its receivable could not be marke
   await rowAction(sheetRow(page, 14), "Uhrazeno");
   await expect(field(page, "Úhrada řádku 14", "Částka")).toHaveValue("15000");
   // Reading the receivable's row again fails, after the income row is written.
-  await page.context().route(
-    (url) => decodeURIComponent(url.pathname).includes("!A14:ZZ14"),
-    (route) => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: { message: "Forbidden" } }) }),
-  );
+  sheets.fail(({ path }) => path.includes("!A14:ZZ14"), { status: 403 });
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Úhrada je zapsaná" })).toContainText(
     "(řádek 10), ale k řádku 14 se ji nepodařilo doplnit. Nezapisujte ji znovu, doplňte ji k řádku ručně.",

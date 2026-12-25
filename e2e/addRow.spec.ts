@@ -1,4 +1,5 @@
 import { expect, rowAction, test } from "./fixtures";
+import { setsDropdowns } from "./fakes/fakeSheets";
 
 // A form field by its exact label (option texts must not match).
 const field = (page: import("@playwright/test").Page, label: string) =>
@@ -125,7 +126,7 @@ test("counts a row as saved when only its dropdowns could not be set", async ({ 
   await field(page, "Číslo dokladu").fill("V-2026-003");
   await field(page, "Nemovitost").fill("Byt B (demo)");
   await field(page, "Částka").fill("1 200,50");
-  sheets.dropdownsFail = true;
+  const refused = sheets.fail(setsDropdowns, { status: 429 });
   await page.getByRole("button", { name: "Uložit", exact: true }).click();
 
   await expect(page.getByText("Řádek 10 byl uložen.")).toBeVisible();
@@ -138,7 +139,7 @@ test("counts a row as saved when only its dropdowns could not be set", async ({ 
   expect(sheets.row(demoId, "Příjmy a výdaje", 10)).toEqual([46096, "V-2026-003", "Výdaj", "VD", "Poplatek správci", "Byt B (demo)", 1200.5]);
 
   // Editing sets the dropdowns.
-  sheets.dropdownsFail = false;
+  refused.stop();
   await rowAction(page.getByRole("row").filter({ hasText: "V-2026-003" }), "Upravit");
   await expect(field(page, "Číslo dokladu")).toHaveValue("V-2026-003");
   await page.getByRole("button", { name: "Uložit", exact: true }).click();

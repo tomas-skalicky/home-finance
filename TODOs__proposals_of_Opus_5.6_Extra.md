@@ -13,7 +13,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | # | Proposal | Area | Size |
 |---|---|---|---|
 | 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
-| 12 | [Tests that can simulate failures](#12-tests-that-can-simulate-failures) | Code quality | M |
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
 | 14 | [Tighten CI](#14-tighten-ci) | DX, security | S |
 | 15 | [Refresh TODOs.md](#15-refresh-todosmd) | TODOs | S |
@@ -46,22 +45,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
 
 ## Code quality and DX
-
-### 12. Tests that can simulate failures
-
-- **Reasons:** the fake Google cannot make a single request fail, which is why a row written twice after a failed save went unnoticed. There are no component or accessibility tests.
-- **Surface (M):** `e2e/fakes/fakeSheets.ts` first (S), then items 8 and 9 of [TODOs.md](TODOs.md).
-- **Benefits:** catches the kind of bug found here.
-- **Costs:** two new dev dependencies and slightly longer CI.
-
-**Solution:** First, `FakeSheets` learns to fail one chosen request with a given status, so any save can be tested when its second or third request fails. [Pull request 65](https://github.com/tomas-skalicky/home-finance/pull/65) brings a small start: `dropdownsFail` refuses the requests that set dropdowns. Then axe checks each page once in the existing end-to-end tests, and component tests with `@vue/test-utils` cover `RowForm.vue`, whose logic is the most complex.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Failures in the fake, then axe, then component tests | Three small steps | The first step alone finds the kind of bug found here; each step is useful by itself | Two new dev dependencies in the end | **Recommended** |
-| Only failures in the fake | The first step | Most of the value, no dependency | Accessibility stays unchecked; form logic is tested only through the browser | Good first step |
-| Component tests first | Tests of the forms without a browser | Fast; no wait for CI | Google has to be faked a second time; does not test the real sequence of requests | Second choice |
-| A nightly test against real Google | A dedicated test account | Finds differences between the fake and Google | Credentials in GitHub; flaky; failures come late | Rejected |
 
 ### 13. Split the largest views and share helpers
 

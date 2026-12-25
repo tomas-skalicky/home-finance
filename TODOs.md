@@ -9,8 +9,8 @@ Ordered by added value, highest first. Checked against `main` on 2026-12-07 (aft
 5. **Signed APK releases built by CI from version tags** (automation), with versions and changelog generated from commit messages. Needs keystore management for signed release builds.
 6. **Receipts** (business logic): link scanned receipts in Drive to their rows, in case of a tax audit.
 7. **Instant fake-Google mode with hot reload** (`npm run dev:fake`, development speed). Today the fakes from the end-to-end tests only run as a production build: `npm run build:e2e -w app`, then `npm run preview:e2e -w app` (port 5174).
-8. **Component tests for the forms** (development speed): faster than full end-to-end tests. Vitest covers only pure modules so far (pagination, i18n, demo spreadsheet); there is no `@vue/test-utils`.
-9. **Accessibility checks (axe) in the end-to-end tests, and code coverage shown in each CI run** (automation).
+8. **Component tests for the other forms** (development speed): the row form has them (`RowForm.test.ts`, with `@vue/test-utils`); the template form and the alert form do not.
+9. **Code coverage shown in each CI run** (automation).
 10. **More security scanning** (automation): CodeQL code scanning, Dependabot alerts as a second opinion (alerts and Dependabot security updates are off; the `security-audit` workflow runs npm audit twice a day), and an OpenSSF Scorecard.
 11. **Release versioning and a changelog** (project): the app is still at 0.0.0. Goes together with item 5.
 12. **README badges and screenshots** (project), for the portfolio.

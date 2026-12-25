@@ -27,5 +27,18 @@
       "Edit(docs/test-matrix.md)"
     ],
     "ask": ["Bash(gh pr merge *)", "Bash(git config core.hooksPath *)", "Bash(git -c core.hooksPath*)"]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PROJECT_DIR}\"/scripts/session-start.sh",
+            "timeout": 20
+          }
+        ]
+      }
+    ]
   }
 }

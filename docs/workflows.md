@@ -47,6 +47,8 @@ Locally, git hooks in [`.githooks/`](../.githooks/) run before anything reaches 
 
 The rules compare the text of a command, so they prevent mistakes, not intent. The ruleset of `main` below is what holds in every case. Rules for connectors (Google Sheets, Drive, Gmail) belong into the personal `.claude/settings.local.json`, which Git ignores, because their names differ per account.
 
+**At the start of a session** a hook runs [`scripts/session-start.sh`](../scripts/session-start.sh). It puts the Node.js version of [`.nvmrc`](../.nvmrc) on the session's `PATH`, because npm refuses any other (`engine-strict`), and tells the session when that version, `node_modules`, the git hooks or `.denylist` is missing, and what to do. It installs nothing and changes nothing in the repository.
+
 ## Pull requests and `main`
 
 ```mermaid

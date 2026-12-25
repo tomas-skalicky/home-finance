@@ -13,7 +13,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | # | Proposal | Area | Size |
 |---|---|---|---|
 | 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
-| 10 | [Start sessions with the right Node.js](#10-start-sessions-with-the-right-nodejs) | AI, DX | S |
 | 11 | [Make the docs cheaper for AI to read](#11-make-the-docs-cheaper-for-ai-to-read) | AI | S |
 | 12 | [Tests that can simulate failures](#12-tests-that-can-simulate-failures) | Code quality | M |
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
@@ -48,22 +47,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
 
 ## AI guardrails
-
-### 10. Start sessions with the right Node.js
-
-- **Reasons:** the shell of the reviewing session had Node.js 22.23.3, but the repository requires 26.15.1, so `npm install` refused to run.
-- **Surface (S):** a session-start script that sets Node.js and checks the git hooks and `.denylist`.
-- **Benefits:** no failed first steps, including in new worktrees.
-- **Costs:** one more script.
-
-**Solution:** A session-start hook in `.claude/settings.json` runs a short script: it puts the Node.js version of `.nvmrc` on the `PATH`, and prints one line when that version is not installed, `core.hooksPath` is not set or `.denylist` is missing. It installs and changes nothing by itself.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Session-start hook | A script in `scripts/`, called at the start | Follows `.nvmrc`; works in every worktree; finds missing hooks, too | One more script; only for Claude Code | **Recommended** |
-| Change the default version | `nvm alias default 26.15.1` | One command, helps at once | One computer only; again wrong after the next upgrade; affects other projects | Do it now as a stopgap |
-| Accept any Node.js 26 | A range in `engines` | Fewer refusals | Does not help with 22; gives up the exact pin of the dependency policy | Rejected |
-| Dev container | The whole environment as an image | The same everywhere | Heavy for one contributor; Chrome, Android SDK and phone need extra setup | Rejected |
 
 ### 11. Make the docs cheaper for AI to read
 

@@ -1,6 +1,8 @@
 # Improvement proposals by Claude Opus 5.6
 
-A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs, tests, CI and TODOs. The findings and line numbers are those of that commit. The solutions and the tables of options were added later the same day; for proposals 1, 2, 3 and 6 they describe what was built.
+A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs, tests, CI and TODOs. The findings and line numbers are those of that commit. The solutions and the tables of options were added later the same day.
+
+Only open proposals are listed: a pull request that implements one removes it from this file. The others keep their numbers. The removed ones are in the git history of this file.
 
 ## The prompt
 
@@ -10,13 +12,7 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 
 | # | Proposal | Area | Size |
 |---|---|---|---|
-| 1 | [A partly paid item counts as fully paid](#1-a-partly-paid-item-counts-as-fully-paid) | Bug | S–M |
-| 2 | [Retrying a failed save writes the row twice](#2-retrying-a-failed-save-writes-the-row-twice) | Bug | S |
-| 3 | [An expired sign-in throws away a filled-in form](#3-an-expired-sign-in-throws-away-a-filled-in-form) | Bug, UX | M |
 | 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
-| 5 | [Edit forms and delete confirmations open off screen](#5-edit-forms-and-delete-confirmations-open-off-screen) | Bug, UX | S–M |
-| 6 | ["Pracuji…" disappears while a page is still loading](#6-pracuji-disappears-while-a-page-is-still-loading) | Bug, UX | S |
-| 7 | [A start page showing what needs attention](#7-a-start-page-showing-what-needs-attention) | UX | M–L |
 | 9 | [Enforce the key rules instead of only writing them down](#9-enforce-the-key-rules-instead-of-only-writing-them-down) | AI guardrails | S |
 | 10 | [Start sessions with the right Node.js](#10-start-sessions-with-the-right-nodejs) | AI, DX | S |
 | 11 | [Make the docs cheaper for AI to read](#11-make-the-docs-cheaper-for-ai-to-read) | AI | S |
@@ -28,62 +24,13 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 
 **Sizes** are estimates: **S** is up to about 5 files, **M** about 5–15, **L** more.
 
-**Recommended order:** 1–5 first, as small separate pull requests, then 9 and 10.
+**Recommended order:** 4 first, then 9 and 10.
 
-**Pull requests** implement 1 ([pull request 63](https://github.com/tomas-skalicky/home-finance/pull/63)), 2 ([pull request 65](https://github.com/tomas-skalicky/home-finance/pull/65)), 3 and 6 ([pull request 64](https://github.com/tomas-skalicky/home-finance/pull/64)).
+**In the tables** of options, "recommended" is what is proposed.
 
-**In the tables** of options, "chosen" is what was built and "recommended" what is proposed.
-
-**What was checked:** bugs 1–6 were reproduced with throwaway tests, against the fake Google of `e2e/fakes` and the Apps Script harness of `test/apps-script`. The Android build and a real spreadsheet were not tested. The other proposals come from reading the code and the configuration.
+**What was checked:** bug 4 was reproduced with a throwaway test against the Apps Script harness of `test/apps-script`. The Android build and a real spreadsheet were not tested. The other proposals come from reading the code and the configuration.
 
 ## Bugs
-
-### 1. A partly paid item counts as fully paid
-
-- **Reasons:** after paying 5,000 of a 15,000 rent, "Nedoplatek" showed 10,000, but "Uhrazeno" disappeared from the row's menu and the daily check reported "paid". `SCN-PAY-FORM` promises payment in parts. The cause: any date in the paid column means paid, and the first payment writes one.
-- **Surface (S–M):** one "is it settled" rule in `packages/rules`, [`SheetListView.vue`](app/src/views/SheetListView.vue#L122), the scenario and tests, the rebuilt bundle and a `clasp push`.
-- **Benefits:** unpaid remainders are no longer missed.
-- **Costs:** old rows with a leftover "Nedoplatek" may start alerting.
-
-**Solution:** Implemented in [pull request 63](https://github.com/tomas-skalicky/home-finance/pull/63). One rule, `readPaidState` in `packages/rules`, decides whether a row is settled and what remains; the app and the daily check share it. A row whose paid column says paid stays open when "Nedoplatek" (or else the amount less the amount paid) is above 0. "Uhrazeno" stays in its menu and offers the rest, and the alert and the tenant's draft name what remains. A row marked by hand, with an empty "Částka inkasa / úhrady", stays paid. "Zopakovat" no longer copies the amount paid and the shortfall, which could settle the new row too early.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| One shared rule for "settled" | Reads the paid column together with the amount paid and the shortfall | Works for the app and the daily check; no new column; the first payment's date stays in the row | Old rows with a leftover shortfall reopen | **Chosen** |
-| Paid date only when fully paid | "Uhrazeno" leaves the paid column empty until nothing remains | Simplest; the meaning of the paid column does not change | The row does not show when a part was paid; rows already paid in part stay wrong | Rejected |
-| Only warn when a smaller amount is saved | A message; the row still counts as paid | Smallest change | The daily check stays silent about the rest | Rejected |
-
-### 2. Retrying a failed save writes the row twice
-
-- **Reasons:** the app adds the row, then sets its dropdowns in a second request ([`RowForm.vue`](app/src/components/RowForm.vue#L272)). If the second fails, the form stays open and "Uložit" adds the row again. For "Uhrazeno" that means duplicate income in the tax overview.
-- **Surface (S):** `RowForm.vue` and one test.
-- **Benefits:** no duplicates from this failure.
-- **Costs:** a saved row may lack its dropdowns, so the app must say so.
-
-**Solution:** Implemented in [pull request 65](https://github.com/tomas-skalicky/home-finance/pull/65). The row counts as saved as soon as Google has written it, so the form closes even when the second request, which sets the dropdowns, fails. The app then says that the row is saved, not to add it again, and that "Upravit" and "Uložit" set the dropdowns. "Uhrazeno" goes on to mark the item as paid. Not covered by any option: Google writes the row, but its answer gets lost; the app cannot tell, and saving again adds the row twice.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Two requests, the row counts as saved | The form closes after the first request; a warning if the second fails | Google reads the values as typed and reports the row number; small change | A row can lack its dropdowns until it is edited | **Chosen** |
-| One request with ready-made values | `batchUpdate` writes cells and dropdowns together | All or nothing | The app must parse dates and amounts itself, and a mistake stores text; it must find the row number first and could overwrite a row added meanwhile | Rejected |
-| One request with pasted text | `batchUpdate` with `pasteData` and the dropdowns | All or nothing; values are probably read as typed | That reading is not documented and needs a test on a real spreadsheet; the same risk with the row number | Rejected |
-
-### 3. An expired sign-in throws away a filled-in form
-
-- **Reasons:** after about an hour, saving removes the form, and that page has no sign-in button. The app knows the expiry time but only displays it.
-- **Surface (M):** `session.ts`, a shared "not signed in" block (now copied in 6 views), and tests.
-- **Benefits:** no retyping.
-- **Costs:** the sign-in window must open from a click, and Android needs its own check.
-
-**Solution:** Implemented in [pull request 64](https://github.com/tomas-skalicky/home-finance/pull/64). A rejected token no longer closes the page: the form stays with its values, and "Přihlásit se znovu" appears on the same page. After signing in, the app reads again only what was left unfinished, such as a list that did not load or the choices of a dropdown. Nothing is stored in the browser, so reloading the page or opening another page of the app still drops the form.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Keep the form in memory | The page stays open while signed out, with a sign-in button | Covers the expiry; no record data in the browser; fits ADR-0001 | Lost on a page reload | **Chosen** |
-| `sessionStorage` | Saves the draft for this browser tab | Survives a reload too | Tenant names and amounts stay in the browser until cleared; other pages of the same `github.io` address opened in the tab can read them; needs an exception to ADR-0001 and code to restore and clear drafts | Later, if reloads turn out to lose forms |
-| `localStorage` | Saves the draft on the device | Survives closing the browser | As above, and the data stays for good; conflicts with ADR-0001 | Rejected |
-| Warn before the expiry | A message a few minutes ahead | Small | The form is still lost when the warning is missed | Rejected |
-| Refresh token | The app renews the sign-in itself | No interruption | Needs a server with the client secret; conflicts with ADR-0003 | Rejected |
 
 ### 4. One failed Gmail draft stops the whole overdue check
 
@@ -100,55 +47,6 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 | Also retry failed drafts the next day | Remember "alerted, draft missing" per template | The draft comes in the end | Needs another column or stored state; more cases to test | Only if drafts fail often |
 | Make the draft before notifying | Draft, notice, then period | One notice could cover both | A Gmail failure would hide the overdue payment itself | Rejected |
 | Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
-
-### 5. Edit forms and delete confirmations open off screen
-
-- **Reasons:** choosing "Upravit" or "Smazat" on the last row opens them entirely above the visible area, on desktop and phone, even with 10 rows per page. Only the alert form scrolls into view.
-- **Surface (S–M):** two forms (`RowForm.vue`, `TemplateForm.vue`) and the confirmations in 4 views.
-- **Benefits:** the menu no longer seems to do nothing.
-- **Costs:** some test changes.
-
-**Solution:** Confirmations move into one shared component built on the native `<dialog>`, opened with `showModal()`: it is always in view, keeps the focus inside, closes with Escape and returns the focus. `RowForm.vue` and `TemplateForm.vue` scroll into view and focus their first field when they open, as `AlertForm.vue` already does; the few lines for it become one shared function.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| `<dialog>` for confirmations, scrolling for forms | Shared confirmation component, shared scroll function | Right for both: a short question on top, a long form in the page; accessible without a library | Two mechanisms; some test changes | **Recommended** |
-| Scroll to everything | `scrollIntoView` for forms and confirmations | Smallest change | The page jumps for a yes/no question, and the row in question leaves the view | Second choice |
-| `<dialog>` for everything | Forms open as dialogs too | One mechanism | Long forms in a dialog are awkward on a phone, and the list behind cannot be looked at while typing | Rejected |
-| Open the form in the table, under its row | An extra table row holds the form | Closest to the record | Wide forms in a table that scrolls sideways; the largest rewrite | Rejected |
-
-### 6. "Pracuji…" disappears while a page is still loading
-
-- **Reasons:** all pages share one busy flag ([`session.ts`](app/src/session.ts#L46)), and whichever request finishes first clears it. After a quick page switch, with slowed-down responses, the buttons were enabled for 3.5 s before the list arrived.
-- **Surface (S):** `session.ts` and one test.
-- **Benefits:** no actions on half-loaded data.
-- **Costs:** low.
-
-**Solution:** Implemented in [pull request 64](https://github.com/tomas-skalicky/home-finance/pull/64), because signing in and the load it starts overlap. `session.ts` counts the running actions, and "busy" lasts until the last one has ended.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Count the running actions | A number instead of a yes/no flag | A few lines in one file; no view changes | A slow request of a page already left keeps the new page busy a little longer | **Chosen** |
-| A busy flag per view | Each view tracks its own requests | Exact for each page | Changes in every view, and nested views need care | Rejected |
-| Cancel requests when leaving a page | `AbortController` per view | Saves requests, too | A write must never be cancelled half-way, so reads and writes need separate handling | Later, if loading gets slow |
-
-## UX
-
-### 7. A start page showing what needs attention
-
-- **Reasons:** overdue rents, items to record and faulty rows are spread over 8 tabs.
-- **Surface (M–L):** one view, the navigation, both languages, a scenario and tests. Most of the rules already exist.
-- **Benefits:** one glance replaces three pages, especially on a phone.
-- **Costs:** a ninth tab and more Google requests at start.
-
-**Solution:** A page "Přehled" that becomes the default once a spreadsheet is open. It has three short lists, each linking to its page: overdue and partly paid receivables (`checkOverdue`), items to record now (`orderTemplates`), and the number of faulty rows (`validateRows`). It only reads, fresh each time, and stores nothing (ADR-0001). It starts with links and gets actions such as "Zapsat" later, if the owner misses them.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| A start page | A new view with three lists | Everything at a glance, also on a phone; the rules exist | A ninth tab; more requests at start | **Recommended** |
-| Badges on the tabs | A number next to "Upozornění", "Opakované položky" and the records | No new page; cheap | The same requests at start; a number says little, and tabs outside the view on a phone hide theirs | Second choice |
-| A summary above each list | A line at the top of the existing pages | Smallest change | The owner still has to visit every page | Rejected |
-| A daily summary by e-mail | Apps Script sends the same lists | Works without opening the app | One more e-mail a day; nothing to click in the app | Possible addition |
 
 ## AI guardrails
 
@@ -207,7 +105,7 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 
 ### 12. Tests that can simulate failures
 
-- **Reasons:** the fake Google cannot make a single request fail, which is why bug 2 went unnoticed. There are no component or accessibility tests.
+- **Reasons:** the fake Google cannot make a single request fail, which is why a row written twice after a failed save went unnoticed. There are no component or accessibility tests.
 - **Surface (M):** `e2e/fakes/fakeSheets.ts` first (S), then items 8 and 9 of [TODOs.md](TODOs.md).
 - **Benefits:** catches the kind of bug found here.
 - **Costs:** two new dev dependencies and slightly longer CI.
@@ -261,7 +159,7 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 
 - **Reasons:** [TODOs.md](TODOs.md) was last checked on 2026-12-07 and cites deleted ADRs. Document numbering is partly built through templates.
 - **Surface (S):** `TODOs.md` and the status in the README.
-  - Keep the bank import (1) first, starting with CSV, but after proposal 1.
+  - Keep the bank import (1) first, starting with CSV.
   - Move 7, 8 and 9 up, and combine 5 with 11.
   - Drop 15 (credentials in GitHub), 16 and 17.
 - **Benefits:** a list that can be trusted.
@@ -294,4 +192,3 @@ A review of the whole repository on 2026-12-25, at commit `c40f8a8`: code, docs,
 | Fix each one when that area is next touched | No separate work | No extra review | Easily forgotten; the backup setting affects privacy | Rejected |
 | Backup rules instead of no backup | An XML file excludes only the web view's data | Other app data would still be backed up | The app has no other data worth a backup | Rejected |
 | Keep the old worktrees | No change | Nothing can be lost | 1.5 GB, and searches find old copies of the code | Rejected |
-

@@ -27,6 +27,7 @@ flowchart LR
         SV --> MG[Edit every field, switch off, delete]
         SV --> CK[Daily check] --> NT[E-mail or push + draft to tenant]
     end
+    access --> OV[Přehled: what needs attention]
     access --> records & recurring & tax & lists & alerts
     ST --> recurring
     records --> tax
@@ -93,6 +94,22 @@ The typed values are only in the page's memory, never in the browser's storage (
 An error is shown in the language of the app and says what the owner can do: sign in again, allow popups, check the sharing, wait a minute, check the connection. The technical text, usually Google's in English, is behind "Podrobnosti".
 
 **Reads are tried again** up to three times, after half a second, one and two seconds, when the error may pass by itself: an exhausted quota (429), an error of Google's servers (5xx) or a lost connection. **Writes never are**: Google may have written the change although its answer got lost, and repeating it would add a row twice. In that case the app says that it is not certain whether the change was written, and asks to look into the sheet before saving again. Code: [`errors.ts`](../app/src/errors.ts), [`google/sheets.ts`](../app/src/google/sheets.ts), texts in [`i18n/`](../app/src/i18n/).
+
+## Overview
+
+### SCN-OVERVIEW: What needs attention
+
+The page "Přehled" gathers what is otherwise spread over several pages. It only reads, fresh each time ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)). Each part shows at most five entries, says how many more there are, and links to its page, where they are dealt with:
+
+| Part | What it lists | Page |
+|---|---|---|
+| "Pohledávky čekající na úhradu" | Receivables past their due date and not paid, and partly paid ones (SCN-TEMPLATE-PAID) with what remains, the oldest due date first. Also an alerted item whose receivable for the last period past its deadline is not in the sheet (SCN-OVERDUE-CHECK) | "Pohledávky a závazky" |
+| "K zapsání" | Active templates whose expected entry date has come and whose period has no row (SCN-TEMPLATE-ORDER) | "Opakované položky" |
+| "Kontrola dat" | The number of faulty rows of both record sheets, by the same check as on their pages (SCN-VALIDATE-DATA) | Both |
+
+A receivable is listed from the day after its due date, with or without an alert, without the alert's grace days, and also after the daily check has alerted it: it still waits for its payment. Liabilities are not listed. A missing sheet or column is named in its part; the other parts still work.
+
+The app opens on "Nastavení", because Google opens its sign-in window only after a click. Opened without a page in the address (also the Android app), it goes on to "Přehled" once the owner has signed in and a spreadsheet is chosen. Code: [`overview.ts`](../packages/rules/src/overview.ts), [`overviewData.ts`](../app/src/overviewData.ts), [`views/OverviewView.vue`](../app/src/views/OverviewView.vue).
 
 ## Records
 
@@ -228,9 +245,17 @@ A value the list no longer offers stays visible, marked as not in the list.
 
 Other sheets ("Další listy") have no "Zopakovat": the app knows nothing about their columns. Code: [`repeat.ts`](../packages/rules/src/repeat.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
 
+### SCN-FORM-IN-VIEW: An opened form is in view
+
+The forms of a row, a template and an alert open above their list, often far from the record whose menu opened them. When a form would start outside the upper half of the window, the page scrolls to it; the cursor goes to its first field as soon as the field can be used. Code: [`formInView.ts`](../app/src/formInView.ts).
+
+### SCN-CONFIRM: Confirm a deletion
+
+Every deletion (a row, a template, a list item, an alert, or several records at once) is confirmed in a dialog in the middle of the window, wherever the page is scrolled. The page behind it cannot be used meanwhile. "Zrušit" has the focus first, so Enter alone deletes nothing; Escape cancels, too, except while the deletion runs. Closed without deleting, it gives the focus back to the button that opened it. An error, also an expired sign-in (SCN-SESSION-EXPIRED), is shown in the dialog, where the deletion can be tried again; if the record changed meanwhile, the dialog closes and the page says so. Code: [`components/ConfirmDialog.vue`](../app/src/components/ConfirmDialog.vue).
+
 ### SCN-DELETE-ROW: Delete a row
 
-"Smazat" asks for confirmation, checks that the row still holds what was shown, then deletes the sheet row; the rows below move up. Undo is possible only through the spreadsheet's version history.
+"Smazat" asks for confirmation (SCN-CONFIRM), checks that the row still holds what was shown, then deletes the sheet row; the rows below move up. Undo is possible only through the spreadsheet's version history.
 
 ### SCN-ROW-MENU: The operations on a record in its menu
 

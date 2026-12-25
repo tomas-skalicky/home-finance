@@ -6,22 +6,23 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 40
-    "One layer" : 9
+    "Two or more layers" : 42
+    "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
 ```
 
 | Scenario | Unit | Apps Script | End-to-end | Manual |
 |---|---|---|---|---|
-| [SCN-SIGNIN-WEB](business-logic.md#scn-signin-web-sign-in-on-the-web): Sign in on the web | — | — | ✅ 3 | ✅ |
+| [SCN-SIGNIN-WEB](business-logic.md#scn-signin-web-sign-in-on-the-web): Sign in on the web | — | — | ✅ 4 | ✅ |
 | [SCN-SIGNIN-ANDROID](business-logic.md#scn-signin-android-sign-in-in-the-android-app): Sign in in the Android app | — | — | — | ✅ |
 | [SCN-PICK-WEB](business-logic.md#scn-pick-web-choose-a-spreadsheet-on-the-web): Choose a spreadsheet on the web | — | — | ✅ 2 | ✅ |
 | [SCN-PICK-ANDROID](business-logic.md#scn-pick-android-choose-a-spreadsheet-on-android): Choose a spreadsheet on Android | — | — | ✅ 2 | ✅ |
 | [SCN-DEMO](business-logic.md#scn-demo-create-the-demo-spreadsheet): Create the demo spreadsheet | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-LANGUAGE](business-logic.md#scn-language-switch-language): Switch language | ✅ 1 | — | ✅ 1 | ✅ |
-| [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | ✅ 1 | — | ✅ 5 | ✅ |
+| [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | ✅ 1 | — | ✅ 6 | ✅ |
 | [SCN-ERRORS](business-logic.md#scn-errors-errors-that-say-what-to-do): Errors that say what to do | ✅ 2 | — | ✅ 2 | ✅ |
+| [SCN-OVERVIEW](business-logic.md#scn-overview-what-needs-attention): What needs attention | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
 | [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 3 | — |
@@ -32,14 +33,16 @@ pie showData title Scenarios by automated test layers
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-DUE-EXCEPTION](business-logic.md#scn-due-exception-approved-due-dates-that-are-not-dates): Approved due dates that are not dates | ✅ 1 | — | ✅ 1 | — |
 | [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 10 | ✅ |
-| [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 4 | ✅ |
+| [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 5 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
-| [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
+| [SCN-FORM-IN-VIEW](business-logic.md#scn-form-in-view-an-opened-form-is-in-view): An opened form is in view | ✅ 1 | — | ✅ 1 | ✅ |
+| [SCN-CONFIRM](business-logic.md#scn-confirm-confirm-a-deletion): Confirm a deletion | — | — | ✅ 2 | ✅ |
+| [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 2 | ✅ |
 | [SCN-ROW-MENU](business-logic.md#scn-row-menu-the-operations-on-a-record-in-its-menu): The operations on a record in its menu | — | — | ✅ 1 | ✅ |
 | [SCN-BULK-DELETE](business-logic.md#scn-bulk-delete-delete-selected-records-at-once): Delete selected records at once | ✅ 1 | — | ✅ 4 | ✅ |
 | [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | ✅ 2 | — | ✅ 5 | ✅ |
 | [SCN-ITEM-IDENTITY](business-logic.md#scn-item-identity-which-rows-are-one-item): Which rows are one item | ✅ 3 | ✅ 1 | ✅ 1 | — |
-| [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 10 | — | ✅ 5 | ✅ |
+| [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 10 | — | ✅ 6 | ✅ |
 | [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 2 | — | ✅ 2 | — |
 | [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 2 | ✅ |
@@ -71,6 +74,7 @@ Counts are the annotated `describe`/`it`/`test` blocks; a `describe` usually hol
 
 ### SCN-SIGNIN-WEB: Sign in on the web
 
+- End-to-end: [goes on to the overview after signing in when the app was opened without a page](../e2e/overview.spec.ts#L59) (`e2e/overview.spec.ts`)
 - End-to-end: [starts on Settings and asks to sign in before showing data](../e2e/settings.spec.ts#L4) (`e2e/settings.spec.ts`)
 - End-to-end: [signs in and picks a spreadsheet with the token, API key and project number](../e2e/settings.spec.ts#L12) (`e2e/settings.spec.ts`)
 - End-to-end: [reports a closed sign-in window](../e2e/settings.spec.ts#L30) (`e2e/settings.spec.ts`)
@@ -106,6 +110,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
 - End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
 - End-to-end: [keeps the alert form when the sign-in expires](../e2e/alertDefinitions.spec.ts#L150) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [shows an expired sign-in in the dialog, and deletes after signing in there](../e2e/confirmDialogs.spec.ts#L29) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L82) (`e2e/lists.spec.ts`)
 - End-to-end: [loads the list after signing in again on the same page](../e2e/lists.spec.ts#L93) (`e2e/lists.spec.ts`)
 
@@ -115,6 +120,14 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [requests to the Sheets API](../app/src/google/sheets.test.ts#L10) (`app/src/google/sheets.test.ts`)
 - End-to-end: [tries a read again, so a short outage goes unnoticed](../e2e/errors.spec.ts#L16) (`e2e/errors.spec.ts`)
 - End-to-end: [never repeats a write, and says in Czech what to do](../e2e/errors.spec.ts#L26) (`e2e/errors.spec.ts`)
+
+### SCN-OVERVIEW: What needs attention
+
+- Unit: [openReceivables](../packages/rules/src/overview.test.ts#L40) (`packages/rules/src/overview.test.ts`)
+- Unit: [templatesToRecord](../packages/rules/src/overview.test.ts#L71) (`packages/rules/src/overview.test.ts`)
+- End-to-end: [shows receivables to be paid, items to record and faulty rows, with links to their pages](../e2e/overview.spec.ts#L8) (`e2e/overview.spec.ts`)
+- End-to-end: [says when nothing needs attention, and works without templates](../e2e/overview.spec.ts#L50) (`e2e/overview.spec.ts`)
+- End-to-end: [goes on to the overview after signing in when the app was opened without a page](../e2e/overview.spec.ts#L59) (`e2e/overview.spec.ts`)
 
 ### SCN-LIST: Browse and search a sheet
 
@@ -193,6 +206,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-EDIT-ROW: Edit a row
 
 - End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L117) (`e2e/addRow.spec.ts`)
+- End-to-end: [scrolls to the form of a row further down and puts the cursor in its first field](../e2e/confirmDialogs.spec.ts#L46) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L52) (`e2e/editDelete.spec.ts`)
 - End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L70) (`e2e/editDelete.spec.ts`)
 - End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L85) (`e2e/editDelete.spec.ts`)
@@ -205,8 +219,19 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [repeats an income row without its document number and formula cells](../e2e/repeatRow.spec.ts#L37) (`e2e/repeatRow.spec.ts`)
 - End-to-end: [offers no repeat on a sheet without rules of its own](../e2e/repeatRow.spec.ts#L59) (`e2e/repeatRow.spec.ts`)
 
+### SCN-FORM-IN-VIEW: An opened form is in view
+
+- Unit: [needsScroll](../app/src/formInView.test.ts#L5) (`app/src/formInView.test.ts`)
+- End-to-end: [scrolls to the form of a row further down and puts the cursor in its first field](../e2e/confirmDialogs.spec.ts#L46) (`e2e/confirmDialogs.spec.ts`)
+
+### SCN-CONFIRM: Confirm a deletion
+
+- End-to-end: [asks in the middle of the window, with the focus on cancelling, and gives the focus back](../e2e/confirmDialogs.spec.ts#L13) (`e2e/confirmDialogs.spec.ts`)
+- End-to-end: [shows an expired sign-in in the dialog, and deletes after signing in there](../e2e/confirmDialogs.spec.ts#L29) (`e2e/confirmDialogs.spec.ts`)
+
 ### SCN-DELETE-ROW: Delete a row
 
+- End-to-end: [asks in the middle of the window, with the focus on cancelling, and gives the focus back](../e2e/confirmDialogs.spec.ts#L13) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L101) (`e2e/editDelete.spec.ts`)
 
 ### SCN-ROW-MENU: The operations on a record in its menu
@@ -251,6 +276,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [turns the month in the row](../packages/rules/src/templates.test.ts#L407) (`packages/rules/src/templates.test.ts`)
 - Unit: [finds the months a note names, but not whole dates](../packages/rules/src/templates.test.ts#L418) (`packages/rules/src/templates.test.ts`)
 - Unit: [takes the payment side and the account from the payment with the same document number](../packages/rules/src/templates.test.ts#L428) (`packages/rules/src/templates.test.ts`)
+- End-to-end: [scrolls to the form of a row further down and puts the cursor in its first field](../e2e/confirmDialogs.spec.ts#L46) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [saves a receivable as a template, with the repetition and the income side guessed](../e2e/recurringItems.spec.ts#L65) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L112) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [tells two flats of one tenant apart by the column Týkající se těchto nemovitostí](../e2e/recurringItems.spec.ts#L163) (`e2e/recurringItems.spec.ts`)

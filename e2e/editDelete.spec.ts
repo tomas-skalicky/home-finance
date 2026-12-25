@@ -135,7 +135,7 @@ test("switches an alert off and deletes another", async ({ page, app, sheets, de
 
   const b = page.locator(".cards li").filter({ hasText: "Nájemce B (demo)" });
   await rowAction(b, "Smazat");
-  await b.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
   await expect(page.getByText("Upozornění pro Nájemce B (demo) bylo smazáno.")).toBeVisible();
   await expect(page.locator(".cards li")).toHaveCount(1);
   // The template stays, without an alert decision.

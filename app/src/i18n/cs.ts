@@ -6,6 +6,7 @@ export default {
   },
   nav: {
     label: "Hlavní navigace",
+    overview: "Přehled",
     incomeExpenses: "Příjmy a výdaje",
     receivablesPayables: "Pohledávky a závazky",
     templates: "Opakované položky",
@@ -41,6 +42,18 @@ export default {
       pickerFailed: "Výběr tabulky se nepodařilo otevřít nebo dokončit. Zkuste to znovu.",
       unexpected: "Něco se nepovedlo. Zkuste to znovu.",
     },
+  },
+  overview: {
+    receivables: "Pohledávky čekající na úhradu",
+    noReceivables: "Žádná pohledávka není po splatnosti ani uhrazená jen zčásti.",
+    due: "splatnost {date}",
+    daysOverdue: "dnes splatné | {n} den po splatnosti | {n} dny po splatnosti | {n} dní po splatnosti",
+    partlyPaid: "uhrazeno jen zčásti",
+    notRecorded: "za {period} není zapsaná",
+    toRecord: "K zapsání",
+    nothingToRecord: "Žádná opakovaná položka teď nečeká na zapsání.",
+    more: "Nic dalšího. | A ještě {n} další. | A ještě {n} další. | A ještě {n} dalších.",
+    open: "Otevřít „{sheet}“",
   },
   google: {
     title: "Nastavení Google",

@@ -5,9 +5,10 @@
 // Tenants and receivable types are offered from the spreadsheet's lists, but free text is allowed.
 // The checks are the rules' (parseDefinitionInput), shared with the proposals.
 import { type AlertDefinition, DEFAULT_GRACE_DAYS, type DefinitionInput, type ItemIdentity, PERIODS, parseDefinitionInput } from "@home-finance/rules";
-import { onMounted, reactive, ref } from "vue";
+import { reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { definitionErrorText } from "../alerts/definitionErrors";
+import { useFormInView } from "../formInView";
 
 const props = defineProps<{
   definition?: (AlertDefinition & { rowNumber: number }) | null;
@@ -45,12 +46,7 @@ const listId = `alert-form-${Math.random().toString(36).slice(2)}`;
 const formId = ref(listId);
 const formElement = ref<HTMLFormElement | null>(null);
 
-// The form opens above the lists, often off screen when "Upravit" or "Otevřít ve formuláři" was
-// clicked further down: bring it into view and put the cursor in its first text field.
-onMounted(() => {
-  formElement.value?.scrollIntoView({ block: "start" });
-  formElement.value?.querySelector<HTMLInputElement>("input:not([type=checkbox])")?.focus({ preventScroll: true });
-});
+useFormInView(formElement);
 
 function submit() {
   for (const key of Object.keys(errors)) delete errors[key];

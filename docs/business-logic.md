@@ -239,9 +239,17 @@ A value the list no longer offers stays visible, marked as not in the list.
 
 Other sheets ("Další listy") have no "Zopakovat": the app knows nothing about their columns. Code: [`repeat.ts`](../packages/rules/src/repeat.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
 
+### SCN-FORM-IN-VIEW: An opened form is in view
+
+The forms of a row, a template and an alert open above their list, often far from the record whose menu opened them. When a form would start outside the upper half of the window, the page scrolls to it; the cursor goes to its first field as soon as the field can be used. Code: [`formInView.ts`](../app/src/formInView.ts).
+
+### SCN-CONFIRM: Confirm a deletion
+
+Every deletion (a row, a template, a list item, an alert, or several records at once) is confirmed in a dialog in the middle of the window, wherever the page is scrolled. The page behind it cannot be used meanwhile. "Zrušit" has the focus first, so Enter alone deletes nothing; Escape cancels, too, except while the deletion runs. Closed without deleting, it gives the focus back to the button that opened it. An error, also an expired sign-in (SCN-SESSION-EXPIRED), is shown in the dialog, where the deletion can be tried again; if the record changed meanwhile, the dialog closes and the page says so. Code: [`components/ConfirmDialog.vue`](../app/src/components/ConfirmDialog.vue).
+
 ### SCN-DELETE-ROW: Delete a row
 
-"Smazat" asks for confirmation, checks that the row still holds what was shown, then deletes the sheet row; the rows below move up. Undo is possible only through the spreadsheet's version history.
+"Smazat" asks for confirmation (SCN-CONFIRM), checks that the row still holds what was shown, then deletes the sheet row; the rows below move up. Undo is possible only through the spreadsheet's version history.
 
 ### SCN-ROW-MENU: The operations on a record in its menu
 

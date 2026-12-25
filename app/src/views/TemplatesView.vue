@@ -24,6 +24,7 @@ import {
 } from "@home-finance/rules";
 import { computed, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
+import ConfirmDialog from "../components/ConfirmDialog.vue";
 import RowMenu from "../components/RowMenu.vue";
 import SelectionBar from "../components/SelectionBar.vue";
 import SessionError from "../components/SessionError.vue";
@@ -291,24 +292,22 @@ watch(
       @save="onSave"
       @cancel="editing = null"
     />
-    <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
+    <ConfirmDialog v-if="confirmDelete" :label="t('list.delete')" @confirm="doDelete" @cancel="confirmDelete = null">
       <p>{{ t("templates.confirmDelete", { counterparty: confirmDelete.counterparty, type: itemLabel(confirmDelete) }) }}</p>
-      <p class="actions">
-        <button type="button" class="danger" :disabled="busy" @click="doDelete">{{ t("list.delete") }}</button>
-        <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
-      </p>
-    </div>
+    </ConfirmDialog>
 
-    <div v-if="confirmBulk" class="add-row" role="alertdialog" :aria-label="t('selection.delete', { n: confirmBulk.length })">
+    <ConfirmDialog
+      v-if="confirmBulk"
+      :label="t('list.delete')"
+      :name="t('selection.delete', { n: confirmBulk.length })"
+      @confirm="doBulkDelete"
+      @cancel="confirmBulk = null"
+    >
       <p>{{ t("templates.confirmBulkDelete", { n: confirmBulk.length }) }}</p>
       <ul class="hint bulk-list">
         <li v-for="template in confirmBulk" :key="template.rowNumber">{{ templateTitle(template) }} ({{ itemLabel(template) }})</li>
       </ul>
-      <p class="actions">
-        <button type="button" class="danger" :disabled="busy" @click="doBulkDelete">{{ t("list.delete") }}</button>
-        <button type="button" :disabled="busy" @click="confirmBulk = null">{{ t("common.cancel") }}</button>
-      </p>
-    </div>
+    </ConfirmDialog>
 
     <p v-if="status" class="ok" role="status">{{ status }}</p>
     <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>

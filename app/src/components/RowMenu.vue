@@ -40,6 +40,13 @@ function onViewportChange() {
   else place();
 }
 
+// Before the item's own handler: a confirmation it opens gives the focus back to what has it now, and
+// the item itself is gone by then (ConfirmDialog.vue).
+function onItemChosen(event: Event) {
+  const target = event.target as HTMLElement | null;
+  if (target && menu.value?.contains(target) && target.closest('[role="menuitem"]')) trigger.value?.focus({ preventScroll: true });
+}
+
 // A click on an item runs its own handler first, then closes the menu here. A native listener:
 // Vue's own skips an event as old as the listener when the page's clock stands still (tests).
 function onItemClick(event: Event) {
@@ -50,6 +57,7 @@ function onItemClick(event: Event) {
 function listen(on: boolean) {
   const method = on ? "addEventListener" : "removeEventListener";
   document[method]("pointerdown", onOutside, true);
+  document[method]("click", onItemChosen, true);
   document[method]("click", onItemClick);
   window[method]("scroll", onViewportChange, true);
   window[method]("resize", onViewportChange);

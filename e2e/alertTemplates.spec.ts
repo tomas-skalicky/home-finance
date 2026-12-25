@@ -217,3 +217,42 @@ test("changes no alert when the row of its template changed meanwhile, and says 
   await expectMoved("Nájemce Z (demo)");
   await expect(page.getByRole("heading", { name: /^Úprava upozornění/ })).toHaveCount(0);
 });
+
+// covers: SCN-ALERT-SAVE
+test("stops saving proposals at a template whose row changed meanwhile, and says how many were saved", async ({ page, app, sheets, demoId }) => {
+  sheets.addSheet(demoId, "Opakované položky", [
+    TEMPLATE_HEADER_ROW,
+    withProperty(rentTemplate("Nájemce A (demo)", 15000, 15)),
+    withProperty(rentTemplate("Nájemce B (demo)", 12000, 10)),
+  ]);
+  await open(page, app, "Upozornění");
+  const tenantAndAlert = (rowNumber: number) => {
+    const row = sheets.row(demoId, "Opakované položky", rowNumber);
+    return [cell(row, "Odběratel / Dodavatel"), cell(row, "Upozornit") ?? ""];
+  };
+
+  // The first of the two changed: nothing is saved, and the list is loaded again.
+  await expect(proposal(page, "Nájemce A (demo)")).toContainText("ze šablony");
+  sheets.setCell(demoId, "Opakované položky", 2, 4, "Nájemce X (demo)");
+  await page.getByRole("button", { name: "Uložit vybrané (2)" }).click();
+  await expect(proposal(page, "Nájemce X (demo)")).toContainText("ze šablony");
+  await expect(page.getByRole("alert")).toHaveText("Řádek šablony pro Nájemce A (demo) se mezitím změnil. Uložená upozornění: 0 z 2; seznam je načtený znovu.");
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(savedAlerts(page)).toHaveCount(0);
+  expect([2, 3].map(tenantAndAlert)).toEqual([
+    ["Nájemce X (demo)", ""],
+    ["Nájemce B (demo)", ""],
+  ]);
+
+  // The second of the two changed (B comes before X): the first stays saved.
+  sheets.setCell(demoId, "Opakované položky", 2, 4, "Nájemce Y (demo)");
+  await page.getByRole("button", { name: "Uložit vybrané (2)" }).click();
+  await expect(proposal(page, "Nájemce Y (demo)")).toContainText("ze šablony");
+  await expect(page.getByRole("alert")).toHaveText("Řádek šablony pro Nájemce X (demo) se mezitím změnil. Uložená upozornění: 1 z 2; seznam je načtený znovu.");
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(savedAlerts(page).locator("strong")).toHaveText(["Nájemce B (demo)"]);
+  expect([2, 3].map(tenantAndAlert)).toEqual([
+    ["Nájemce Y (demo)", ""],
+    ["Nájemce B (demo)", "ano"],
+  ]);
+});

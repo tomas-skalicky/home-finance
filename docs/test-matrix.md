@@ -53,7 +53,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-ONEDIT](business-logic.md#scn-onedit-dependent-dropdowns-when-editing-the-sheet): Dependent dropdowns when editing the sheet | ✅ 4 | ✅ 3 | — | ✅ |
 | [SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template): The alert as a flag on a receivable's template | ✅ 3 | ✅ 1 | ✅ 2 | ✅ |
 | [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 6 | — | ✅ 5 | ✅ |
-| [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alerts): Save alerts | ✅ 3 | — | ✅ 3 | ✅ |
+| [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alerts): Save alerts | ✅ 3 | — | ✅ 4 | ✅ |
 | [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert): Add an alert | ✅ 2 | — | ✅ 4 | ✅ |
 | [SCN-ALERT-EDIT](business-logic.md#scn-alert-edit-edit-an-alert): Edit an alert | ✅ 2 | — | ✅ 2 | ✅ |
 | [SCN-ALERT-MANAGE](business-logic.md#scn-alert-manage-switch-off-or-delete-an-alert): Switch off or delete an alert | — | — | ✅ 3 | ✅ |
@@ -401,6 +401,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L36) (`e2e/alerts.spec.ts`)
 - End-to-end: [checks the entered numbers before saving](../e2e/alerts.spec.ts#L100) (`e2e/alerts.spec.ts`)
 - End-to-end: [adds the e-mail column to an alerts sheet made before it existed, so its definitions can be migrated](../e2e/alerts.spec.ts#L150) (`e2e/alerts.spec.ts`)
+- End-to-end: [stops saving proposals at a template whose row changed meanwhile, and says how many were saved](../e2e/alertTemplates.spec.ts#L222) (`e2e/alertTemplates.spec.ts`)
 
 ### SCN-ALERT-ADD: Add an alert
 

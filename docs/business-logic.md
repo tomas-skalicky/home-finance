@@ -209,6 +209,7 @@ A value the list no longer offers stays visible, marked as not in the list.
 |---|---|
 | A date ("Datum vzniku", "Splatnost", "Datum", any other) | One month later, in the same format ("15. 3. 2026" → "15. 4. 2026"); in a shorter month the last day (31. 1. → 28. 2.) |
 | The paid column, found as the alerts find it ("Uhrazeno", "Datum úhrady", …) | Empty |
+| "Částka inkasa / úhrady" and "Nedoplatek pohledávky / závazku" (SCN-PAY-FORM) | Empty: a copied amount paid would count towards the new row's payments |
 | "Číslo dokladu" | Empty |
 | A formula | Empty: the app never writes over a formula, as in editing |
 | Anything else | Copied as it is |
@@ -226,7 +227,7 @@ The operations on one record are not buttons in the record but items of a menu b
 | List | Items |
 |---|---|
 | "Příjmy a výdaje" | "Upravit", "Zopakovat", "Smazat" |
-| "Pohledávky a závazky" | "Upravit", "Zopakovat", "Uhrazeno" (unpaid items only), "Uložit jako šablonu", "Smazat" |
+| "Pohledávky a závazky" | "Upravit", "Zopakovat", "Uhrazeno" (unpaid and partly paid items only), "Uložit jako šablonu", "Smazat" |
 | "Další listy" | "Upravit", "Smazat" |
 | "Opakované položky" | "Zapsat" (active templates only; the amount of a template without one is still typed in the row), "Upravit", "Smazat" |
 | "Seznamy" (not for a list computed by formulas) | "Přejmenovat", "Smazat" |
@@ -394,7 +395,18 @@ The new row gets the dependent dropdowns, as an added row does. The sheet is rea
 
 ### SCN-TEMPLATE-PAID: Mark a receivable or liability as paid
 
-"Uhrazeno" is offered on every row of "Pohledávky a závazky" whose paid column is empty or says no. It opens the add form of "Příjmy a výdaje" ("Úhrada řádku …") as in SCN-PAY-FORM.
+"Uhrazeno" is offered on every row of "Pohledávky a závazky" whose paid column is empty or says no, and on every partly paid row. It opens the add form of "Příjmy a výdaje" ("Úhrada řádku …") as in SCN-PAY-FORM.
+
+A payment writes its date into the paid column even when it covers only a part, so a row whose paid column says paid is settled only if nothing demonstrably remains:
+
+| The row has | What remains |
+|---|---|
+| The column "Částka inkasa / úhrady", but the cell is empty | Nothing: the owner marked the row by hand. A shortfall is ignored, as it may be a formula showing the full amount |
+| A number in "Nedoplatek pohledávky / závazku" | That number |
+| Otherwise, numbers in both the amount and "Částka inkasa / úhrady" | Their difference |
+| None of these | Nothing: the paid column alone decides |
+
+Only a remainder above 0, rounded to cents, makes the row partly paid; an overpaid row is settled. The app and the overdue check (SCN-OVERDUE-CHECK) share this rule. Code: [`readPaidState`](../packages/rules/src/alerts.ts).
 
 ### SCN-PAY-FORM: What the payment form holds
 
@@ -402,16 +414,18 @@ The new row gets the dependent dropdowns, as an added row does. The sheet is rea
 - the document type, tax category and transaction type from the item's template, or guessed as in SCN-TEMPLATE-SAVE without one,
 - the item's "Poznámka" and "Týkající se těchto nemovitostí",
 - "Banka / Interní doklad / Pokladna" from the template, or from the item's last payment (found by its document numbers),
-- the item's amount in the one amount field of the tax category: "Zdanitelná částka" or "Nezdanitelná částka" of the income (PD, PN) or expense (VD, VN; VDZ is taxable) columns. It moves when the category changes. The other amount fields and both "Dohromady" are not shown; the "Dohromady" of that side gets the same amount. A sheet with a single "Částka" column gets it there,
+- the item's amount, or what remains of a partly paid item, in the one amount field of the tax category: "Zdanitelná částka" or "Nezdanitelná částka" of the income (PD, PN) or expense (VD, VN; VDZ is taxable) columns. It moves when the category changes. The other amount fields and both "Dohromady" are not shown; the "Dohromady" of that side gets the same amount. A sheet with a single "Částka" column gets it there,
 - the item's "Interní číslo dokladu", written without a field.
 
 The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", the item's row gets:
 
 - the date from the form's "Datum" in its paid column,
 - the amount saved in the form (the amount fields, not "Dohromady") in "Částka inkasa / úhrady", added to what the cell already holds, for an item paid in parts,
-- the item's amount less that in "Nedoplatek pohledávky / závazku" (0 when paid in full).
+- the item's amount less that in "Nedoplatek pohledávky / závazku" (0 when paid in full); a further payment lowers what remained.
 
-The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to mark the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+If something remains, the message says how much ("… na řádku … zbývá uhradit …") instead of calling the row paid, and "Uhrazeno" stays in its menu for the rest.
+
+The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to add the payment to the item by hand. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 
@@ -663,10 +677,10 @@ flowchart TD
     alerted -->|yes| skip[Nothing]
     alerted -->|no| rec{Tenant's receivable of this type and properties<br/>with a due date in the period}
     rec -->|all paid| ok[Paid]
-    rec -->|unpaid, or none recorded| od[Overdue]
+    rec -->|one unpaid or partly paid, or none recorded| od[Overdue]
 ```
 
-Looking at the latest passed deadline, not just the current month, means a deadline that falls into the next month (due on the 28th, 5 days' grace) is not missed. A payment date or "ano" in the paid column counts as paid. The paid column is the first header with "uhrazen", "zaplacen", "úhrad", "platba" or "inkas" that is not an amount ("Uhrazeno", "Datum úhrady", "Datum inkasa / úhrady"); "Částka inkasa / úhrady" is the amount paid, never the paid column. Without a paid column every receivable would look unpaid. A fixed rent written by the daily recording ([SCN-TEMPLATE-AUTO](#scn-template-auto-daily-recording-of-fixed-amounts)) an hour earlier counts as recorded. Code: [`checkOverdue`](../packages/rules/src/alerts.ts), [`alertDefinitions`](../packages/rules/src/templates.ts).
+Looking at the latest passed deadline, not just the current month, means a deadline that falls into the next month (due on the 28th, 5 days' grace) is not missed. A payment date or "ano" in the paid column counts as paid, unless a part of the amount still remains (SCN-TEMPLATE-PAID): a partly paid receivable is overdue, and the page "Upozornění" says how much remains. The paid column is the first header with "uhrazen", "zaplacen", "úhrad", "platba" or "inkas" that is not an amount ("Uhrazeno", "Datum úhrady", "Datum inkasa / úhrady"); "Částka inkasa / úhrady" is the amount paid, never the paid column. Without a paid column every receivable would look unpaid. A fixed rent written by the daily recording ([SCN-TEMPLATE-AUTO](#scn-template-auto-daily-recording-of-fixed-amounts)) an hour earlier counts as recorded. Code: [`checkOverdue`](../packages/rules/src/alerts.ts), [`alertDefinitions`](../packages/rules/src/templates.ts).
 
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
 
@@ -693,7 +707,7 @@ sequenceDiagram
     end
 ```
 
-The tenant's address comes from the template's column "E-mail dlužníka"; an empty or malformed one makes no draft, and the owner's alert names the sheet and column to fix ("v listu „Opakované položky“ ve sloupci „E-mail dlužníka“…"). Definitions left in "Upozornění" are not checked; the owner is told every day until they are migrated, and migrated templates are checked meanwhile. Without "Opakované položky", without any alert column, or without an alerted template, nothing is checked. If some alert columns exist but not all, or another sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
+The tenant's address comes from the template's column "E-mail dlužníka"; an empty or malformed one makes no draft, and the owner's alert names the sheet and column to fix ("v listu „Opakované položky“ ve sloupci „E-mail dlužníka“…"). For a partly paid receivable, the alert and the draft name what remains instead of the full amount. Partly paid or not, a period is alerted once. Definitions left in "Upozornění" are not checked; the owner is told every day until they are migrated, and migrated templates are checked meanwhile. Without "Opakované položky", without any alert column, or without an alerted template, nothing is checked. If some alert columns exist but not all, or another sheet or column is missing, the owner is told why the check could not run. The alerted period is written as text: Sheets would turn "2026-04" into a date, the period would never match again, and the owner would be alerted every day. Code: [`apps-script/overdue-alerts.js`](../apps-script/overdue-alerts.js), texts in [`messages.ts`](../packages/rules/src/messages.ts).
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 

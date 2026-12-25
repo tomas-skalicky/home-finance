@@ -1,7 +1,7 @@
 // "Zopakovat" (SCN-REPEAT-ROW): a new row prefilled from an existing one, for receivables,
 // liabilities, income and expenses that come back every month. It copies whatever columns the row
 // has, so it needs no knowledge of the owner's layout beyond a few header patterns.
-import { detectExtraColumns } from "./alerts";
+import { detectExtraColumns, detectPaymentColumns } from "./alerts";
 import { normalizeHeader } from "./columns";
 import { daysInMonth, isIsoDate, parts, toIso } from "./dates";
 
@@ -41,14 +41,17 @@ export function shiftDateText(text: string, months: number): string | null {
 
 // The values of a new row repeating `values` one month later:
 // - every cell holding a date moves one month ahead ("Datum vzniku", "Splatnost", "Datum", …);
-// - the paid column (as the alerts find it, e.g. "Uhrazeno") and "Číslo dokladu" are cleared;
+// - the paid column (as the alerts find it, e.g. "Uhrazeno"), the amount paid with the shortfall, and
+//   "Číslo dokladu" are cleared: a copied amount paid would count towards the new row's payments;
 // - formula cells are left empty, as the app never writes over a formula;
 // - everything else is copied as it is.
 export function repeatRowValues(headers: readonly unknown[], values: readonly string[], formulas: readonly boolean[] = []): string[] {
   const { paid } = detectExtraColumns(headers);
+  const { paidAmount, shortfall } = detectPaymentColumns(headers);
+  const cleared = [paid, paidAmount, shortfall];
   return values.map((value, index) => {
     if (formulas[index] === true) return "";
-    if (index === paid || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
+    if (cleared.includes(index) || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
     return shiftDateText(value, 1) ?? value;
   });
 }

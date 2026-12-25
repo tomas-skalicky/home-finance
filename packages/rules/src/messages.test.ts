@@ -35,6 +35,9 @@ const result: Extract<OverdueResult, { status: "overdue" }> = {
   daysOverdue: 10,
 };
 
+// The same receivable with 5 000 of the 15 000 paid.
+const partly = { ...result, row: { ...result.row!, remaining: 10000 } };
+
 // covers: SCN-OVERDUE-NOTIFY
 describe("formatting", () => {
   it("formats Czech amounts and dates", () => {
@@ -76,6 +79,26 @@ describe("overdue e-mails", () => {
     expect(draft.body).toContain("platbu nájemné za období 2026-04 ve výši 15 000,00 Kč, která byla splatná 15. 4. 2026");
   });
 
+  it("name what remains of a partly paid receivable, not the full amount", () => {
+    const { body } = ownerAlert(definition, partly, { tenantEmail: null, spreadsheetUrl: "u" });
+    expect(body).toContain("Platba: Nájemné (měsíčně, zbývá 10 000,00 Kč)");
+    expect(body).toContain("na řádku 14 a je uhrazená jen zčásti.");
+    expect(body).not.toContain("15 000");
+    const draft = tenantDraft(definition, partly).body;
+    expect(draft).toContain(
+      "platbu nájemné za období 2026-04, která byla splatná 15. 4. 2026. K dnešnímu dni z ní evidujeme jen část, zbývá uhradit 10 000,00 Kč.",
+    );
+    expect(draft).toContain("Prosím o úhradu zbývající částky. Pokud jste platbu již odeslali,");
+    expect(draft).not.toContain("15 000");
+  });
+
+  it("keep their words for a receivable not paid at all", () => {
+    expect(ownerAlert(definition, result, { tenantEmail: null, spreadsheetUrl: "u" }).body).toContain("na řádku 14 a není označená jako uhrazená.");
+    const draft = tenantDraft(definition, result).body;
+    expect(draft).toContain("která byla splatná 15. 4. 2026. K dnešnímu dni ji neevidujeme.\n");
+    expect(draft).toContain("Prosím o její úhradu. Pokud jste platbu již odeslali,");
+  });
+
   it("points the owner to the unsent draft", () => {
     const notice = draftNotice(definition, result, { tenantEmail: "a@example.com", draftUrl: "https://mail.google.com/d" });
     expect(notice.subject).toBe("Koncept e-mailu nájemci připraven: Nájemce A, 2026-04");
@@ -102,6 +125,12 @@ describe("push notifications", () => {
   it("name the tenant and amount when details are allowed", () => {
     const push = overduePush(definition, result, { details: true, spreadsheetUrl: "u" });
     expect(push.message).toBe("Nájemce A: Nájemné (měsíčně, 15 000,00 Kč) za 2026-04 je 10 dní po splatnosti (15. 4. 2026).");
+  });
+
+  it("say what remains of a partly paid receivable only when details are allowed", () => {
+    expect(overduePush(definition, partly, { details: true, spreadsheetUrl: "u" }).message).toContain("Nájemce A: Nájemné (měsíčně, zbývá 10 000,00 Kč) za");
+    const context = { details: false, spreadsheetUrl: "u" };
+    expect(overduePush(definition, partly, context)).toEqual(overduePush(definition, result, context));
   });
 
   it("point to the unsent draft silently, and report problems", () => {

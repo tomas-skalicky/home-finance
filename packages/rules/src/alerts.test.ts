@@ -18,6 +18,7 @@ import {
   periodKey,
   proposeRecurring,
   readDefinitions,
+  readPaidState,
   readReceivables,
   rejectionToSheetRow,
 } from "./alerts";
@@ -38,6 +39,10 @@ let rowNumber = 7;
 function row(counterparty: string, dueDate: string | null, options: Partial<ReceivableRow> = {}): ReceivableRow {
   return { rowNumber: rowNumber++, counterparty, itemSubtype: "Nájemné", property: "", amount: 15000, dueDate, paid: true, ...options };
 }
+
+// The header with the two columns of a payment in parts, and a rent of April in it.
+const PARTS_HEADER = [...HEADER, "Částka inkasa / úhrady", "Nedoplatek pohledávky / závazku"];
+const rentCells = (...payment: unknown[]) => ["", "Pohledávka", "Nájemné", "Nájemce A", "Krátkodobá", "15 000,00", "15. 4. 2026", ...payment];
 
 const monthly = (counterparty: string, months: string[], day = 15, amount = 15000) =>
   months.map((m) => row(counterparty, `${m}-${String(day).padStart(2, "0")}`, { amount }));
@@ -183,6 +188,54 @@ describe("periods and due dates", () => {
   });
 });
 
+// covers: SCN-PAY-FORM, SCN-OVERDUE-CHECK
+describe("readPaidState", () => {
+  const state = (header: string[], ...payment: unknown[]) => readPaidState(rentCells(...payment), detectExtraColumns(header), detectPaymentColumns(header));
+  const PAID_AMOUNT_HEADER = PARTS_HEADER.slice(0, 9);
+  const SHORTFALL_HEADER = [...HEADER, "Nedoplatek pohledávky / závazku"];
+
+  it("takes a row with a payment date and a shortfall for partly paid", () => {
+    expect(state(PARTS_HEADER, "3. 5. 2026", "5 000,00", "10 000,00")).toEqual({ paid: false, remaining: 10000 });
+    expect(state(PARTS_HEADER, 46145, 5000, 10000)).toEqual({ paid: false, remaining: 10000 });
+    expect(state(PARTS_HEADER, "3. 5. 2026", "15 000,00", "0,00")).toEqual({ paid: true });
+  });
+
+  it("without a shortfall takes the amount less the amount paid", () => {
+    expect(state(PARTS_HEADER, "3. 5. 2026", "5 000,00", "")).toEqual({ paid: false, remaining: 10000 });
+    expect(state(PAID_AMOUNT_HEADER, "3. 5. 2026", "5 000,00")).toEqual({ paid: false, remaining: 10000 });
+    expect(state(PAID_AMOUNT_HEADER, "3. 5. 2026", "15 000,00")).toEqual({ paid: true });
+    expect(state(PAID_AMOUNT_HEADER, "3. 5. 2026", "převodem")).toEqual({ paid: true });
+  });
+
+  it("keeps a row marked paid by hand settled, whatever its shortfall shows", () => {
+    expect(state(PARTS_HEADER, "ano", "", "15 000,00")).toEqual({ paid: true });
+    expect(state(PARTS_HEADER, "ano", null, 15000)).toEqual({ paid: true });
+    expect(state(PAID_AMOUNT_HEADER, "ano", "")).toEqual({ paid: true });
+  });
+
+  it("counts a shortfall in a sheet without the amount paid", () => {
+    expect(state(SHORTFALL_HEADER, "3. 5. 2026", "10 000,00")).toEqual({ paid: false, remaining: 10000 });
+    expect(state(SHORTFALL_HEADER, "3. 5. 2026", "0")).toEqual({ paid: true });
+    expect(state(SHORTFALL_HEADER, "3. 5. 2026", "")).toEqual({ paid: true });
+  });
+
+  it("goes by the paid column alone when it says unpaid, or without the payment columns", () => {
+    expect(state(PARTS_HEADER, "ne", "5 000,00", "10 000,00")).toEqual({ paid: false });
+    expect(state(PARTS_HEADER, "", "", "")).toEqual({ paid: false });
+    expect(state(HEADER, "3. 5. 2026")).toEqual({ paid: true });
+    expect(state(HEADER, "ne")).toEqual({ paid: false });
+  });
+
+  it("takes an overpayment for paid, and rounds to cents", () => {
+    expect(state(PARTS_HEADER, "3. 5. 2026", 15500, -500)).toEqual({ paid: true });
+    expect(state(PAID_AMOUNT_HEADER, "3. 5. 2026", 15500)).toEqual({ paid: true });
+    expect(state(PARTS_HEADER, "3. 5. 2026", 14999.99, 0.01)).toEqual({ paid: false, remaining: 0.01 });
+    expect(state(PARTS_HEADER, "3. 5. 2026", 15000, 0.004)).toEqual({ paid: true });
+    // 15000 - 14999.9 is 0.1000000000003638 in floating point.
+    expect(state(PAID_AMOUNT_HEADER, "3. 5. 2026", "14 999,90")).toEqual({ paid: false, remaining: 0.1 });
+  });
+});
+
 // covers: SCN-OVERDUE-CHECK
 describe("checkOverdue", () => {
   const april = (options: Partial<ReceivableRow> = {}) => row("Nájemce A", "2026-04-15", options);
@@ -216,6 +269,17 @@ describe("checkOverdue", () => {
   it("is fine when paid, and alerts only once per period", () => {
     expect(checkOverdue(definition, [april()], "2026-04-25").status).toBe("paid");
     expect(checkOverdue({ ...definition, lastAlertedPeriod: "2026-04" }, [april({ paid: false })], "2026-04-25").status).toBe("already-alerted");
+  });
+
+  it("is overdue when the period's receivable is only partly paid, once per period", () => {
+    const read = (...payment: unknown[]) => {
+      const result = readReceivables(PARTS_HEADER, [rentCells(...payment)], detectExtraColumns(PARTS_HEADER), 7);
+      return result.ok ? result.rows : [];
+    };
+    const partly = read("20. 4. 2026", 5000, 10000);
+    expect(checkOverdue(definition, partly, "2026-04-25")).toMatchObject({ status: "overdue", row: { rowNumber: 7, paid: false, remaining: 10000 } });
+    expect(checkOverdue({ ...definition, lastAlertedPeriod: "2026-04" }, partly, "2026-04-25").status).toBe("already-alerted");
+    expect(checkOverdue(definition, read("24. 4. 2026", 15000, 0), "2026-04-25").status).toBe("paid");
   });
 
   it("does not miss a deadline that falls into the next month", () => {

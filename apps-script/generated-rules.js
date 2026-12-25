@@ -66,6 +66,7 @@ var HomeFinanceRules = (() => {
     alertDefinitions: () => alertDefinitions,
     alertFlagFrom: () => alertFlagFrom,
     alertedTemplates: () => alertedTemplates,
+    amountDue: () => amountDue,
     amountText: () => amountText,
     canDeleteListItem: () => canDeleteListItem,
     checkOverdue: () => checkOverdue,
@@ -148,6 +149,7 @@ var HomeFinanceRules = (() => {
     readDepreciationRows: () => readDepreciationRows,
     readDueDateExceptions: () => readDueDateExceptions,
     readItems: () => readItems,
+    readPaidState: () => readPaidState,
     readPeriodKey: () => readPeriodKey,
     readReceivables: () => readReceivables,
     readTaxRows: () => readTaxRows,
@@ -155,6 +157,7 @@ var HomeFinanceRules = (() => {
     receivablesPayablesChanges: () => receivablesPayablesChanges,
     rejectionToSheetRow: () => rejectionToSheetRow,
     repeatRowValues: () => repeatRowValues,
+    roundAmount: () => roundAmount,
     scheduleOf: () => scheduleOf,
     sheetDate: () => sheetDate,
     shiftDateText: () => shiftDateText,
@@ -289,6 +292,7 @@ var HomeFinanceRules = (() => {
     if (!/^-?\d+([.,]\d+)?$/.test(text)) return null;
     return Number(text.replace(",", "."));
   }
+  var roundAmount = (amount) => Math.round(amount * 100) / 100;
 
   // packages/rules/src/sheets.ts
   var INCOME_EXPENSES = {
@@ -454,12 +458,23 @@ var HomeFinanceRules = (() => {
     if (text === "" || ["ne", "no", "false", "nie", "0", "-"].includes(text)) return false;
     return true;
   }
+  function readPaidState(row, extra, payment) {
+    const at = (index) => index === null ? null : row[index];
+    if (!parsePaid(at(extra.paid))) return { paid: false };
+    if (payment.paidAmount !== null && normalizeHeader(at(payment.paidAmount)) === "") return { paid: true };
+    const amount = parseAmount(at(extra.amount));
+    const paidAmount = parseAmount(at(payment.paidAmount));
+    const difference = amount === null || paidAmount === null ? 0 : amount - paidAmount;
+    const remaining = roundAmount(parseAmount(at(payment.shortfall)) ?? difference);
+    return remaining > 0 ? { paid: false, remaining } : { paid: true };
+  }
   function readReceivables(headerRow, dataRows, extra, firstDataRowNumber) {
     const lookup2 = findColumns(headerRow, RECEIVABLES_PAYABLES.headers);
     if (!lookup2.ok) return lookup2;
     const c = lookup2.columns;
     const at = (row, index) => index === null ? null : row[index];
     const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
+    const payment = detectPaymentColumns(headerRow);
     const rows = [];
     dataRows.forEach((row, i) => {
       if (normalizeHeader(row[c.itemType.index]) !== RECEIVABLE) return;
@@ -470,7 +485,7 @@ var HomeFinanceRules = (() => {
         property: normalizeHeader(at(row, property)),
         amount: parseAmount(at(row, extra.amount)),
         dueDate: parseDate(at(row, extra.dueDate)),
-        paid: parsePaid(at(row, extra.paid))
+        ...readPaidState(row, extra, payment)
       });
     });
     return { ok: true, rows };
@@ -1132,6 +1147,7 @@ var HomeFinanceRules = (() => {
     if (!lookup2.ok) return lookup2;
     const c = lookup2.columns;
     const extra = detectExtraColumns(headerRow);
+    const payment = detectPaymentColumns(headerRow);
     const entry = detectEntryDateColumn(headerRow);
     const property = findOptionalColumn(headerRow, PROPERTY_HEADER);
     const at = (row, index) => index === null ? null : row[index];
@@ -1153,7 +1169,7 @@ var HomeFinanceRules = (() => {
         amount: parseAmount(at(row, extra.amount)),
         dueDate: parseDate(at(row, extra.dueDate)),
         entryDate: parseDate(at(row, entry)),
-        paid: parsePaid(at(row, extra.paid)),
+        ...readPaidState(row, extra, payment),
         ...Object.fromEntries(texts.map(([key, index]) => [key, String(at(row, index) ?? "").trim()]).filter(([, value]) => value !== ""))
       });
     });
@@ -1294,6 +1310,7 @@ var HomeFinanceRules = (() => {
     return { amount: list[side], total: columns.total[side] ?? null };
   }
   var amountText = (amount) => amount === null ? "" : String(amount).replace(".", ",");
+  var amountDue = (item) => item.remaining ?? item.amount;
   function paymentRowValues(incomeHeaderRow, item, t, paymentDate, account = "") {
     const values = incomeHeaderRow.map(() => "");
     const lookup2 = findColumns(incomeHeaderRow, INCOME_EXPENSES.headers);
@@ -1304,15 +1321,16 @@ var HomeFinanceRules = (() => {
     }
     const date = detectPaymentDateColumn(incomeHeaderRow);
     if (date !== null) values[date] = sheetDate(paymentDate);
+    const due = amountText(amountDue(item));
     if (splitAmountColumns(incomeHeaderRow)) {
       const columns = paymentAmountColumns(incomeHeaderRow, t?.taxCategoryCode ?? "");
       if (columns) {
-        values[columns.amount] = amountText(item.amount);
-        if (columns.total !== null) values[columns.total] = amountText(item.amount);
+        values[columns.amount] = due;
+        if (columns.total !== null) values[columns.total] = due;
       }
     } else {
       const { amount } = detectExtraColumns(incomeHeaderRow);
-      if (amount !== null) values[amount] = amountText(item.amount);
+      if (amount !== null) values[amount] = due;
     }
     const put = (index, value) => {
       if (index !== null && value) values[index] = value;
@@ -1330,10 +1348,11 @@ var HomeFinanceRules = (() => {
     const amounts = indexes.map((i) => parseAmount(values[i])).filter((a) => a !== null);
     return amounts.length === 0 ? null : roundAmount(amounts.reduce((sum, a) => sum + a, 0));
   }
-  var roundAmount = (amount) => Math.round(amount * 100) / 100;
   function paidRowCells(headerRow, rowValues, paidOn, paymentAmount, formulas = []) {
-    const { amount, paid } = detectExtraColumns(headerRow);
-    const { paidAmount, shortfall } = detectPaymentColumns(headerRow);
+    const extra = detectExtraColumns(headerRow);
+    const payment = detectPaymentColumns(headerRow);
+    const { amount, paid } = extra;
+    const { paidAmount, shortfall } = payment;
     const cells = [];
     const put = (index, value) => {
       if (index !== null && formulas[index] !== true) cells.push({ index, value });
@@ -1341,10 +1360,10 @@ var HomeFinanceRules = (() => {
     if (paid !== null) put(paid, paidOn);
     if (paymentAmount === null) return cells;
     const earlier = paidAmount === null || formulas[paidAmount] === true ? null : parseAmount(rowValues[paidAmount]);
-    const total = roundAmount((earlier ?? 0) + paymentAmount);
-    put(paidAmount, amountText(total));
+    put(paidAmount, amountText(roundAmount((earlier ?? 0) + paymentAmount)));
     const itemAmount = amount === null ? null : parseAmount(rowValues[amount]);
-    if (itemAmount !== null) put(shortfall, amountText(roundAmount(itemAmount - total)));
+    const due = readPaidState(rowValues, extra, payment).remaining ?? (itemAmount === null ? null : itemAmount - (earlier ?? 0));
+    if (due !== null) put(shortfall, amountText(roundAmount(due - paymentAmount)));
     return cells;
   }
   function lastPaymentAccount(incomeHeaderRow, incomeRows, items, identity) {
@@ -1567,18 +1586,20 @@ var HomeFinanceRules = (() => {
     const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
     return `${amount < 0 ? "-" : ""}${grouped},${fraction} Kč`;
   }
-  function describe(definition) {
-    const amount = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
+  function describe(definition, result) {
+    const remaining = result.row?.remaining;
+    const full = definition.amount === null ? "" : `, ${formatAmountCs(definition.amount)}`;
+    const amount = remaining === void 0 ? full : `, zbývá ${formatAmountCs(remaining)}`;
     return `${itemLabel(definition)} (${PERIODS[definition.period]}${amount})`;
   }
   function ownerAlert(definition, result, context) {
-    const recorded = result.row ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a není označená jako uhrazená.` : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
+    const recorded = result.row ? `Pohledávka je v listu „Pohledávky a závazky“ na řádku ${result.row.rowNumber} a ${result.row.remaining === void 0 ? "není označená jako uhrazená" : "je uhrazená jen zčásti"}.` : `Pohledávka za toto období v listu „Pohledávky a závazky“ chybí, takže úhradu nelze ověřit.`;
     const draft = context.tenantEmail ? `Koncept e-mailu nájemci (${context.tenantEmail}) je připravený v Gmailu; dostanete o něm zvláštní zprávu.` : `Koncept e-mailu nájemci připravený není: v listu „${TEMPLATES.sheetName}“ ve sloupci „${TEMPLATES.alertHeaders.tenantEmail}“ chybí jeho platná e-mailová adresa.`;
     return {
       subject: `Platba po splatnosti: ${definition.counterparty}, ${itemLabel(definition)} ${result.periodKey}`,
       body: [
         `Nájemce: ${definition.counterparty}`,
-        `Platba: ${describe(definition)}`,
+        `Platba: ${describe(definition, result)}`,
         `Období: ${result.periodKey}`,
         `Splatnost: ${formatDateCs(result.dueDate)} (tolerance ${definition.graceDays} dní)`,
         `Po splatnosti: ${result.daysOverdue} dní`,
@@ -1593,15 +1614,17 @@ var HomeFinanceRules = (() => {
     };
   }
   function tenantDraft(definition, result) {
-    const amount = definition.amount === null ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
+    const remaining = result.row?.remaining;
+    const amount = definition.amount === null || remaining !== void 0 ? "" : ` ve výši ${formatAmountCs(definition.amount)}`;
+    const state = remaining === void 0 ? "ji neevidujeme" : `z ní evidujeme jen část, zbývá uhradit ${formatAmountCs(remaining)}`;
     return {
       subject: `Připomenutí platby: ${itemLabel(definition)} za ${result.periodKey}`,
       body: [
         "Dobrý den,",
         "",
-        `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")}${definition.property ? ` (${definition.property})` : ""} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ji neevidujeme.`,
+        `dovoluji si připomenout platbu ${definition.itemSubtype.toLocaleLowerCase("cs")}${definition.property ? ` (${definition.property})` : ""} za období ${result.periodKey}${amount}, která byla splatná ${formatDateCs(result.dueDate)}. K dnešnímu dni ${state}.`,
         "",
-        "Prosím o její úhradu. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.",
+        `Prosím o ${remaining === void 0 ? "její úhradu" : "úhradu zbývající částky"}. Pokud jste platbu již odeslali, dejte mi prosím vědět a tuto zprávu považujte za bezpředmětnou.`,
         "",
         "Děkuji a přeji hezký den."
       ].join("\n")
@@ -1624,7 +1647,7 @@ var HomeFinanceRules = (() => {
     ].join(" ");
   }
   function overduePush(definition, result, context) {
-    const what = context.details ? `${definition.counterparty}: ${describe(definition)}` : "Jedna z hlídaných plateb";
+    const what = context.details ? `${definition.counterparty}: ${describe(definition, result)}` : "Jedna z hlídaných plateb";
     return {
       emoji: "⚠️",
       title: "Platba po splatnosti",
@@ -1698,9 +1721,11 @@ ${escapeHtml(push.message)}`,
   }
   function repeatRowValues(headers, values, formulas = []) {
     const { paid } = detectExtraColumns(headers);
+    const { paidAmount, shortfall } = detectPaymentColumns(headers);
+    const cleared = [paid, paidAmount, shortfall];
     return values.map((value, index) => {
       if (formulas[index] === true) return "";
-      if (index === paid || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
+      if (cleared.includes(index) || DOCUMENT_NUMBER.test(normalizeHeader(headers[index]))) return "";
       return shiftDateText(value, 1) ?? value;
     });
   }

@@ -35,12 +35,12 @@ pie showData title Scenarios by automated test layers
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
 | [SCN-ROW-MENU](business-logic.md#scn-row-menu-the-operations-on-a-record-in-its-menu): The operations on a record in its menu | — | — | ✅ 1 | ✅ |
-| [SCN-BULK-DELETE](business-logic.md#scn-bulk-delete-delete-selected-records-at-once): Delete selected records at once | ✅ 1 | — | ✅ 4 | ✅ |
+| [SCN-BULK-DELETE](business-logic.md#scn-bulk-delete-delete-selected-records-at-once): Delete selected records at once | ✅ 1 | — | ✅ 5 | ✅ |
 | [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | ✅ 2 | — | ✅ 5 | ✅ |
 | [SCN-ITEM-IDENTITY](business-logic.md#scn-item-identity-which-rows-are-one-item): Which rows are one item | ✅ 3 | ✅ 1 | ✅ 1 | — |
-| [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 10 | — | ✅ 5 | ✅ |
+| [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 10 | — | ✅ 6 | ✅ |
 | [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 2 | — | ✅ 2 | — |
-| [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 3 | ✅ |
+| [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 4 | ✅ |
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 2 | ✅ |
 | [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 4 | — | ✅ 7 | ✅ |
 | [SCN-PAY-FORM](business-logic.md#scn-pay-form-what-the-payment-form-holds): What the payment form holds | ✅ 9 | — | ✅ 3 | ✅ |
@@ -55,8 +55,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 6 | — | ✅ 5 | ✅ |
 | [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alerts): Save alerts | ✅ 3 | — | ✅ 3 | ✅ |
 | [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert): Add an alert | ✅ 2 | — | ✅ 4 | ✅ |
-| [SCN-ALERT-EDIT](business-logic.md#scn-alert-edit-edit-an-alert): Edit an alert | ✅ 2 | — | ✅ 1 | ✅ |
-| [SCN-ALERT-MANAGE](business-logic.md#scn-alert-manage-switch-off-or-delete-an-alert): Switch off or delete an alert | — | — | ✅ 2 | ✅ |
+| [SCN-ALERT-EDIT](business-logic.md#scn-alert-edit-edit-an-alert): Edit an alert | ✅ 2 | — | ✅ 2 | ✅ |
+| [SCN-ALERT-MANAGE](business-logic.md#scn-alert-manage-switch-off-or-delete-an-alert): Switch off or delete an alert | — | — | ✅ 3 | ✅ |
 | [SCN-ALERT-REJECT](business-logic.md#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones): Reject a proposal and list the rejected ones | ✅ 4 | ✅ 1 | ✅ 3 | ✅ |
 | [SCN-ALERT-MIGRATE](business-logic.md#scn-alert-migrate-move-the-old-alert-definitions-onto-templates): Move the old alert definitions onto templates | ✅ 2 | ✅ 1 | ✅ 3 | ✅ |
 | [SCN-OVERDUE-CHECK](business-logic.md#scn-overdue-check-decide-whether-a-receivable-is-overdue): Decide whether a receivable is overdue | ✅ 7 | ✅ 1 | ✅ 2 | ✅ |
@@ -177,7 +177,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
 - End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
 - End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L117) (`e2e/addRow.spec.ts`)
-- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L514) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L547) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [the row form lists only the columns of the entry](../e2e/rowFormFields.spec.ts#L22) (`e2e/rowFormFields.spec.ts`)
 - End-to-end: [the row form sizes each field by its column](../e2e/rowFormFields.spec.ts#L46) (`e2e/rowFormFields.spec.ts`)
 
@@ -210,7 +210,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [deletes the selected rows at once, only after confirmation](../e2e/bulkDelete.spec.ts#L17) (`e2e/bulkDelete.spec.ts`)
 - End-to-end: [selects a page, lets hidden rows go and deletes nothing when a selected row changed meanwhile](../e2e/bulkDelete.spec.ts#L43) (`e2e/bulkDelete.spec.ts`)
 - End-to-end: [deletes selected templates at once](../e2e/bulkDelete.spec.ts#L95) (`e2e/bulkDelete.spec.ts`)
-- End-to-end: [deletes selected list items at once and keeps one](../e2e/bulkDelete.spec.ts#L112) (`e2e/bulkDelete.spec.ts`)
+- End-to-end: [deletes no template when the row of a selected one changed meanwhile](../e2e/bulkDelete.spec.ts#L112) (`e2e/bulkDelete.spec.ts`)
+- End-to-end: [deletes selected list items at once and keeps one](../e2e/bulkDelete.spec.ts#L129) (`e2e/bulkDelete.spec.ts`)
 
 ### SCN-OTHER-SHEETS: Any other sheet
 
@@ -246,14 +247,15 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L112) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [tells two flats of one tenant apart by the column Týkající se těchto nemovitostí](../e2e/recurringItems.spec.ts#L163) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [edits, switches off and deletes a template](../e2e/recurringItems.spec.ts#L286) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [chooses the item, due day and tax category from select boxes](../e2e/recurringItems.spec.ts#L311) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [neither edits nor deletes a template whose row changed meanwhile, and says so](../e2e/recurringItems.spec.ts#L311) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [chooses the item, due day and tax category from select boxes](../e2e/recurringItems.spec.ts#L344) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-VALUES: A template's name and the values of its rows
 
 - Unit: [numbers the document in the year the row arose, not the year it is due](../packages/rules/src/templates.test.ts#L268) (`packages/rules/src/templates.test.ts`)
 - Unit: [values a template gives its rows](../packages/rules/src/templates.test.ts#L445) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L112) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L458) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L491) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-ORDER: Templates in the order they are entered
 
@@ -265,7 +267,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [skips periods already recorded, also ahead, and puts switched-off templates last](../packages/rules/src/templates.test.ts#L223) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [lists templates by the next expected entry and records them](../e2e/recurringItems.spec.ts#L193) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [edits, switches off and deletes a template](../e2e/recurringItems.spec.ts#L286) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [explains how to make the first template](../e2e/recurringItems.spec.ts#L368) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [neither edits nor deletes a template whose row changed meanwhile, and says so](../e2e/recurringItems.spec.ts#L311) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [explains how to make the first template](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-RECORD: Record a receivable or liability from its template
 
@@ -280,13 +283,13 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [prefills the income row of a payment from the template](../packages/rules/src/templates.test.ts#L279) (`packages/rules/src/templates.test.ts`)
 - Unit: [prefills the payment of a partly paid item with what remains](../packages/rules/src/templates.test.ts#L296) (`packages/rules/src/templates.test.ts`)
 - Unit: [settles an item with its second payment, with or without the amount paid in the sheet](../packages/rules/src/templates.test.ts#L341) (`packages/rules/src/templates.test.ts`)
-- End-to-end: [marks a receivable as paid and writes the income row](../e2e/recurringItems.spec.ts#L375) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L436) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L452) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L514) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [says that the payment is written when the receivable changed meanwhile](../e2e/recurringItems.spec.ts#L529) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [says not to enter the payment again when its receivable could not be marked](../e2e/recurringItems.spec.ts#L541) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [marks a receivable as paid and writes the income row](../e2e/recurringItems.spec.ts#L408) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L434) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L469) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L485) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L547) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says that the payment is written when the receivable changed meanwhile](../e2e/recurringItems.spec.ts#L562) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says not to enter the payment again when its receivable could not be marked](../e2e/recurringItems.spec.ts#L574) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-PAY-FORM: What the payment form holds
 
@@ -299,9 +302,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [writes the date, the amount paid and the shortfall to the paid item](../packages/rules/src/templates.test.ts#L316) (`packages/rules/src/templates.test.ts`)
 - Unit: [settles an item with its second payment, with or without the amount paid in the sheet](../packages/rules/src/templates.test.ts#L341) (`packages/rules/src/templates.test.ts`)
 - Unit: [the payment of an item](../packages/rules/src/templates.test.ts#L464) (`packages/rules/src/templates.test.ts`)
-- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L458) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [says not to enter the payment again when its receivable could not be marked](../e2e/recurringItems.spec.ts#L541) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L434) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L491) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says not to enter the payment again when its receivable could not be marked](../e2e/recurringItems.spec.ts#L574) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 
@@ -343,7 +346,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-LISTS-EDIT: Edit the dropdown lists
 
 - Unit: [list items](../packages/rules/src/lists.test.ts#L5) (`packages/rules/src/lists.test.ts`)
-- End-to-end: [deletes selected list items at once and keeps one](../e2e/bulkDelete.spec.ts#L112) (`e2e/bulkDelete.spec.ts`)
+- End-to-end: [deletes selected list items at once and keeps one](../e2e/bulkDelete.spec.ts#L129) (`e2e/bulkDelete.spec.ts`)
 - End-to-end: [adds, renames and deletes items of a dropdown list, changing only its named range](../e2e/listsAndOtherSheets.spec.ts#L14) (`e2e/listsAndOtherSheets.spec.ts`)
 - End-to-end: [offers an added list item in the dropdowns of the records](../e2e/listsAndOtherSheets.spec.ts#L50) (`e2e/listsAndOtherSheets.spec.ts`)
 - End-to-end: [keeps the last item of a list and refuses a change when the list changed meanwhile](../e2e/listsAndOtherSheets.spec.ts#L73) (`e2e/listsAndOtherSheets.spec.ts`)
@@ -413,10 +416,12 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [period keys](../packages/rules/src/alerts.test.ts#L566) (`packages/rules/src/alerts.test.ts`)
 - Unit: [saving an alert onto a template](../packages/rules/src/alertTemplates.test.ts#L175) (`packages/rules/src/alertTemplates.test.ts`)
 - End-to-end: [edits every field of a saved alert](../e2e/alertDefinitions.spec.ts#L109) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [changes no alert when the row of its template changed meanwhile, and says so](../e2e/alertTemplates.spec.ts#L186) (`e2e/alertTemplates.spec.ts`)
 
 ### SCN-ALERT-MANAGE: Switch off or delete an alert
 
 - End-to-end: [switches an alert off and deletes it, keeping the template](../e2e/alertTemplates.spec.ts#L163) (`e2e/alertTemplates.spec.ts`)
+- End-to-end: [changes no alert when the row of its template changed meanwhile, and says so](../e2e/alertTemplates.spec.ts#L186) (`e2e/alertTemplates.spec.ts`)
 - End-to-end: [switches an alert off and deletes another](../e2e/editDelete.spec.ts#L118) (`e2e/editDelete.spec.ts`)
 
 ### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
@@ -450,7 +455,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [the properties in the overdue alerts](../packages/rules/src/itemIdentity.test.ts#L164) (`packages/rules/src/itemIdentity.test.ts`)
 - Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L238) (`test/apps-script/overdue.test.ts`)
 - End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L36) (`e2e/alerts.spec.ts`)
-- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L434) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
 

@@ -466,7 +466,7 @@ The form is the one of SCN-ADD-ROW, with its dropdown chain. After "Uložit", th
 
 If something remains, the message says how much ("… na řádku … zbývá uhradit …") instead of calling the row paid, and "Uhrazeno" stays in its menu for the rest.
 
-The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to add the payment to the item by hand, not to enter it again. The same message comes when an error stops the app between the two writes. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`views/SheetListView.vue`](../app/src/views/SheetListView.vue).
+The two amount columns are optional and found by header text (an amount header with "inkas" or "úhrad", and "nedoplat"); they are never taken for the item's amount or paid column. "Datum inkasa / úhrady" is no amount: it is the paid column. A formula cell among them is left alone. This happens only if the row still holds what was shown. Otherwise the income row is kept, and the owner is told to add the payment to the item by hand, not to enter it again. The same message comes when an error stops the app between the two writes. "Zrušit" writes nothing. Code: [`paymentRowValues`, `paidRowCells`](../packages/rules/src/templates.ts), [`records/payment.ts`](../app/src/records/payment.ts).
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 

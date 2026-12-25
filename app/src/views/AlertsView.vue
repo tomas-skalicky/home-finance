@@ -50,6 +50,7 @@ import {
 } from "../alerts/alertsData";
 import { definitionErrorText } from "../alerts/definitionErrors";
 import AlertForm from "../components/AlertForm.vue";
+import ConfirmDialog from "../components/ConfirmDialog.vue";
 import Pager from "../components/Pager.vue";
 import RowMenu from "../components/RowMenu.vue";
 import SessionError from "../components/SessionError.vue";
@@ -458,6 +459,9 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
       @save="onFormSave"
       @cancel="formState = null"
     />
+    <ConfirmDialog v-if="confirmDelete" :label="t('alerts.delete')" @confirm="remove(confirmDelete)" @cancel="confirmDelete = null">
+      <p>{{ t("alerts.confirmDelete", { tenant: confirmDelete.counterparty, type: itemLabel(confirmDelete) }) }}</p>
+    </ConfirmDialog>
     <p v-if="busy" class="hint" role="status">{{ t("common.working") }}</p>
     <SessionError :error="error" />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
@@ -539,13 +543,6 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
                 </button>
               </RowMenu>
             </p>
-            <div v-if="confirmDelete?.rowNumber === definition.rowNumber" role="alertdialog" :aria-label="t('alerts.delete')">
-              <p>{{ t("alerts.confirmDelete", { tenant: definition.counterparty, type: itemLabel(definition) }) }}</p>
-              <p class="actions">
-                <button type="button" class="danger" :disabled="busy" @click="remove(definition)">{{ t("alerts.delete") }}</button>
-                <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
-              </p>
-            </div>
           </li>
         </ul>
         <Pager v-if="savedList.length > 0" :pagination="savedPages" :label="t('list.pager')" />

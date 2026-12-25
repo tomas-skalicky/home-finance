@@ -26,6 +26,7 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { SheetsApiError, a1Range, appendRow, batchUpdate, getRangeLists, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
 import { fieldWidth } from "../fieldWidths";
+import { useFormInView } from "../formInView";
 import { useSession } from "../session";
 
 export type EditTarget = { rowNumber: number; values: string[]; formulas: boolean[] };
@@ -78,6 +79,9 @@ const isFormula = (index: number) => props.edit?.formulas[index] === true;
 const fieldErrors = reactive<Record<number, string>>({});
 const sheetId = ref<number | null>(null);
 const ready = ref(false);
+const formElement = ref<HTMLFormElement | null>(null);
+// The fields come once their choices are read.
+useFormInView(formElement, () => ready.value && !busy.value);
 const conflict = ref<string | null>(null);
 
 const rootIndex = computed(() => columns[rootKey]?.index ?? -1);
@@ -312,7 +316,7 @@ function save() {
 </script>
 
 <template>
-  <form class="add-row" novalidate @submit.prevent="save">
+  <form ref="formElement" class="add-row" novalidate @submit.prevent="save">
     <h3>
       {{
         edit ? t("form.editTitle", { row: edit.rowNumber }) : repeat ? t("form.repeatTitle", { row: repeat.rowNumber }) : (prefill?.title ?? t("form.title"))

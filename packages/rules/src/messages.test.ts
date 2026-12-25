@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { AlertDefinition, OverdueResult } from "./alerts";
 import {
+  draftFailedPush,
+  failedItems,
   draftNotice,
   draftPush,
   formatAmountCs,
@@ -154,4 +156,14 @@ describe("push notifications", () => {
     });
     expect(telegramMessage(problemPush("p"), "42")).not.toHaveProperty("reply_markup");
   });
+});
+
+// covers: SCN-OVERDUE-NOTIFY, SCN-PUSH
+it("names the items a job could not finish in a push only with details", () => {
+  const items = ["Nájemce A / Nájemné: Service unavailable"];
+  expect(failedItems(items, { details: true }).pushText).toContain("Nájemce A");
+  const { text, pushText } = failedItems(items, { details: false });
+  expect(text).toContain("Nájemce A");
+  expect(pushText).not.toContain("Nájemce A");
+  expect(draftFailedPush(definition, result, { details: false }).message).not.toContain("Nájemce A");
 });

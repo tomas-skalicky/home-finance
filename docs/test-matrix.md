@@ -49,7 +49,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 2 | ✅ |
 | [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 4 | — | ✅ 7 | ✅ |
 | [SCN-PAY-FORM](business-logic.md#scn-pay-form-what-the-payment-form-holds): What the payment form holds | ✅ 9 | — | ✅ 3 | ✅ |
-| [SCN-TEMPLATE-AUTO](business-logic.md#scn-template-auto-daily-recording-of-fixed-amounts): Daily recording of fixed amounts | ✅ 1 | ✅ 6 | — | ✅ |
+| [SCN-TEMPLATE-AUTO](business-logic.md#scn-template-auto-daily-recording-of-fixed-amounts): Daily recording of fixed amounts | ✅ 1 | ✅ 7 | — | ✅ |
 | [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 4 | — | ✅ 4 | ✅ |
 | [SCN-TAX-DEPRECIATION](business-logic.md#scn-tax-depreciation-depreciation-from-zásoby-a-majetek): Depreciation from "Zásoby a majetek" | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-TAX-FLAT-RATE](business-logic.md#scn-tax-flat-rate-actual-expenses-or-the-30--flat-rate): Actual expenses or the 30 % flat rate | ✅ 2 | — | ✅ 3 | ✅ |
@@ -65,8 +65,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-ALERT-REJECT](business-logic.md#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones): Reject a proposal and list the rejected ones | ✅ 4 | ✅ 1 | ✅ 3 | ✅ |
 | [SCN-ALERT-MIGRATE](business-logic.md#scn-alert-migrate-move-the-old-alert-definitions-onto-templates): Move the old alert definitions onto templates | ✅ 2 | ✅ 1 | ✅ 3 | ✅ |
 | [SCN-OVERDUE-CHECK](business-logic.md#scn-overdue-check-decide-whether-a-receivable-is-overdue): Decide whether a receivable is overdue | ✅ 7 | ✅ 1 | ✅ 2 | ✅ |
-| [SCN-OVERDUE-NOTIFY](business-logic.md#scn-overdue-notify-daily-overdue-notifications-and-draft-to-the-tenant): Daily overdue notifications and draft to the tenant | ✅ 3 | ✅ 1 | — | ✅ |
-| [SCN-PUSH](business-logic.md#scn-push-push-notifications-instead-of-or-besides-e-mail): Push notifications instead of or besides e-mail | ✅ 1 | ✅ 3 | — | ✅ |
+| [SCN-OVERDUE-NOTIFY](business-logic.md#scn-overdue-notify-daily-overdue-notifications-and-draft-to-the-tenant): Daily overdue notifications and draft to the tenant | ✅ 4 | ✅ 1 | — | ✅ |
+| [SCN-PUSH](business-logic.md#scn-push-push-notifications-instead-of-or-besides-e-mail): Push notifications instead of or besides e-mail | ✅ 2 | ✅ 3 | — | ✅ |
 | [SCN-DEP-POLICY](workflows.md#scn-dep-policy-dependency-policy): Dependency policy | ✅ 4 | — | — | — |
 
 Counts are the annotated `describe`/`it`/`test` blocks; a `describe` usually holds several tests.
@@ -272,7 +272,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [writes and reads the properties of a rejected item in their column](../packages/rules/src/alerts.test.ts#L375) (`packages/rules/src/alerts.test.ts`)
 - Unit: [the properties as part of an item](../packages/rules/src/itemIdentity.test.ts#L76) (`packages/rules/src/itemIdentity.test.ts`)
 - Unit: [the properties in the overdue alerts](../packages/rules/src/itemIdentity.test.ts#L164) (`packages/rules/src/itemIdentity.test.ts`)
-- Apps Script: [keeps two flats of one tenant apart and writes each row](../test/apps-script/recurring.test.ts#L168) (`test/apps-script/recurring.test.ts`)
+- Apps Script: [keeps two flats of one tenant apart and writes each row](../test/apps-script/recurring.test.ts#L186) (`test/apps-script/recurring.test.ts`)
 - End-to-end: [tells two flats of one tenant apart by the column Týkající se těchto nemovitostí](../e2e/recurringItems.spec.ts#L164) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-SAVE: Save a row as a template
@@ -354,12 +354,13 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 
 - Unit: [records by itself only fixed amounts whose entry date has come](../packages/rules/src/templates.test.ts#L237) (`packages/rules/src/templates.test.ts`)
-- Apps Script: [writes a fixed-amount rent once its usual entry date has come, with its dropdowns](../test/apps-script/recurring.test.ts#L129) (`test/apps-script/recurring.test.ts`)
-- Apps Script: [does not write a period twice, nor templates that are not fixed](../test/apps-script/recurring.test.ts#L139) (`test/apps-script/recurring.test.ts`)
-- Apps Script: [waits for the entry date](../test/apps-script/recurring.test.ts#L147) (`test/apps-script/recurring.test.ts`)
-- Apps Script: [does nothing without the sheet, and stops on missing columns](../test/apps-script/recurring.test.ts#L155) (`test/apps-script/recurring.test.ts`)
-- Apps Script: [keeps two flats of one tenant apart and writes each row](../test/apps-script/recurring.test.ts#L168) (`test/apps-script/recurring.test.ts`)
-- Apps Script: [installs one daily trigger at 6:00, replacing an older one](../test/apps-script/recurring.test.ts#L194) (`test/apps-script/recurring.test.ts`)
+- Apps Script: [writes a fixed-amount rent once its usual entry date has come, with its dropdowns](../test/apps-script/recurring.test.ts#L133) (`test/apps-script/recurring.test.ts`)
+- Apps Script: [does not write a period twice, nor templates that are not fixed](../test/apps-script/recurring.test.ts#L143) (`test/apps-script/recurring.test.ts`)
+- Apps Script: [waits for the entry date](../test/apps-script/recurring.test.ts#L151) (`test/apps-script/recurring.test.ts`)
+- Apps Script: [does nothing without the sheet, and stops on missing columns](../test/apps-script/recurring.test.ts#L159) (`test/apps-script/recurring.test.ts`)
+- Apps Script: [records the other items when one fails, and tells the owner](../test/apps-script/recurring.test.ts#L174) (`test/apps-script/recurring.test.ts`)
+- Apps Script: [keeps two flats of one tenant apart and writes each row](../test/apps-script/recurring.test.ts#L186) (`test/apps-script/recurring.test.ts`)
+- Apps Script: [installs one daily trigger at 6:00, replacing an older one](../test/apps-script/recurring.test.ts#L212) (`test/apps-script/recurring.test.ts`)
 
 ### SCN-TAX-OVERVIEW: Annual totals per property
 
@@ -476,7 +477,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [proposeAlerts with approved, pending and rejected items](../packages/rules/src/alerts.test.ts#L441) (`packages/rules/src/alerts.test.ts`)
 - Unit: [refuses a definition for a rejected item, saying it is rejected](../packages/rules/src/alerts.test.ts#L551) (`packages/rules/src/alerts.test.ts`)
 - Unit: [proposeTemplateAlerts](../packages/rules/src/alertTemplates.test.ts#L263) (`packages/rules/src/alertTemplates.test.ts`)
-- Apps Script: [reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows](../test/apps-script/overdue.test.ts#L355) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows](../test/apps-script/overdue.test.ts#L381) (`test/apps-script/overdue.test.ts`)
 - End-to-end: [rejects a proposal, keeps it rejected after a reload and restores it](../e2e/alertRejections.spec.ts#L18) (`e2e/alertRejections.spec.ts`)
 - End-to-end: [never proposes an item that is approved or rejected, and refuses to add a rejected one by hand](../e2e/alertRejections.spec.ts#L55) (`e2e/alertRejections.spec.ts`)
 - End-to-end: [adds the column Stav to an alerts sheet made before it existed when a proposal is rejected](../e2e/alertRejections.spec.ts#L78) (`e2e/alertRejections.spec.ts`)
@@ -484,8 +485,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-ALERT-MIGRATE: Move the old alert definitions onto templates
 
 - Unit: [migrateDefinition](../packages/rules/src/alertTemplates.test.ts#L224) (`packages/rules/src/alertTemplates.test.ts`)
-- Unit: [names the definitions still waiting for the migration](../packages/rules/src/messages.test.ts#L69) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows](../test/apps-script/overdue.test.ts#L355) (`test/apps-script/overdue.test.ts`)
+- Unit: [names the definitions still waiting for the migration](../packages/rules/src/messages.test.ts#L71) (`packages/rules/src/messages.test.ts`)
+- Apps Script: [reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows](../test/apps-script/overdue.test.ts#L381) (`test/apps-script/overdue.test.ts`)
 - End-to-end: [adds the column Stav to an alerts sheet made before it existed when a proposal is rejected](../e2e/alertRejections.spec.ts#L78) (`e2e/alertRejections.spec.ts`)
 - End-to-end: [adds the e-mail column to an alerts sheet made before it existed, so its definitions can be migrated](../e2e/alerts.spec.ts#L150) (`e2e/alerts.spec.ts`)
 - End-to-end: [moves the definitions of the old Upozornění onto templates, keeping the rejected proposals](../e2e/alertTemplates.spec.ts#L74) (`e2e/alertTemplates.spec.ts`)
@@ -506,16 +507,18 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
 
 - Unit: [period keys](../packages/rules/src/alerts.test.ts#L566) (`packages/rules/src/alerts.test.ts`)
-- Unit: [formatting](../packages/rules/src/messages.test.ts#L42) (`packages/rules/src/messages.test.ts`)
-- Unit: [overdue e-mails](../packages/rules/src/messages.test.ts#L52) (`packages/rules/src/messages.test.ts`)
+- Unit: [formatting](../packages/rules/src/messages.test.ts#L44) (`packages/rules/src/messages.test.ts`)
+- Unit: [overdue e-mails](../packages/rules/src/messages.test.ts#L54) (`packages/rules/src/messages.test.ts`)
+- Unit: [names the items a job could not finish in a push only with details](../packages/rules/src/messages.test.ts#L162) (`packages/rules/src/messages.test.ts`)
 - Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L238) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 
-- Unit: [push notifications](../packages/rules/src/messages.test.ts#L111) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L409) (`test/apps-script/overdue.test.ts`)
-- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L482) (`test/apps-script/overdue.test.ts`)
-- Apps Script: [finding the Telegram chat ID](../test/apps-script/overdue.test.ts#L497) (`test/apps-script/overdue.test.ts`)
+- Unit: [push notifications](../packages/rules/src/messages.test.ts#L113) (`packages/rules/src/messages.test.ts`)
+- Unit: [names the items a job could not finish in a push only with details](../packages/rules/src/messages.test.ts#L162) (`packages/rules/src/messages.test.ts`)
+- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L435) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L508) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [finding the Telegram chat ID](../test/apps-script/overdue.test.ts#L523) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-DEP-POLICY: Dependency policy
 

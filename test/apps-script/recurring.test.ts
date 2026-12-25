@@ -73,6 +73,7 @@ function setup(options: { templates?: Grid | null; items?: Grid; namedRanges?: s
     ];
   }
   const dropdowns: string[] = [];
+  const mails: { subject: string; body: string }[] = [];
   const logs: string[] = [];
   const triggers: { handler: string; hour?: number; deleted?: boolean }[] = [{ handler: "recordRecurringItems" }, { handler: "checkOverdueReceivables" }];
   const sheet = (name: string) => {
@@ -116,12 +117,15 @@ function setup(options: { templates?: Grid | null; items?: Grid; namedRanges?: s
       },
     },
     Logger: { log: (message: string) => logs.push(message) },
+    Session: { getEffectiveUser: () => ({ getEmail: () => "owner@example.com" }) },
+    PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) },
+    MailApp: { sendEmail: (_to: string, subject: string, body: string) => mails.push({ subject, body }) },
   });
   const run = (now: Date) => {
     context.__now = now;
     return runInContext("RecurringItems.run(__now)", context) as string[];
   };
-  return { sheets, dropdowns, logs, triggers, run, context };
+  return { sheets, dropdowns, logs, mails, triggers, run, context };
 }
 
 describe("daily recording of recurring items", () => {
@@ -161,7 +165,21 @@ describe("daily recording of recurring items", () => {
       ],
     });
     expect(broken.run(d(2026, 12, 7))).toEqual([]);
-    expect(broken.logs.join("\n")).toContain("lacks columns: Pohledávka / Závazek");
+    expect(broken.mails).toHaveLength(1);
+    expect(broken.mails[0]!.subject).toBe("Zápis opakovaných položek neproběhl");
+    expect(broken.mails[0]!.body).toContain("List „Opakované položky“ nemá sloupce: Pohledávka / Závazek");
+  });
+
+  // covers: SCN-TEMPLATE-AUTO
+  it("records the other items when one fails, and tells the owner", () => {
+    const env = setup({ templates: [TEMPLATES_HEADER, rentTemplate("Nájemce A", "ano"), rentTemplate("Nájemce B", "ano")] });
+    env.sheets["Pohledávky a závazky"]!.push = function (row: unknown[]) {
+      if (row[3] === "Nájemce A") throw new Error("Service unavailable");
+      return Array.prototype.push.call(this, row);
+    };
+    expect(env.run(d(2026, 12, 7))).toEqual(["Nájemce B / Nájemné / 2026-12 => row 9"]);
+    expect(env.mails.map((m) => m.subject)).toEqual(["Zápis opakovaných položek proběhl jen zčásti"]);
+    expect(env.mails[0]!.body).toContain("Nájemce A / Nájemné / 2026-12: Service unavailable");
   });
 
   // covers: SCN-TEMPLATE-AUTO, SCN-ITEM-IDENTITY

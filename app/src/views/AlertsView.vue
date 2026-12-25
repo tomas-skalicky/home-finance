@@ -111,8 +111,11 @@ function manage(action: () => Promise<unknown>, done: string, status = manageSta
         return;
       }
       if (e instanceof TemplateMovedError) {
-        problem.value = t("templates.moved");
+        // The confirmation is closed: its row may hold another item once loaded again. The message
+        // comes after loading, which clears the previous one.
+        confirmDelete.value = null;
         await load();
+        problem.value = t("templates.moved");
         return;
       }
       throw e;

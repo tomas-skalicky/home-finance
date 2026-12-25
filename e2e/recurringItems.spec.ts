@@ -307,6 +307,39 @@ test("edits, switches off and deletes a template", async ({ page, app, sheets, d
   expect(sheets.row(demoId, "Opakované položky", 2)[3]).toBe("Nájemce B (demo)");
 });
 
+// covers: SCN-TEMPLATE-SAVE, SCN-TEMPLATE-ORDER
+test("neither edits nor deletes a template whose row changed meanwhile, and says so", async ({ page, app, sheets, demoId }) => {
+  await page.clock.setFixedTime(new Date("2026-05-12T10:00:00+02:00"));
+  sheets.addSheet(demoId, "Opakované položky", [TEMPLATES_HEADER, rentTemplate("Nájemce A (demo)", 15000, 15)]);
+  await open(page, app, "Opakované položky");
+  const moved = "Řádek šablony se mezitím změnil. Nic nebylo změněno; seznam je načtený znovu.";
+
+  await rowAction(templateRow(page, "Nájemce A (demo)"), "Upravit");
+  await field(page, "Úprava šablony: Nájemce A (demo)", "Částka").fill("16 000");
+  sheets.setCell(demoId, "Opakované položky", 2, 4, "Nájemce B (demo)");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  // The list is loaded again, and the message stays after it.
+  await expect(templateRows(page).locator("strong")).toHaveText(["Nájemce B (demo) || Krátkodobá"]);
+  await expect(page.getByRole("alert")).toHaveText(moved);
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.locator("form.add-row")).toHaveCount(0);
+  expect(sheets.row(demoId, "Opakované položky", 2).slice(3, 7)).toEqual(["Nájemce B (demo)", "", "Krátkodobá", 15000]);
+
+  // A success message from before does not stay beside the conflict either.
+  await rowAction(templateRow(page, "Nájemce B (demo)"), "Upravit");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Šablona pro Nájemce B (demo) byla uložena.");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await rowAction(templateRow(page, "Nájemce B (demo)"), "Smazat");
+  sheets.setCell(demoId, "Opakované položky", 2, 4, "Nájemce C (demo)");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
+  await expect(templateRows(page).locator("strong")).toHaveText(["Nájemce C (demo) || Krátkodobá"]);
+  await expect(page.getByRole("alert")).toHaveText(moved);
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  expect(sheets.row(demoId, "Opakované položky", 2)[3]).toBe("Nájemce C (demo)");
+});
+
 // covers: SCN-TEMPLATE-SAVE
 test("chooses the item, due day and tax category from select boxes", async ({ page, app, sheets, demoId }) => {
   await page.clock.setFixedTime(new Date("2026-05-12T10:00:00+02:00"));

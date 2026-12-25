@@ -181,3 +181,39 @@ test("switches an alert off and deletes it, keeping the template", async ({ page
   // Undecided again: proposed from its template.
   await expect(proposal(page, "Nájemce A (demo)")).toContainText("ze šablony");
 });
+
+// covers: SCN-ALERT-MANAGE, SCN-ALERT-EDIT
+test("changes no alert when the row of its template changed meanwhile, and says so", async ({ page, app, sheets, demoId }) => {
+  const header = [...NO_PROPERTY_HEADER.slice(0, 4), PROPERTY_HEADER, ...NO_PROPERTY_HEADER.slice(4)];
+  const alerted = [...withProperty(rentTemplate("Nájemce A (demo)", 15000, 15)), "ano", "najemce.a@example.com", 5];
+  sheets.addSheet(demoId, "Opakované položky", [header, alerted]);
+  await open(page, app, "Upozornění");
+  // Another item takes the row; afterwards the list is loaded again, the message stays, nothing is written.
+  const changeRow = (tenant: string) => sheets.setCell(demoId, "Opakované položky", 2, 4, tenant);
+  const expectMoved = async (tenant: string) => {
+    await expect(savedAlerts(page).locator("strong")).toHaveText([tenant]);
+    await expect(page.getByRole("alert")).toHaveText("Řádek šablony se mezitím změnil. Nic nebylo změněno; seznam je načtený znovu.");
+    await expect(page.getByRole("status")).toHaveCount(0);
+    const row = sheets.row(demoId, "Opakované položky", 2);
+    expect(["Odběratel / Dodavatel", "Částka", "Upozornit"].map((h) => row[header.indexOf(h)])).toEqual([tenant, 15000, "ano"]);
+  };
+
+  await expect(savedAlerts(page).locator("strong")).toHaveText(["Nájemce A (demo)"]);
+  changeRow("Nájemce X (demo)");
+  await rowAction(savedAlerts(page), "Vypnout");
+  await expectMoved("Nájemce X (demo)");
+
+  await rowAction(savedAlerts(page), "Smazat");
+  changeRow("Nájemce Y (demo)");
+  await page.getByRole("alertdialog").getByRole("button", { name: "Smazat" }).click();
+  await expectMoved("Nájemce Y (demo)");
+  // The confirmation does not stay open for the item that took the row.
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+  await rowAction(savedAlerts(page), "Upravit");
+  await templateField(page, "Částka").fill("16000");
+  changeRow("Nájemce Z (demo)");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expectMoved("Nájemce Z (demo)");
+  await expect(page.getByRole("heading", { name: /^Úprava upozornění/ })).toHaveCount(0);
+});

@@ -172,6 +172,15 @@ function recordSelected() {
   record(withAmount, without.length > 0 ? t("templates.skippedNoAmount", { names: without.map((s) => s.template.counterparty).join(", ") }) : null);
 }
 
+// After TemplateMovedError: nothing was written, so the list is loaded again and the owner told. The
+// message comes after loading, which clears the previous one.
+async function reloadMoved() {
+  closeForms();
+  status.value = null;
+  await load();
+  problem.value = t("templates.moved");
+}
+
 function onSave(template: Template) {
   if (!spreadsheet.value || !saved.value) return;
   const id = spreadsheet.value.id;
@@ -183,9 +192,7 @@ function onSave(template: Template) {
       else await saveTemplate(withToken, id, header, template);
     } catch (e) {
       if (!(e instanceof TemplateMovedError)) throw e;
-      problem.value = t("templates.moved");
-      closeForms();
-      await load();
+      await reloadMoved();
       return;
     }
     closeForms();
@@ -204,11 +211,12 @@ function doDelete() {
       await deleteTemplate(withToken, id, header, template);
     } catch (e) {
       if (!(e instanceof TemplateMovedError)) throw e;
-      problem.value = t("templates.moved");
+      await reloadMoved();
+      return;
     }
     closeForms();
     await load();
-    if (!problem.value) status.value = t("templates.deleted", { counterparty: template.counterparty });
+    status.value = t("templates.deleted", { counterparty: template.counterparty });
   });
 }
 
@@ -229,11 +237,12 @@ function doBulkDelete() {
       await deleteTemplates(withToken, id, header, chosen);
     } catch (e) {
       if (!(e instanceof TemplateMovedError)) throw e;
-      problem.value = t("templates.moved");
+      await reloadMoved();
+      return;
     }
     closeForms();
     await load();
-    if (!problem.value) status.value = t("templates.bulkDeleted", { names: chosen.map(templateTitle).join(", ") });
+    status.value = t("templates.bulkDeleted", { names: chosen.map(templateTitle).join(", ") });
   });
 }
 

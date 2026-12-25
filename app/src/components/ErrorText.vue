@@ -11,6 +11,6 @@ const { t } = useI18n();
   <p class="error" role="alert">{{ t(error.key, error.params ?? {}) }}</p>
   <details v-if="error.details" class="error-details">
     <summary>{{ t("errors.details") }}</summary>
-    {{ error.details }}
+    <p>{{ error.details }}</p>
   </details>
 </template>

@@ -1,6 +1,6 @@
 # TODOs
 
-Ordered by added value, highest first. Checked against `main` on 2026-12-25. Findings of the review by Claude Opus 5.6 are in [their own file](TODOs__proposals_of_Opus_5.6_Extra.md). A pull request that finishes an item removes it here.
+Ordered by added value, highest first. Checked against `main` on 2026-12-25. A pull request that finishes an item removes it here.
 
 1. **Bank statement import** (business logic). Incoming payments are matched by variable symbol and amount, and the receivables marked as paid with their income row, as "Uhrazeno" does ([SCN-PAY-FORM](docs/business-logic.md#scn-pay-form-what-the-payment-form-holds)). This removes the main cause of false overdue alerts: payments that arrived but weren't marked. The income side comes from the item's template, and a part of the amount leaves the item partly paid. *Done when* a CSV export of one bank can be loaded in the app, which proposes the matches and writes only the confirmed ones. A bank API (for example Fio) comes later, if at all.
 2. **Instant fake-Google mode with hot reload** (`npm run dev:fake`, development speed). Today the fakes of the end-to-end tests run only with a production build (`npm run build:e2e -w app`, then `npm run preview:e2e -w app`). *Done when* one command opens the app on the demo data without an account, and a saved file shows at once.

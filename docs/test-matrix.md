@@ -6,8 +6,8 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 43
-    "One layer" : 10
+    "Two or more layers" : 44
+    "One layer" : 9
     "Manual only" : 1
     "Not covered" : 0
 ```
@@ -33,12 +33,12 @@ pie showData title Scenarios by automated test layers
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-DUE-EXCEPTION](business-logic.md#scn-due-exception-approved-due-dates-that-are-not-dates): Approved due dates that are not dates | ✅ 1 | — | ✅ 1 | — |
-| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 6 | — | ✅ 10 | ✅ |
-| [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | ✅ 1 | — | ✅ 5 | ✅ |
+| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 7 | — | ✅ 10 | ✅ |
+| [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | ✅ 2 | — | ✅ 5 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-FORM-IN-VIEW](business-logic.md#scn-form-in-view-an-opened-form-is-in-view): An opened form is in view | ✅ 1 | — | ✅ 1 | ✅ |
 | [SCN-CONFIRM](business-logic.md#scn-confirm-confirm-a-deletion): Confirm a deletion | — | — | ✅ 2 | ✅ |
-| [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 2 | ✅ |
+| [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-ROW-MENU](business-logic.md#scn-row-menu-the-operations-on-a-record-in-its-menu): The operations on a record in its menu | — | — | ✅ 1 | ✅ |
 | [SCN-BULK-DELETE](business-logic.md#scn-bulk-delete-delete-selected-records-at-once): Delete selected records at once | ✅ 1 | — | ✅ 5 | ✅ |
 | [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | ✅ 2 | — | ✅ 5 | ✅ |
@@ -194,6 +194,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - Unit: [a new row](../app/src/components/RowForm.test.ts#L87) (`app/src/components/RowForm.test.ts`)
 - Unit: [fieldWidth](../app/src/fieldWidths.test.ts#L5) (`app/src/fieldWidths.test.ts`)
+- Unit: [a dropdown request names one cell](../app/src/google/rows.test.ts#L20) (`app/src/google/rows.test.ts`)
 - Unit: [isCheckHeader](../packages/rules/src/columns.test.ts#L57) (`packages/rules/src/columns.test.ts`)
 - Unit: [incomeExpensesChanges](../packages/rules/src/dependentFields.test.ts#L6) (`packages/rules/src/dependentFields.test.ts`)
 - Unit: [receivablesPayablesChanges](../packages/rules/src/dependentFields.test.ts#L46) (`packages/rules/src/dependentFields.test.ts`)
@@ -212,6 +213,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-EDIT-ROW: Edit a row
 
 - Unit: [an edited row](../app/src/components/RowForm.test.ts#L150) (`app/src/components/RowForm.test.ts`)
+- Unit: [sameRow](../app/src/google/rows.test.ts#L5) (`app/src/google/rows.test.ts`)
 - End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L118) (`e2e/addRow.spec.ts`)
 - End-to-end: [scrolls to the form of a row further down and puts the cursor in its first field](../e2e/confirmDialogs.spec.ts#L46) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L52) (`e2e/editDelete.spec.ts`)
@@ -238,6 +240,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-DELETE-ROW: Delete a row
 
+- Unit: [sameRow](../app/src/google/rows.test.ts#L5) (`app/src/google/rows.test.ts`)
 - End-to-end: [asks in the middle of the window, with the focus on cancelling, and gives the focus back](../e2e/confirmDialogs.spec.ts#L13) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L101) (`e2e/editDelete.spec.ts`)
 

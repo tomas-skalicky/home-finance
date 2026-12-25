@@ -48,7 +48,7 @@ Only open proposals are listed: a pull request that implements one removes it fr
 
 ### 13. Split the largest views and share helpers
 
-- **Reasons:** `SheetListView.vue` has 716 lines and `AlertsView.vue` 637. The "row unchanged?" check and the dropdown request exist twice, and one type four times.
+- **Reasons:** `SheetListView.vue` has 716 lines and `AlertsView.vue` 637. The shared helpers (slice 1) are done; the payment, the deletion and the proposals section are still inside these files.
 - **Surface (L, in slices):** shared helpers first (about 6 files), then the payment and deletion logic.
 - **Benefits:** safer changes and less for AI to read.
 - **Costs:** no visible gain, and conflicts with open branches.

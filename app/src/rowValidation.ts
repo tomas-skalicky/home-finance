@@ -3,12 +3,11 @@
 import { DEPENDENT_SHEETS, type DependentSheet, type RowValidation, findColumns, namedRangesFor, validateRows } from "@home-finance/rules";
 import { loadDueExceptions } from "./dueExceptions";
 import { type SheetInfo, getRangeLists, validationSource } from "./google/sheets";
-
-type Call = <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
+import { type WithToken } from "./google/rows";
 
 // `headerRow` and `dataRows` as shown in the sheet (formatted); `info` of the first data row.
 export async function checkRows(
-  withToken: Call,
+  withToken: WithToken,
   spreadsheetId: string,
   sheet: DependentSheet,
   headerRow: readonly string[],

@@ -9,6 +9,8 @@ import {
   DEFAULT_DUE_DAY,
   type ItemIdentity,
   DEFAULT_GRACE_DAYS,
+  DUE_DAY_RANGE,
+  DUE_MONTH_RANGE,
   GRACE_DAYS_RANGE,
   PERIODS,
   type PaidState,
@@ -32,7 +34,7 @@ import {
   readPeriodKey,
 } from "./alerts";
 import { findColumns, findOptionalColumn, headerKey, normalizeHeader } from "./columns";
-import { type IsoDate, addDays, daysBetween, monthIndex, parseAmount, parseDate, parts, roundAmount, sheetDate, toIso } from "./dates";
+import { type IsoDate, addDays, daysBetween, monthIndex, parseAmount, parseDate, parts, parseWholeNumber, roundAmount, sheetDate, toIso } from "./dates";
 import { INCOME_EXPENSES, PROPERTY_HEADER, RECEIVABLES_PAYABLES } from "./sheets";
 
 export const TEMPLATES = {
@@ -337,11 +339,6 @@ export type TemplateError =
   | { code: "tax-category"; documentType: string }
   | { code: "duplicate"; counterparty: string; type: string };
 
-const wholeNumber = (text: string, min: number, max: number) => {
-  const value = parseAmount(text);
-  return value !== null && Number.isInteger(value) && value >= min && value <= max ? value : null;
-};
-
 // Tax category codes per document type: "PD"/"PN" for an income, "VD"/"VN" for an expense. The
 // named ranges hold the codes a spreadsheet allows; this only refuses a code of the other side.
 const CODE_PREFIX: Record<string, string> = { Příjem: "P", Výdaj: "V", Závěrkový: "VDZ" };
@@ -360,13 +357,13 @@ export function parseTemplateInput(
   const text = (key: "itemType" | "itemSubtype" | "counterparty" | "property" | "itemKind" | "documentType" | "taxCategoryCode" | "transactionType" | "note") =>
     normalizeHeader(input[key]);
   const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
-  const dueDay = wholeNumber(input.dueDay, 1, 31);
-  const dueMonth = input.period === "monthly" ? null : wholeNumber(input.dueMonth, 1, 12);
+  const dueDay = parseWholeNumber(input.dueDay, DUE_DAY_RANGE);
+  const dueMonth = input.period === "monthly" ? null : parseWholeNumber(input.dueMonth, DUE_MONTH_RANGE);
   for (const key of ["itemType", "itemSubtype", "counterparty", "documentType"] as const) if (!text(key)) errors[key] = { code: "required" };
   if (input.amount.trim() !== "" && amount === null) errors.amount = { code: "amount" };
   else if (input.fixedAmount && amount === null) errors.amount = { code: "fixed-needs-amount" };
-  if (dueDay === null) errors.dueDay = { code: "number", min: 1, max: 31 };
-  if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", min: 1, max: 12 };
+  if (dueDay === null) errors.dueDay = { code: "number", ...DUE_DAY_RANGE };
+  if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", ...DUE_MONTH_RANGE };
   const prefix = CODE_PREFIX[text("documentType")];
   if (prefix && text("taxCategoryCode") && !text("taxCategoryCode").startsWith(prefix)) {
     errors.taxCategoryCode = { code: "tax-category", documentType: text("documentType") };
@@ -376,7 +373,7 @@ export function parseTemplateInput(
   if (text("counterparty") && duplicate) errors.counterparty = { code: "duplicate", counterparty: item.counterparty, type: itemLabel(item) };
   const alertable = isAlertable({ itemType: text("itemType") });
   const tenantEmail = normalizeHeader(input.tenantEmail);
-  const graceDays = input.graceDays.trim() === "" ? DEFAULT_GRACE_DAYS : wholeNumber(input.graceDays, GRACE_DAYS_RANGE.min, GRACE_DAYS_RANGE.max);
+  const graceDays = input.graceDays.trim() === "" ? DEFAULT_GRACE_DAYS : parseWholeNumber(input.graceDays, GRACE_DAYS_RANGE);
   const lastAlertedPeriod = input.lastAlertedPeriod.trim();
   if (alertable) {
     if (tenantEmail && !isEmailAddress(tenantEmail)) errors.tenantEmail = { code: "email" };

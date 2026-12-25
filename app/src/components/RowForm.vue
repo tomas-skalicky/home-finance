@@ -15,6 +15,7 @@ import {
   DEPENDENT_SHEETS,
   type DependentChange,
   type DependentSheet,
+  TEMPLATES,
   columnNumberToLetter,
   finalDependentRanges,
   findColumns,
@@ -25,6 +26,7 @@ import {
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { SheetsApiError, a1Range, appendRow, batchUpdate, getRangeLists, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
+import { dropdownRequest, sameRow } from "../google/rows";
 import { fieldWidth } from "../fieldWidths";
 import { useFormInView } from "../formInView";
 import { useSession } from "../session";
@@ -87,7 +89,7 @@ const conflict = ref<string | null>(null);
 const rootIndex = computed(() => columns[rootKey]?.index ?? -1);
 
 const split = props.prefill?.payment ? splitAmountColumns(props.headers) : null;
-const numberIndex = props.prefill?.payment ? props.headers.indexOf("Interní číslo dokladu") : -1;
+const numberIndex = props.prefill?.payment ? props.headers.indexOf(TEMPLATES.extraHeaders.documentNumber) : -1;
 const amounts = computed(() => (split ? paymentAmountColumns(props.headers, values[columns["taxCategoryCode"]?.index ?? -1] ?? "") : null));
 // The amount follows the tax category from column to column.
 let keptAmount = props.prefill?.payment?.amount ?? "";
@@ -250,15 +252,6 @@ function validate(): boolean {
   return Object.keys(fieldErrors).length === 0;
 }
 
-const sameRow = (a: readonly string[], b: readonly string[]) => {
-  const trim = (r: readonly string[]) => {
-    const copy = r.map((v) => String(v ?? "").trim());
-    while (copy.length > 0 && copy[copy.length - 1] === "") copy.pop();
-    return copy;
-  };
-  return JSON.stringify(trim(a)) === JSON.stringify(trim(b));
-};
-
 function save() {
   conflict.value = null;
   if (!validate() || !spreadsheet.value || sheetId.value === null) return;
@@ -292,18 +285,7 @@ function save() {
     const ranges = rules ? finalDependentRanges(changesFor, rootKey, byKey) : {};
     const requests = Object.entries(ranges)
       .filter(([key]) => !isFormula(columns[key]!.index))
-      .map(([key, rangeName]) => ({
-        setDataValidation: {
-          range: {
-            sheetId: targetSheetId,
-            startRowIndex: rowNumber - 1,
-            endRowIndex: rowNumber,
-            startColumnIndex: columns[key]!.index,
-            endColumnIndex: columns[key]!.index + 1,
-          },
-          rule: { condition: { type: "ONE_OF_RANGE", values: [{ userEnteredValue: `=${rangeName}` }] }, strict: true, showCustomUi: true },
-        },
-      }));
+      .map(([key, rangeName]) => dropdownRequest(targetSheetId, rowNumber, columns[key]!.index, rangeName));
     // The row is in the sheet already, so it counts as saved whatever happens to its dropdowns: a form
     // left open would add the row a second time (SCN-ADD-ROW).
     let failure: unknown = null;

@@ -54,6 +54,7 @@ import ConfirmDialog from "../components/ConfirmDialog.vue";
 import Pager from "../components/Pager.vue";
 import RowMenu from "../components/RowMenu.vue";
 import SessionError from "../components/SessionError.vue";
+import SignInFirst from "../components/SignInFirst.vue";
 import { LOCALE_TAGS, currentLocale } from "../i18n";
 import { usePagination } from "../pagination";
 import { loadProperties, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
@@ -445,11 +446,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
 <template>
   <h2>{{ title }}</h2>
 
-  <!-- Shown in every state, so a sign-out caused by an expired token says why. -->
-  <SessionError v-if="!showData" :error="error" />
-  <p v-if="!showData" class="hint">
-    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
-  </p>
+  <SignInFirst v-if="!showData" />
 
   <template v-else>
     <p class="hint">{{ t("alerts.intro") }}</p>
@@ -485,7 +482,7 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
       {{ t("templates.missingHeaders", { headers: templates.missingHeaders.join(", ") }) }}
     </p>
     <p v-if="receivables && !receivables.ok" class="error" role="alert">
-      {{ t("list.missingHeaders", { sheet: "Pohledávky a závazky", headers: receivables.missingHeaders.join(", ") }) }}
+      {{ t("list.missingHeaders", { sheet: RECEIVABLES_PAYABLES.sheetName, headers: receivables.missingHeaders.join(", ") }) }}
     </p>
 
     <template v-if="sheet">

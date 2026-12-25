@@ -7,6 +7,7 @@ import { ALERTS, DEFAULT_HEADER_ROW_NUMBER, INCOME_EXPENSES, LISTS, RECEIVABLES_
 import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
+import SignInFirst from "../components/SignInFirst.vue";
 import { a1Range, getSheetTitles, getValues } from "../google/sheets";
 import { HEADER_SCAN_ROWS, guessHeaderRow } from "../headerRow";
 import { useReloadAfterSignIn, useSession } from "../session";
@@ -78,10 +79,7 @@ watch(chosen, onChosen);
 <template>
   <h2>{{ title }}</h2>
 
-  <SessionError v-if="!showData" :error="error" />
-  <p v-if="!showData" class="hint">
-    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
-  </p>
+  <SignInFirst v-if="!showData" />
 
   <template v-else>
     <p class="hint">{{ t("otherSheets.intro") }}</p>

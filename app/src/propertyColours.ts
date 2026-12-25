@@ -7,6 +7,7 @@
 import { INCOME_EXPENSES, RECEIVABLES_PAYABLES, detectPropertyColumn, normalizeHeader } from "@home-finance/rules";
 import { type StyleValue, computed, ref } from "vue";
 import { a1Range, getValues } from "./google/sheets";
+import { type WithToken } from "./google/rows";
 
 // The colours of properties: a hue (degrees) and a saturation, light tints with dark text and deep ones
 // (navy, forest green, …) with light text (index.css). Red never: faulty rows are red, so a red tint
@@ -96,11 +97,9 @@ export function rememberProperties(texts: Iterable<string>) {
   if (next.size !== known.value.length) known.value = [...next];
 }
 
-type Call = <T>(call: (accessToken: string) => Promise<T>) => Promise<T>;
-
 // Reads the property texts of the two record sheets, once per spreadsheet. Colours only decorate,
 // so a sheet that cannot be read (missing, no property column) is passed over without an error.
-export async function loadProperties(withToken: Call, spreadsheetId: string): Promise<void> {
+export async function loadProperties(withToken: WithToken, spreadsheetId: string): Promise<void> {
   if (loadedFor === spreadsheetId) return;
   loadedFor = spreadsheetId;
   known.value = [];

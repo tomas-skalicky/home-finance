@@ -134,6 +134,7 @@ var HomeFinanceRules = (() => {
     parseDefinitionInput: () => parseDefinitionInput,
     parsePaid: () => parsePaid,
     parseTemplateInput: () => parseTemplateInput,
+    parseWholeNumber: () => parseWholeNumber,
     parts: () => parts,
     paymentAmountColumns: () => paymentAmountColumns,
     paymentAmountOf: () => paymentAmountOf,
@@ -295,6 +296,10 @@ var HomeFinanceRules = (() => {
     return Number(text.replace(",", "."));
   }
   var roundAmount = (amount) => Math.round(amount * 100) / 100;
+  function parseWholeNumber(text, range) {
+    const value = parseAmount(text);
+    return value !== null && Number.isInteger(value) && value >= range.min && value <= range.max ? value : null;
+  }
 
   // packages/rules/src/sheets.ts
   var INCOME_EXPENSES = {
@@ -728,10 +733,6 @@ var HomeFinanceRules = (() => {
   var DUE_DAY_RANGE = { min: 1, max: 31 };
   var DUE_MONTH_RANGE = { min: 1, max: 12 };
   var GRACE_DAYS_RANGE = { min: 0, max: 60 };
-  function wholeNumber(text, range) {
-    const value = parseAmount(text);
-    return value !== null && Number.isInteger(value) && value >= range.min && value <= range.max ? value : null;
-  }
   function parseDefinitionInput(input, existing = [], ownRowNumber = null) {
     const errors = {};
     const counterparty = normalizeHeader(input.counterparty);
@@ -739,9 +740,9 @@ var HomeFinanceRules = (() => {
     const itemSubtype = normalizeHeader(input.itemSubtype);
     const property = normalizeHeader(input.property);
     const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
-    const dueDay = wholeNumber(input.dueDay, DUE_DAY_RANGE);
-    const dueMonth = input.period === "monthly" ? null : wholeNumber(input.dueMonth, DUE_MONTH_RANGE);
-    const graceDays = wholeNumber(input.graceDays, GRACE_DAYS_RANGE);
+    const dueDay = parseWholeNumber(input.dueDay, DUE_DAY_RANGE);
+    const dueMonth = input.period === "monthly" ? null : parseWholeNumber(input.dueMonth, DUE_MONTH_RANGE);
+    const graceDays = parseWholeNumber(input.graceDays, GRACE_DAYS_RANGE);
     const lastAlertedPeriod = input.lastAlertedPeriod.trim();
     if (!counterparty) errors.counterparty = { code: "required" };
     if (tenantEmail && !isEmailAddress(tenantEmail)) errors.tenantEmail = { code: "email" };
@@ -1042,22 +1043,18 @@ var HomeFinanceRules = (() => {
     }
     return row;
   }
-  var wholeNumber2 = (text, min, max) => {
-    const value = parseAmount(text);
-    return value !== null && Number.isInteger(value) && value >= min && value <= max ? value : null;
-  };
   var CODE_PREFIX = { Příjem: "P", Výdaj: "V", Závěrkový: "VDZ" };
   function parseTemplateInput(input, existing = [], ownRowNumber = null) {
     const errors = {};
     const text = (key) => normalizeHeader(input[key]);
     const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
-    const dueDay = wholeNumber2(input.dueDay, 1, 31);
-    const dueMonth = input.period === "monthly" ? null : wholeNumber2(input.dueMonth, 1, 12);
+    const dueDay = parseWholeNumber(input.dueDay, DUE_DAY_RANGE);
+    const dueMonth = input.period === "monthly" ? null : parseWholeNumber(input.dueMonth, DUE_MONTH_RANGE);
     for (const key of ["itemType", "itemSubtype", "counterparty", "documentType"]) if (!text(key)) errors[key] = { code: "required" };
     if (input.amount.trim() !== "" && amount === null) errors.amount = { code: "amount" };
     else if (input.fixedAmount && amount === null) errors.amount = { code: "fixed-needs-amount" };
-    if (dueDay === null) errors.dueDay = { code: "number", min: 1, max: 31 };
-    if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", min: 1, max: 12 };
+    if (dueDay === null) errors.dueDay = { code: "number", ...DUE_DAY_RANGE };
+    if (input.period !== "monthly" && dueMonth === null) errors.dueMonth = { code: "number", ...DUE_MONTH_RANGE };
     const prefix = CODE_PREFIX[text("documentType")];
     if (prefix && text("taxCategoryCode") && !text("taxCategoryCode").startsWith(prefix)) {
       errors.taxCategoryCode = { code: "tax-category", documentType: text("documentType") };
@@ -1067,7 +1064,7 @@ var HomeFinanceRules = (() => {
     if (text("counterparty") && duplicate) errors.counterparty = { code: "duplicate", counterparty: item.counterparty, type: itemLabel(item) };
     const alertable = isAlertable({ itemType: text("itemType") });
     const tenantEmail = normalizeHeader(input.tenantEmail);
-    const graceDays = input.graceDays.trim() === "" ? DEFAULT_GRACE_DAYS : wholeNumber2(input.graceDays, GRACE_DAYS_RANGE.min, GRACE_DAYS_RANGE.max);
+    const graceDays = input.graceDays.trim() === "" ? DEFAULT_GRACE_DAYS : parseWholeNumber(input.graceDays, GRACE_DAYS_RANGE);
     const lastAlertedPeriod = input.lastAlertedPeriod.trim();
     if (alertable) {
       if (tenantEmail && !isEmailAddress(tenantEmail)) errors.tenantEmail = { code: "email" };

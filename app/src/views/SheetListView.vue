@@ -51,8 +51,10 @@ import RowMenu from "../components/RowMenu.vue";
 import SelectionBar from "../components/SelectionBar.vue";
 import RowForm, { type EditTarget, type Prefill, type RepeatSource } from "../components/RowForm.vue";
 import SessionError from "../components/SessionError.vue";
+import SignInFirst from "../components/SignInFirst.vue";
 import TemplateForm from "../components/TemplateForm.vue";
 import { SheetsApiError, a1Range, deleteRow, deleteRows, getRowFormulas, getSheetInfo, getValues, updateCells } from "../google/sheets";
+import { sameRow } from "../google/rows";
 import { approveDueException } from "../dueExceptions";
 import { checkRows } from "../rowValidation";
 import { usePagination } from "../pagination";
@@ -263,16 +265,6 @@ function load() {
   });
 }
 
-// Whether a row read again still holds what was shown (trailing empty cells aside).
-function sameRow(a: readonly string[], b: readonly string[]) {
-  const trim = (r: readonly string[]) => {
-    const copy = r.map((v) => String(v ?? "").trim());
-    while (copy.length > 0 && copy[copy.length - 1] === "") copy.pop();
-    return JSON.stringify(copy);
-  };
-  return trim(a) === trim(b);
-}
-
 function closeForms() {
   adding.value = false;
   editing.value = null;
@@ -378,7 +370,7 @@ function onPaid(incomeRowNumber: number, values: string[], dropdownsSet: boolean
     unmarked.value = null;
     // The template remembers the account used, for the next payment. Only a convenience: when it
     // fails, the payment is complete all the same.
-    const account = values[target.headers.indexOf("Banka / Interní doklad / Pokladna")] ?? "";
+    const account = values[target.headers.indexOf(TEMPLATES.extraHeaders.account)] ?? "";
     const { template, saved } = target;
     if (template && account && account !== template.account) {
       await updateTemplate(withToken, id, saved.header, template, { ...template, account }).catch(() => {});
@@ -556,11 +548,7 @@ watch(
 <template>
   <component :is="nested ? 'h3' : 'h2'">{{ title }}</component>
 
-  <!-- Shown in every state, so a sign-out caused by an expired token says why. -->
-  <SessionError v-if="!showData" :error="error" />
-  <p v-if="!showData" class="hint">
-    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
-  </p>
+  <SignInFirst v-if="!showData" />
 
   <template v-else>
     <div class="toolbar">

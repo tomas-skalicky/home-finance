@@ -18,6 +18,7 @@ import Pager from "../components/Pager.vue";
 import RowMenu from "../components/RowMenu.vue";
 import SelectionBar from "../components/SelectionBar.vue";
 import SessionError from "../components/SessionError.vue";
+import SignInFirst from "../components/SignInFirst.vue";
 import { type NamedRange, SheetsApiError, a1Range, batchUpdate, getFormulas, getNamedRanges, getValues, setValues } from "../google/sheets";
 import { usePagination } from "../pagination";
 import { useSelection } from "../selection";
@@ -325,10 +326,7 @@ watch(
 <template>
   <h2>{{ title }}</h2>
 
-  <SessionError v-if="!showData" :error="error" />
-  <p v-if="!showData" class="hint">
-    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
-  </p>
+  <SignInFirst v-if="!showData" />
 
   <template v-else>
     <p class="hint">{{ t("lists.intro") }}</p>

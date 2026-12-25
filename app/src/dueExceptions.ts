@@ -1,21 +1,21 @@
 // Reading and approving the exceptions of "Výjimky splatnosti" (SCN-DUE-EXCEPTION).
 import { DUE_DATE_EXCEPTIONS, type DueDateException, findColumns, readDueDateExceptions } from "@home-finance/rules";
 import { a1Range, appendRow, batchUpdate, getSheetTitles, getValues, setValues } from "./google/sheets";
+import { type WithToken } from "./google/rows";
 
-type Call = <T>(action: (accessToken: string) => Promise<T>) => Promise<T>;
 const { sheetName, headerRowNumber, headers } = DUE_DATE_EXCEPTIONS;
 
-async function readSheet(withToken: Call, spreadsheetId: string): Promise<string[][] | null> {
+async function readSheet(withToken: WithToken, spreadsheetId: string): Promise<string[][] | null> {
   const titles = await withToken((t) => getSheetTitles(t, spreadsheetId));
   return titles.includes(sheetName) ? withToken((t) => getValues(t, spreadsheetId, a1Range(sheetName, `A${headerRowNumber}:ZZ`))) : null;
 }
 
-export async function loadDueExceptions(withToken: Call, spreadsheetId: string): Promise<DueDateException[]> {
+export async function loadDueExceptions(withToken: WithToken, spreadsheetId: string): Promise<DueDateException[]> {
   return readDueDateExceptions((await readSheet(withToken, spreadsheetId)) ?? []);
 }
 
 // Adds the pair, creating the sheet first. False when the sheet lacks one of its two columns.
-export async function approveDueException(withToken: Call, spreadsheetId: string, exception: DueDateException): Promise<boolean> {
+export async function approveDueException(withToken: WithToken, spreadsheetId: string, exception: DueDateException): Promise<boolean> {
   let values = await readSheet(withToken, spreadsheetId);
   if (values === null) {
     await withToken((t) => batchUpdate(t, spreadsheetId, [{ addSheet: { properties: { title: sheetName } } }]));

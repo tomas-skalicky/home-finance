@@ -1,7 +1,7 @@
 // Overdue receivables (SCN-ALERT-PROPOSE, SCN-OVERDUE-CHECK): find recurring receivables in "Pohledávky a závazky", let the
 // user confirm them as alert definitions, and decide each day which are overdue.
 import { type Column, findColumns, findOptionalColumn, normalizeHeader } from "./columns";
-import { type IsoDate, addDays, daysBetween, daysInMonth, monthIndex, parseAmount, parseDate, parts, roundAmount, toIso } from "./dates";
+import { type IsoDate, addDays, daysBetween, daysInMonth, monthIndex, parseAmount, parseDate, parts, parseWholeNumber, roundAmount, toIso } from "./dates";
 import { PROPERTY_HEADER, RECEIVABLES_PAYABLES } from "./sheets";
 
 export const RECEIVABLE = "Pohledávka";
@@ -555,11 +555,6 @@ export const DUE_DAY_RANGE = { min: 1, max: 31 } as const;
 export const DUE_MONTH_RANGE = { min: 1, max: 12 } as const;
 export const GRACE_DAYS_RANGE = { min: 0, max: 60 } as const;
 
-function wholeNumber(text: string, range: { min: number; max: number }): number | null {
-  const value = parseAmount(text);
-  return value !== null && Number.isInteger(value) && value >= range.min && value <= range.max ? value : null;
-}
-
 // Checks a definition the owner entered, in the app's form or in a proposal: required fields,
 // numbers in range, the e-mail address, the period key matching the repetition, and no second
 // definition for the same item (tenant, type and properties) among `existing` (except the row being edited). An
@@ -575,9 +570,9 @@ export function parseDefinitionInput(
   const itemSubtype = normalizeHeader(input.itemSubtype);
   const property = normalizeHeader(input.property);
   const amount = input.amount.trim() === "" ? null : parseAmount(input.amount);
-  const dueDay = wholeNumber(input.dueDay, DUE_DAY_RANGE);
-  const dueMonth = input.period === "monthly" ? null : wholeNumber(input.dueMonth, DUE_MONTH_RANGE);
-  const graceDays = wholeNumber(input.graceDays, GRACE_DAYS_RANGE);
+  const dueDay = parseWholeNumber(input.dueDay, DUE_DAY_RANGE);
+  const dueMonth = input.period === "monthly" ? null : parseWholeNumber(input.dueMonth, DUE_MONTH_RANGE);
+  const graceDays = parseWholeNumber(input.graceDays, GRACE_DAYS_RANGE);
   const lastAlertedPeriod = input.lastAlertedPeriod.trim();
   if (!counterparty) errors.counterparty = { code: "required" };
   if (tenantEmail && !isEmailAddress(tenantEmail)) errors.tenantEmail = { code: "email" };

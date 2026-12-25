@@ -7,7 +7,9 @@
 // operations on a template are in its menu (SCN-ROW-MENU); selected templates can be deleted at
 // once (SCN-BULK-DELETE) or recorded at once (SCN-TEMPLATE-RECORD).
 import {
+  RECEIVABLES_PAYABLES,
   type SavedTemplate,
+  TEMPLATES,
   type Template,
   type TemplateSchedule,
   czechDate,
@@ -27,6 +29,7 @@ import ConfirmDialog from "../components/ConfirmDialog.vue";
 import RowMenu from "../components/RowMenu.vue";
 import SelectionBar from "../components/SelectionBar.vue";
 import SessionError from "../components/SessionError.vue";
+import SignInFirst from "../components/SignInFirst.vue";
 import TemplateForm from "../components/TemplateForm.vue";
 import { useSelection } from "../selection";
 import { useReloadAfterSignIn, useSession } from "../session";
@@ -67,7 +70,7 @@ const amounts = reactive<Record<number, string>>({});
 
 // The values already used, offered as suggestions in the template form.
 const suggestions = computed(() => {
-  const account = payments.value.header.indexOf("Banka / Interní doklad / Pokladna");
+  const account = payments.value.header.indexOf(TEMPLATES.extraHeaders.account);
   return {
     issuer: [...new Set(recorded.value.flatMap((i) => i.issuer ?? []))],
     account: account === -1 ? [] : [...new Set(payments.value.rows.map((r) => (r[account] ?? "").trim()).filter(Boolean))],
@@ -134,7 +137,7 @@ function record(schedules: TemplateSchedule<SavedTemplate>[], note: string | nul
   void run(async () => {
     const fresh = await loadItems(withToken, id);
     if (!("items" in fresh)) {
-      problem.value = t("list.missingHeaders", { sheet: "Pohledávky a závazky", headers: fresh.missingHeaders.join(", ") });
+      problem.value = t("list.missingHeaders", { sheet: RECEIVABLES_PAYABLES.sheetName, headers: fresh.missingHeaders.join(", ") });
       return;
     }
     const recordings: Recording[] = schedules
@@ -265,10 +268,7 @@ watch(
 
 <template>
   <h2>{{ title }}</h2>
-  <SessionError v-if="!showData" :error="error" />
-  <p v-if="!showData" class="hint">
-    {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
-  </p>
+  <SignInFirst v-if="!showData" />
   <template v-else>
     <p class="hint">{{ t("templates.intro") }}</p>
     <div class="toolbar">
@@ -322,7 +322,7 @@ watch(
     <SessionError :error="error" />
     <p v-if="problem" class="error" role="alert">{{ problem }}</p>
     <p v-if="items && 'missingHeaders' in items" class="error" role="alert">
-      {{ t("list.missingHeaders", { sheet: "Pohledávky a závazky", headers: items.missingHeaders.join(", ") }) }}
+      {{ t("list.missingHeaders", { sheet: RECEIVABLES_PAYABLES.sheetName, headers: items.missingHeaders.join(", ") }) }}
     </p>
 
     <template v-if="saved">

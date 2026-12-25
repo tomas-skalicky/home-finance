@@ -691,9 +691,30 @@ form.add-row {
   margin-top: var(--sp-3);
 }
 
-[role="alertdialog"] {
+/* The question before a deletion (ConfirmDialog.vue), in the middle of the window. */
+dialog.confirm {
+  width: min(34rem, calc(100vw - 2 * var(--sp-4)));
+  max-height: calc(100dvh - 2 * var(--sp-5));
+  overflow: auto;
+  padding: var(--sp-5);
+  border: 1px solid var(--border);
   border-left: 4px solid var(--danger);
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--danger) 5%, var(--surface));
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+dialog.confirm::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+
+dialog.confirm > :first-child {
+  margin-top: 0;
+}
+
+dialog.confirm > :last-child {
+  margin-bottom: 0;
 }
 
 .cards {
@@ -746,12 +767,6 @@ form.add-row {
   justify-content: flex-end;
   margin-top: auto;
   padding-top: var(--sp-3);
-}
-
-.cards [role="alertdialog"] {
-  margin-top: var(--sp-3);
-  padding: var(--sp-3);
-  border-radius: var(--r-md);
 }
 
 .card-head {

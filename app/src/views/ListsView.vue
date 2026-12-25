@@ -13,6 +13,7 @@ import { computed, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import { activeFilters, describeColumn, matchesFilters } from "../columnFilters";
 import ColumnFilters from "../components/ColumnFilters.vue";
+import ConfirmDialog from "../components/ConfirmDialog.vue";
 import Pager from "../components/Pager.vue";
 import RowMenu from "../components/RowMenu.vue";
 import SelectionBar from "../components/SelectionBar.vue";
@@ -131,6 +132,12 @@ async function writeSorted(list: List, items: string[]) {
   await withToken((accessToken) => setValues(accessToken, spreadsheet.value!.id, rangeAddress(list), rows));
 }
 
+// Also when a change is refused: the reason is on the page, which an open confirmation covers.
+function closeConfirmations() {
+  confirmDelete.value = null;
+  confirmBulk.value = null;
+}
+
 // Runs a change only if the list still holds what the owner saw; otherwise asks to reload.
 function change(action: (list: List) => Promise<string>) {
   const list = chosen.value;
@@ -142,22 +149,24 @@ function change(action: (list: List) => Promise<string>) {
       const current = await readCells(list);
       if (current.hasFormula) {
         computedList.value = true;
+        closeConfirmations();
         problem.value = t("lists.computed");
         return;
       }
       if (JSON.stringify(current.cells.map((c) => c.trim())) !== JSON.stringify(seen.map((c) => c.trim()))) {
+        closeConfirmations();
         problem.value = t("lists.conflict");
         return;
       }
       const done = await action(list);
       renaming.value = null;
-      confirmDelete.value = null;
-      confirmBulk.value = null;
+      closeConfirmations();
       newItem.value = "";
       await load(true);
       status.value = done;
     } catch (e) {
       if (e instanceof SheetsApiError && e.status === 400) {
+        closeConfirmations();
         problem.value = t("lists.conflict");
         return;
       }
@@ -354,24 +363,22 @@ watch(
         </p>
       </form>
 
-      <div v-if="confirmDelete" class="add-row" role="alertdialog" :aria-label="t('list.delete')">
+      <ConfirmDialog v-if="confirmDelete" :label="t('list.delete')" @confirm="remove" @cancel="confirmDelete = null">
         <p>{{ t("lists.confirmDelete", { item: confirmDelete.value }) }}</p>
-        <p class="actions">
-          <button type="button" class="danger" :disabled="busy" @click="remove">{{ t("list.delete") }}</button>
-          <button type="button" :disabled="busy" @click="confirmDelete = null">{{ t("common.cancel") }}</button>
-        </p>
-      </div>
+      </ConfirmDialog>
 
-      <div v-if="confirmBulk" class="add-row" role="alertdialog" :aria-label="t('selection.delete', { n: confirmBulk.length })">
+      <ConfirmDialog
+        v-if="confirmBulk"
+        :label="t('list.delete')"
+        :name="t('selection.delete', { n: confirmBulk.length })"
+        @confirm="removeSelected"
+        @cancel="confirmBulk = null"
+      >
         <p>{{ t("lists.confirmBulkDelete", { n: confirmBulk.length }) }}</p>
         <ul class="hint bulk-list">
           <li v-for="item in confirmBulk" :key="item.rowNumber">{{ item.value }}</li>
         </ul>
-        <p class="actions">
-          <button type="button" class="danger" :disabled="busy" @click="removeSelected">{{ t("list.delete") }}</button>
-          <button type="button" :disabled="busy" @click="confirmBulk = null">{{ t("common.cancel") }}</button>
-        </p>
-      </div>
+      </ConfirmDialog>
 
       <ColumnFilters v-if="items.length > 0" :key="chosenName" v-model="columnFilters" :columns="filterColumns" />
       <p class="hint list-count">

@@ -6,8 +6,8 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 39
-    "One layer" : 9
+    "Two or more layers" : 40
+    "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
 ```
@@ -20,7 +20,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-PICK-ANDROID](business-logic.md#scn-pick-android-choose-a-spreadsheet-on-android): Choose a spreadsheet on Android | — | — | ✅ 2 | ✅ |
 | [SCN-DEMO](business-logic.md#scn-demo-create-the-demo-spreadsheet): Create the demo spreadsheet | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-LANGUAGE](business-logic.md#scn-language-switch-language): Switch language | ✅ 1 | — | ✅ 1 | ✅ |
-| [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | ✅ 1 | — | ✅ 5 | ✅ |
+| [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | ✅ 1 | — | ✅ 6 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
 | [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 3 | — |
@@ -31,9 +31,11 @@ pie showData title Scenarios by automated test layers
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-DUE-EXCEPTION](business-logic.md#scn-due-exception-approved-due-dates-that-are-not-dates): Approved due dates that are not dates | ✅ 1 | — | ✅ 1 | — |
 | [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 9 | ✅ |
-| [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 4 | ✅ |
+| [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 5 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
-| [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
+| [SCN-FORM-IN-VIEW](business-logic.md#scn-form-in-view-an-opened-form-is-in-view): An opened form is in view | ✅ 1 | — | ✅ 1 | ✅ |
+| [SCN-CONFIRM](business-logic.md#scn-confirm-confirm-a-deletion): Confirm a deletion | — | — | ✅ 2 | ✅ |
+| [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 2 | ✅ |
 | [SCN-ROW-MENU](business-logic.md#scn-row-menu-the-operations-on-a-record-in-its-menu): The operations on a record in its menu | — | — | ✅ 1 | ✅ |
 | [SCN-BULK-DELETE](business-logic.md#scn-bulk-delete-delete-selected-records-at-once): Delete selected records at once | ✅ 1 | — | ✅ 5 | ✅ |
 | [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | ✅ 2 | — | ✅ 5 | ✅ |
@@ -105,6 +107,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
 - End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
 - End-to-end: [keeps the alert form when the sign-in expires](../e2e/alertDefinitions.spec.ts#L150) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [shows an expired sign-in in the dialog, and deletes after signing in there](../e2e/confirmDialogs.spec.ts#L29) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L82) (`e2e/lists.spec.ts`)
 - End-to-end: [loads the list after signing in again on the same page](../e2e/lists.spec.ts#L93) (`e2e/lists.spec.ts`)
 
@@ -184,6 +187,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-EDIT-ROW: Edit a row
 
 - End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L117) (`e2e/addRow.spec.ts`)
+- End-to-end: [scrolls to the form of a row further down and puts the cursor in its first field](../e2e/confirmDialogs.spec.ts#L46) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L52) (`e2e/editDelete.spec.ts`)
 - End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L70) (`e2e/editDelete.spec.ts`)
 - End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L85) (`e2e/editDelete.spec.ts`)
@@ -196,8 +200,19 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [repeats an income row without its document number and formula cells](../e2e/repeatRow.spec.ts#L37) (`e2e/repeatRow.spec.ts`)
 - End-to-end: [offers no repeat on a sheet without rules of its own](../e2e/repeatRow.spec.ts#L59) (`e2e/repeatRow.spec.ts`)
 
+### SCN-FORM-IN-VIEW: An opened form is in view
+
+- Unit: [needsScroll](../app/src/formInView.test.ts#L5) (`app/src/formInView.test.ts`)
+- End-to-end: [scrolls to the form of a row further down and puts the cursor in its first field](../e2e/confirmDialogs.spec.ts#L46) (`e2e/confirmDialogs.spec.ts`)
+
+### SCN-CONFIRM: Confirm a deletion
+
+- End-to-end: [asks in the middle of the window, with the focus on cancelling, and gives the focus back](../e2e/confirmDialogs.spec.ts#L13) (`e2e/confirmDialogs.spec.ts`)
+- End-to-end: [shows an expired sign-in in the dialog, and deletes after signing in there](../e2e/confirmDialogs.spec.ts#L29) (`e2e/confirmDialogs.spec.ts`)
+
 ### SCN-DELETE-ROW: Delete a row
 
+- End-to-end: [asks in the middle of the window, with the focus on cancelling, and gives the focus back](../e2e/confirmDialogs.spec.ts#L13) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [deletes a row only after confirmation](../e2e/editDelete.spec.ts#L101) (`e2e/editDelete.spec.ts`)
 
 ### SCN-ROW-MENU: The operations on a record in its menu
@@ -243,6 +258,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [turns the month in the row](../packages/rules/src/templates.test.ts#L407) (`packages/rules/src/templates.test.ts`)
 - Unit: [finds the months a note names, but not whole dates](../packages/rules/src/templates.test.ts#L418) (`packages/rules/src/templates.test.ts`)
 - Unit: [takes the payment side and the account from the payment with the same document number](../packages/rules/src/templates.test.ts#L428) (`packages/rules/src/templates.test.ts`)
+- End-to-end: [scrolls to the form of a row further down and puts the cursor in its first field](../e2e/confirmDialogs.spec.ts#L46) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [saves a receivable as a template, with the repetition and the income side guessed](../e2e/recurringItems.spec.ts#L65) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L112) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [tells two flats of one tenant apart by the column Týkající se těchto nemovitostí](../e2e/recurringItems.spec.ts#L163) (`e2e/recurringItems.spec.ts`)

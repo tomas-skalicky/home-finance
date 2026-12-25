@@ -22,8 +22,9 @@ import {
   templateTitle,
   templateToInput,
 } from "@home-finance/rules";
-import { computed, reactive } from "vue";
+import { computed, reactive, ref } from "vue";
 import { useI18n } from "vue-i18n";
+import { useFormInView } from "../formInView";
 
 const props = defineProps<{
   template?: SavedTemplate | null;
@@ -44,6 +45,8 @@ const { t } = useI18n();
 
 const form = reactive(templateToInput(props.template ?? props.initial ?? { itemType: ITEM_TYPES.receivable, documentType: "Příjem" }));
 const errors = reactive<Record<string, string>>({});
+const formElement = ref<HTMLFormElement | null>(null);
+useFormInView(formElement);
 // "Upozornit" as a checkbox: ticked is "ano"; unticking a saved "ano" or "ne" is "ne" (switched
 // off), unticking an undecided one leaves it undecided, so the item can still be proposed.
 const initialAlert: AlertFlag = form.alert;
@@ -108,7 +111,7 @@ function submit() {
 </script>
 
 <template>
-  <form class="add-row" novalidate :aria-label="t('templates.form.title')" @submit.prevent="submit">
+  <form ref="formElement" class="add-row" novalidate :aria-label="t('templates.form.title')" @submit.prevent="submit">
     <h3>{{ template ? t("templates.form.editTitle", { counterparty: templateTitle(template) }) : t("templates.form.title") }}</h3>
     <div class="fields">
       <label>

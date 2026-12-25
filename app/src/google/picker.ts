@@ -1,5 +1,6 @@
 // Google Picker: the only way to select a spreadsheet under the drive.file scope (see ADR-0003).
 // The API key and the project number are used here and nowhere else.
+import { AppError } from "../errors";
 import { loadScript } from "./loadScript";
 
 const GAPI_SCRIPT = "https://apis.google.com/js/api.js";
@@ -23,7 +24,7 @@ export function preloadPicker(): Promise<void> {
       new Promise<void>((resolve, reject) =>
         gapi.load("picker", {
           callback: () => resolve(),
-          onerror: () => reject(new Error("Google Picker could not be loaded")),
+          onerror: () => reject(new AppError("pickerFailed", "Google Picker could not be loaded")),
         }),
       ),
   );
@@ -48,14 +49,14 @@ export async function pickSpreadsheet(options: PickerOptions): Promise<PickedFil
         if (action === google.picker.Action.PICKED) {
           const doc = data[google.picker.Response.DOCUMENTS]?.[0];
           if (!doc) {
-            reject(new Error("Google Picker returned no file"));
+            reject(new AppError("pickerFailed", "Google Picker returned no file"));
             return;
           }
           resolve({ id: doc[google.picker.Document.ID], name: doc[google.picker.Document.NAME] ?? "" });
         } else if (action === google.picker.Action.CANCEL) {
           resolve(null);
         } else if (action === google.picker.Action.ERROR) {
-          reject(new Error("Google Picker reported an error"));
+          reject(new AppError("pickerFailed", "Google Picker reported an error"));
         }
         // Other actions, such as "loaded", need no handling.
       })

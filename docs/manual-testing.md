@@ -49,11 +49,12 @@ Single parts:
 Each item names the scenario it checks. Expected results are in quotes as the app shows them, in Czech.
 
 **Access**
-- [ ] [SCN-SIGNIN-WEB] "Přihlásit se přes Google" → Google's window → "Přihlášeno, platnost do …". Close the window instead: "Chyba: The Google sign-in window was closed".
+- [ ] [SCN-SIGNIN-WEB] "Přihlásit se přes Google" → Google's window → "Přihlášeno, platnost do …". Close the window instead: "Okno přihlášení se zavřelo dřív, než se přihlášení dokončilo. Zkuste to znovu.".
 - [ ] [SCN-PICK-WEB] "Vybrat tabulku" → Picker lists your spreadsheets → pick the demo → "Vybraná tabulka: …". Open Picker again and close it: the selection stays.
 - [ ] [SCN-DEMO] "Vytvořit demo tabulku" → a new spreadsheet in Drive with "Příjmy a výdaje", "Pohledávky a závazky", "Seznamy"; it is selected.
 - [ ] [SCN-LANGUAGE] Switch to "Slovenčina": navigation reads "Príjmy a výdavky"; reload: still Slovak.
 - [ ] [SCN-SESSION-EXPIRED] Wait more than an hour (or revoke access in your Google account), open a list: "Platnost přihlášení vypršela. Přihlaste se znovu." and "Přihlásit se znovu", which loads it. The same with a filled-in "Přidat řádek": "Uložit" says so, the form stays; after "Přihlásit se znovu", "Uložit" adds the row once. Check it in the Android app too.
+- [ ] [SCN-ERRORS] Switch the network off and press "Načíst znovu": after a few seconds "Nepodařilo se spojit s Googlem…", with the technical text behind "Podrobnosti". Switch it on during the wait: the list loads without an error.
 
 **Overview**
 - [ ] [SCN-OVERVIEW] "Přehled" on the demo: "Pohledávky čekající na úhradu" lists Nájemce A's April rent and B's "Vyúčtování" with the days past due, "Kontrola dat" says that both sheets follow the rules. Change a tax category in the sheet to a wrong one, "Načíst znovu": "1 řádek s chybou". Open the app's address without a page and sign in: it goes on to "Přehled".

@@ -4,13 +4,13 @@
 import { Capacitor } from "@capacitor/core";
 import { computed, ref, watch } from "vue";
 import { getGoogleConfig } from "./config";
+import { type ShownError, describeError } from "./errors";
 import { type AccessToken, preloadSignIn, requestAccessToken, revokeAccessToken } from "./google/auth";
 import { type PickedFile, pickSpreadsheet, preloadPicker } from "./google/picker";
 import { SheetsApiError } from "./google/sheets";
 import { loadSavedSpreadsheet, saveSpreadsheet } from "./settings";
 
-// An error to show: a message key, or a technical message shown inside "common.error".
-export type SessionError = { key: string; params?: Record<string, string> };
+export type SessionError = ShownError;
 
 const config = getGoogleConfig();
 // Google Picker needs the browser's Google session, which the Android app's web view lacks,
@@ -46,7 +46,7 @@ export const SESSION_EXPIRED = "errors.sessionExpired";
 
 function toError(e: unknown): SessionError {
   if (e instanceof SheetsApiError && e.status === 401) return { key: SESSION_EXPIRED };
-  return { key: "common.error", params: { message: e instanceof Error ? e.message : String(e) } };
+  return describeError(e);
 }
 
 // Runs an action with the shared busy flag and error handling.

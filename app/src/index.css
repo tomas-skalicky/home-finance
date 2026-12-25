@@ -587,6 +587,17 @@ select:disabled {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 25%, transparent) !important;
 }
 
+.error-details {
+  margin: calc(-1 * var(--sp-2)) 0 var(--sp-4);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.error-details p {
+  margin: var(--sp-1) 0 0;
+}
+
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));

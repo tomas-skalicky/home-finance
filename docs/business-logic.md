@@ -89,6 +89,12 @@ After the new sign-in the app reads again only what the expired sign-in left unf
 
 The typed values are only in the page's memory, never in the browser's storage ([ADR-0001](adr/0001-public-repository-data-only-in-google-sheets.md)), so reloading the page, opening another page of the app, or signing out drops them. Code: [`session.ts`](../app/src/session.ts), [`components/SessionError.vue`](../app/src/components/SessionError.vue).
 
+### SCN-ERRORS: Errors that say what to do
+
+An error is shown in the language of the app and says what the owner can do: sign in again, allow popups, check the sharing, wait a minute, check the connection. The technical text, usually Google's in English, is behind "Podrobnosti".
+
+**Reads are tried again** up to three times, after half a second, one and two seconds, when the error may pass by itself: an exhausted quota (429), an error of Google's servers (5xx) or a lost connection. **Writes never are**: Google may have written the change although its answer got lost, and repeating it would add a row twice. In that case the app says that it is not certain whether the change was written, and asks to look into the sheet before saving again. Code: [`errors.ts`](../app/src/errors.ts), [`google/sheets.ts`](../app/src/google/sheets.ts), texts in [`i18n/`](../app/src/i18n/).
+
 ## Overview
 
 ### SCN-OVERVIEW: What needs attention

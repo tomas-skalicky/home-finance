@@ -6,7 +6,7 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 41
+    "Two or more layers" : 42
     "One layer" : 10
     "Manual only" : 1
     "Not covered" : 0
@@ -21,6 +21,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-DEMO](business-logic.md#scn-demo-create-the-demo-spreadsheet): Create the demo spreadsheet | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-LANGUAGE](business-logic.md#scn-language-switch-language): Switch language | ✅ 1 | — | ✅ 1 | ✅ |
 | [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | ✅ 1 | — | ✅ 6 | ✅ |
+| [SCN-ERRORS](business-logic.md#scn-errors-errors-that-say-what-to-do): Errors that say what to do | ✅ 2 | — | ✅ 2 | ✅ |
 | [SCN-OVERVIEW](business-logic.md#scn-overview-what-needs-attention): What needs attention | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
@@ -31,7 +32,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-DUE-EXCEPTION](business-logic.md#scn-due-exception-approved-due-dates-that-are-not-dates): Approved due dates that are not dates | ✅ 1 | — | ✅ 1 | — |
-| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 9 | ✅ |
+| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 10 | ✅ |
 | [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 5 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-FORM-IN-VIEW](business-logic.md#scn-form-in-view-an-opened-form-is-in-view): An opened form is in view | ✅ 1 | — | ✅ 1 | ✅ |
@@ -41,7 +42,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-BULK-DELETE](business-logic.md#scn-bulk-delete-delete-selected-records-at-once): Delete selected records at once | ✅ 1 | — | ✅ 5 | ✅ |
 | [SCN-OTHER-SHEETS](business-logic.md#scn-other-sheets-any-other-sheet): Any other sheet | ✅ 2 | — | ✅ 5 | ✅ |
 | [SCN-ITEM-IDENTITY](business-logic.md#scn-item-identity-which-rows-are-one-item): Which rows are one item | ✅ 3 | ✅ 1 | ✅ 1 | — |
-| [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 10 | — | ✅ 6 | ✅ |
+| [SCN-TEMPLATE-SAVE](business-logic.md#scn-template-save-save-a-row-as-a-template): Save a row as a template | ✅ 10 | — | ✅ 7 | ✅ |
 | [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 2 | — | ✅ 2 | — |
 | [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 4 | ✅ |
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 2 | ✅ |
@@ -112,6 +113,13 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [shows an expired sign-in in the dialog, and deletes after signing in there](../e2e/confirmDialogs.spec.ts#L29) (`e2e/confirmDialogs.spec.ts`)
 - End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L82) (`e2e/lists.spec.ts`)
 - End-to-end: [loads the list after signing in again on the same page](../e2e/lists.spec.ts#L93) (`e2e/lists.spec.ts`)
+
+### SCN-ERRORS: Errors that say what to do
+
+- Unit: [errors](../app/src/errors.test.ts#L6) (`app/src/errors.test.ts`)
+- Unit: [requests to the Sheets API](../app/src/google/sheets.test.ts#L10) (`app/src/google/sheets.test.ts`)
+- End-to-end: [tries a read again, so a short outage goes unnoticed](../e2e/errors.spec.ts#L16) (`e2e/errors.spec.ts`)
+- End-to-end: [never repeats a write, and says in Czech what to do](../e2e/errors.spec.ts#L26) (`e2e/errors.spec.ts`)
 
 ### SCN-OVERVIEW: What needs attention
 
@@ -190,6 +198,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
 - End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
 - End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L117) (`e2e/addRow.spec.ts`)
+- End-to-end: [never repeats a write, and says in Czech what to do](../e2e/errors.spec.ts#L26) (`e2e/errors.spec.ts`)
 - End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L547) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [the row form lists only the columns of the entry](../e2e/rowFormFields.spec.ts#L22) (`e2e/rowFormFields.spec.ts`)
 - End-to-end: [the row form sizes each field by its column](../e2e/rowFormFields.spec.ts#L46) (`e2e/rowFormFields.spec.ts`)

@@ -13,7 +13,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | # | Proposal | Area | Size |
 |---|---|---|---|
 | 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
-| 8 | [Understandable errors and automatic retry](#8-understandable-errors-and-automatic-retry) | UX | M |
 | 9 | [Enforce the key rules instead of only writing them down](#9-enforce-the-key-rules-instead-of-only-writing-them-down) | AI guardrails | S |
 | 10 | [Start sessions with the right Node.js](#10-start-sessions-with-the-right-nodejs) | AI, DX | S |
 | 11 | [Make the docs cheaper for AI to read](#11-make-the-docs-cheaper-for-ai-to-read) | AI | S |
@@ -48,24 +47,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Also retry failed drafts the next day | Remember "alerted, draft missing" per template | The draft comes in the end | Needs another column or stored state; more cases to test | Only if drafts fail often |
 | Make the draft before notifying | Draft, notice, then period | One notice could cover both | A Gmail failure would hide the overdue payment itself | Rejected |
 | Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
-
-## UX
-
-### 8. Understandable errors and automatic retry
-
-- **Reasons:** Czech pages show "Chyba: Sheets API 429: Quota exceeded" or "Chyba: The Google sign-in window was closed". The Slovak UI still shows some Czech texts.
-- **Surface (M):** `app/src/google/`, `session.ts` and both language files.
-- **Benefits:** errors say what to do, and brief outages fix themselves.
-- **Costs:** the retry must cover reads only, or it creates duplicates.
-
-**Solution:** Google's errors get a code instead of an English text (sign-in window closed or blocked, access denied, spreadsheet not found, quota, network, other), and one function turns the code into a Czech or Slovak message that says what to do. The technical text stays available behind "Podrobnosti". Reads are repeated up to three times with growing pauses after 429, 5xx and network errors; writes never are. The Slovak UI shows the repetition and the due-day choice in Slovak, while the sheet keeps the Czech values.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Error codes, and retry of reads | A mapping in one place; retry in `requestJson` for `GET` only | Clear messages in both languages; short outages go unnoticed | Every existing error text is touched | **Recommended** |
-| Translate only the five most common errors | A small mapping, no retry | Little work | The quota error still interrupts | Good first step |
-| Retry writes, too | The same retry for every request | Fewer failed saves | A write whose answer got lost would be done twice | Rejected |
-| Show Google's text as it is | No change | No work | English, and it does not say what to do | Rejected |
 
 ## AI guardrails
 

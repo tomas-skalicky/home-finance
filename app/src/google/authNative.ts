@@ -3,6 +3,7 @@
 // web sign-in cannot be used there. Google recognises the APK by its package name and the SHA-1
 // of its signing key; the only value the code passes is the web client ID.
 import { SocialLogin } from "@capgo/capacitor-social-login";
+import { AppError } from "../errors";
 import type { AccessToken } from "./auth";
 
 // Google access tokens last an hour. The plugin does not always report the expiry, so assume a
@@ -19,9 +20,11 @@ export async function requestNativeAccessToken(webClientId: string, scope: strin
     initialized = null;
     throw e;
   }
-  const { result } = await SocialLogin.login({ provider: "google", options: { scopes: [scope] } });
+  const { result } = await SocialLogin.login({ provider: "google", options: { scopes: [scope] } }).catch((e: unknown) => {
+    throw new AppError("signInFailed", e instanceof Error ? e.message : String(e));
+  });
   if (result.responseType !== "online" || !result.accessToken?.token) {
-    throw new Error("Google sign-in returned no access token");
+    throw new AppError("signInFailed", "Google sign-in returned no access token");
   }
   const reportedExpiry = result.accessToken.expires ? new Date(result.accessToken.expires) : null;
   return {

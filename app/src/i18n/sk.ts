@@ -28,6 +28,22 @@ const sk: typeof cs = {
   errors: {
     sessionExpired: "Platnosť prihlásenia vypršala. Prihláste sa znova.",
     needSpreadsheet: "Najprv sa v Nastaveniach prihláste a vyberte tabuľku.",
+    details: "Podrobnosti",
+    code: {
+      popupClosed: "Okno prihlásenia sa zatvorilo skôr, než sa prihlásenie dokončilo. Skúste to znova.",
+      popupBlocked: "Prehliadač zablokoval okno prihlásenia. Povoľte pre túto stránku vyskakovacie okná a skúste to znova.",
+      signInDenied: "Prihlásenie nebolo povolené. Bez neho aplikácia tabuľku neotvorí; skúste to znova.",
+      scopeNotGranted: "Pri prihlásení nebol povolený prístup k súborom, ktoré v aplikácii vyberiete. Prihláste sa znova a prístup povoľte.",
+      signInFailed: "Prihlásenie sa nepodarilo. Skúste to znova.",
+      accessDenied: "Google prístup odmietol: tabuľku nesmiete otvoriť alebo upraviť. Skontrolujte jej zdieľanie, alebo ju v Nastaveniach vyberte znova.",
+      notFound: "Tabuľka sa nenašla, možno je zmazaná. Vyberte ju v Nastaveniach znova.",
+      quota: "Google teraz odmieta ďalšie požiadavky, lebo ich dostal príliš veľa. Počkajte minútu a skúste to znova.",
+      googleDown: "Google teraz neodpovedá správne. Skúste to o chvíľu znova.",
+      offline: "Nepodarilo sa spojiť s Googlom. Skontrolujte pripojenie a skúste to znova.",
+      unsureWrite: "Pri zápise sa prerušilo spojenie s Googlom a nie je isté, či sa zmena zapísala. Skôr než ju uložíte znova, pozrite sa do tabuľky.",
+      pickerFailed: "Výber tabuľky sa nepodarilo otvoriť alebo dokončiť. Skúste to znova.",
+      unexpected: "Niečo sa nepodarilo. Skúste to znova.",
+    },
   },
   overview: {
     receivables: "Pohľadávky čakajúce na úhradu",
@@ -137,6 +153,7 @@ const sk: typeof cs = {
     confirmBulkDelete: "Zmazať vybrané šablóny ({n})? Zapísané riadky zostanú.",
     bulkDeleted: "Zmazané šablóny: {names}.",
     moved: "Riadok šablóny sa medzitým zmenil. Nič nebolo zmenené; zoznam je načítaný znova.",
+    dueInValue: { same: "mesiaca, za ktorý sa platí", previous: "mesiaca pred mesiacom, za ktorý sa platí" },
     column: { item: "Položka", next: "Nabudúce", state: "Toto obdobie" },
     field: {
       name: "Názov šablóny",

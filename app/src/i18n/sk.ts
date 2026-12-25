@@ -59,6 +59,8 @@ const sk: typeof cs = {
     blocked: "Najprv vyplňte predchádzajúce pole",
     required: "Vyberte hodnotu.",
     saved: "Riadok {row} bol uložený.",
+    noDropdowns:
+      "Rozbaľovacie polia riadku {row} v hárku „{sheet}“ sa nepodarilo nastaviť. Riadok je uložený, nepridávajte ho znova; polia doplníte cez „Upraviť“ a „Uložiť“.",
     hint: "Dátumy a sumy píšte tak, ako by ste ich písali priamo do tabuľky.",
     editTitle: "Úprava riadku {row}",
     repeatTitle: "Nový riadok podľa riadku {row}",

@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { expect, rowAction, test } from "./fixtures";
 
 // A form field by its exact label (option texts must not match).
 const field = (page: import("@playwright/test").Page, label: string) =>
@@ -67,4 +67,38 @@ test("refuses to save without the required choices", async ({ page, app, sheets,
 
   await page.getByRole("button", { name: "Zrušit" }).click();
   await expect(page.locator(".add-row")).toHaveCount(0);
+});
+
+// covers: SCN-ADD-ROW, SCN-EDIT-ROW
+test("counts a row as saved when only its dropdowns could not be set", async ({ page, app, sheets, demoId }) => {
+  await app.ready();
+  await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
+  await page.getByRole("button", { name: "Přidat řádek" }).click();
+  await field(page, "Druh dokladu").selectOption("Výdaj");
+  await field(page, "Daňový / Nedaňový").selectOption("VD");
+  await field(page, "Popis transakce").selectOption("Poplatek správci");
+  await field(page, "Datum").fill("15. 3. 2026");
+  await field(page, "Číslo dokladu").fill("V-2026-003");
+  await field(page, "Nemovitost").fill("Byt B (demo)");
+  await field(page, "Částka").fill("1 200,50");
+  sheets.dropdownsFail = true;
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+
+  await expect(page.getByText("Řádek 10 byl uložen.")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Rozbalovací pole řádku 10 v listu „Příjmy a výdaje“ se nepodařilo nastavit. Řádek je uložený, nepřidávejte ho znovu; pole doplníte přes „Upravit“ a „Uložit“.",
+  );
+  // No form is left to add the row a second time.
+  await expect(page.locator("form.add-row")).toHaveCount(0);
+  await expect(page.getByText("7 řádků")).toBeVisible();
+  expect(sheets.row(demoId, "Příjmy a výdaje", 10)).toEqual([46096, "V-2026-003", "Výdaj", "VD", "Poplatek správci", "Byt B (demo)", 1200.5]);
+
+  // Editing sets the dropdowns.
+  sheets.dropdownsFail = false;
+  await rowAction(page.getByRole("row").filter({ hasText: "V-2026-003" }), "Upravit");
+  await expect(field(page, "Číslo dokladu")).toHaveValue("V-2026-003");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.locator("form.add-row")).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect.poll(() => sheets.validation(demoId, "Příjmy a výdaje", "E10")).toBe("ONE_OF_RANGE =bereich__druhy_danovych_vydavkov");
 });

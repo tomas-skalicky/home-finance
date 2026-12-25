@@ -474,3 +474,30 @@ test("gives a recorded item the template's values, books its payment by the tax 
   // The item gets the date, the amount paid and no shortfall.
   expect(sheets.row(demoId, "Pohledávky a závazky", 7).slice(9)).toEqual([500, dateSerial("2026-05-03"), 500, 0]);
 });
+
+// covers: SCN-TEMPLATE-PAID, SCN-ADD-ROW
+test("marks the receivable as paid also when the dropdowns of the income row could not be set", async ({ page, app, sheets, demoId }) => {
+  await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
+  await open(page, app, "Pohledávky a závazky");
+  await rowAction(sheetRow(page, 14), "Uhrazeno");
+  await expect(field(page, "Úhrada řádku 14", "Částka")).toHaveValue("15000");
+  sheets.dropdownsFail = true;
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("řádek 14 je uhrazený (03.05.2026).")).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("Rozbalovací pole řádku 10 v listu „Příjmy a výdaje“ se nepodařilo nastavit.");
+  await expect(page.locator("form.add-row")).toHaveCount(0);
+  expect(sheets.row(demoId, "Příjmy a výdaje", 10).at(-1)).toBe(15000);
+  expect(sheets.row(demoId, "Příjmy a výdaje", 11)).toEqual([]);
+});
+
+// covers: SCN-TEMPLATE-PAID
+test("says that the payment is written when the receivable changed meanwhile", async ({ page, app, sheets, demoId }) => {
+  await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
+  await open(page, app, "Pohledávky a závazky");
+  await rowAction(sheetRow(page, 14), "Uhrazeno");
+  await expect(field(page, "Úhrada řádku 14", "Částka")).toHaveValue("15000");
+  sheets.setValues(demoId, "Pohledávky a závazky", "D14", [["Jiný nájemce (demo)"]]);
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Úhrada je zapsaná v „Příjmy a výdaje“ (řádek 10), ale řádek 14 se mezitím změnil.");
+  await expect(sheetRow(page, 14)).toContainText("Jiný nájemce (demo)");
+});

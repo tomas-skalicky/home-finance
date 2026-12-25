@@ -350,7 +350,7 @@ function startPay(row: Row) {
 
 // After the payment row is saved: the paid column of the receivable gets the payment's date, if
 // the row still holds what was shown.
-function onPaid(incomeRowNumber: number, values: string[]) {
+function onPaid(incomeRowNumber: number, values: string[], dropdownsSet: boolean) {
   const target = paying.value;
   if (!target || !spreadsheet.value || paidColumn.value === null) return;
   const id = spreadsheet.value.id;
@@ -362,8 +362,9 @@ function onPaid(incomeRowNumber: number, values: string[]) {
       getValues(accessToken, id, a1Range(definition.value.sheetName, `A${target.row.rowNumber}:ZZ${target.row.rowNumber}`)),
     );
     if (!sameRow(current, target.row.cells)) {
-      problem.value = t("pay.conflict", { row: target.row.rowNumber, incomeRow: incomeRowNumber });
+      // Loading clears the message, so it comes afterwards.
       await load();
+      problem.value = t("pay.conflict", { row: target.row.rowNumber, incomeRow: incomeRowNumber });
       return;
     }
     const formulas = await withToken((accessToken) => getRowFormulas(accessToken, id, definition.value.sheetName, target.row.rowNumber));
@@ -379,6 +380,7 @@ function onPaid(incomeRowNumber: number, values: string[]) {
     if (template && account && account !== template.account) await updateTemplate(withToken, id, saved.header, template, { ...template, account });
     await load();
     status.value = t("pay.done", { row: target.row.rowNumber, incomeRow: incomeRowNumber, date: paidOn });
+    if (!dropdownsSet) warnOfDropdowns(INCOME_EXPENSES.sheetName, incomeRowNumber);
   });
 }
 
@@ -511,11 +513,17 @@ function doBulkDelete() {
   });
 }
 
-function onSaved(rowNumber: number) {
+// The row is saved, only its dependent dropdowns are missing; called after loading, which clears `problem`.
+function warnOfDropdowns(sheet: string, row: number) {
+  problem.value = t("form.noDropdowns", { sheet, row });
+}
+
+function onSaved(rowNumber: number, _values: string[], dropdownsSet: boolean) {
   closeForms();
   void (async () => {
     await load();
     status.value = t("form.saved", { row: rowNumber });
+    if (!dropdownsSet) warnOfDropdowns(definition.value.sheetName, rowNumber);
   })();
 }
 

@@ -57,6 +57,8 @@ export default {
     blocked: "Nejdřív vyplňte předchozí pole",
     required: "Vyberte hodnotu.",
     saved: "Řádek {row} byl uložen.",
+    noDropdowns:
+      "Rozbalovací pole řádku {row} v listu „{sheet}“ se nepodařilo nastavit. Řádek je uložený, nepřidávejte ho znovu; pole doplníte přes „Upravit“ a „Uložit“.",
     hint: "Data a částky pište tak, jak byste je psali přímo do tabulky.",
     editTitle: "Úprava řádku {row}",
     repeatTitle: "Nový řádek podle řádku {row}",

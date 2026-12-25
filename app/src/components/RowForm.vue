@@ -24,7 +24,7 @@ import {
 } from "@home-finance/rules";
 import { computed, onMounted, reactive, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { a1Range, appendRow, batchUpdate, getRangeLists, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
+import { SheetsApiError, a1Range, appendRow, batchUpdate, getRangeLists, getSheetInfo, getValues, updateCells, validationSource } from "../google/sheets";
 import { fieldWidth } from "../fieldWidths";
 import { useSession } from "../session";
 
@@ -48,8 +48,9 @@ const props = defineProps<{
   repeat?: RepeatSource | null;
   prefill?: Prefill | null;
 }>();
-// The saved row's number and the values written (trimmed), e.g. for the payment date of "Uhrazeno".
-const emit = defineEmits<{ saved: [rowNumber: number, values: string[]]; cancel: [] }>();
+// The saved row's number, the values written (trimmed), e.g. for the payment date of "Uhrazeno", and
+// whether its dependent dropdowns could be set.
+const emit = defineEmits<{ saved: [rowNumber: number, values: string[], dropdownsSet: boolean]; cancel: [] }>();
 
 const { t } = useI18n();
 const { spreadsheet, busy, run, withToken } = useSession();
@@ -287,8 +288,13 @@ function save() {
           rule: { condition: { type: "ONE_OF_RANGE", values: [{ userEnteredValue: `=${rangeName}` }] }, strict: true, showCustomUi: true },
         },
       }));
-    if (requests.length > 0) await withToken((token) => batchUpdate(token, id, requests));
-    emit("saved", rowNumber, written);
+    // The row is in the sheet already, so it counts as saved whatever happens to its dropdowns: a form
+    // left open would add the row a second time (SCN-ADD-ROW).
+    let failure: unknown = null;
+    if (requests.length > 0) await withToken((token) => batchUpdate(token, id, requests)).catch((e: unknown) => (failure = e ?? new Error()));
+    emit("saved", rowNumber, written, failure === null);
+    // An expired sign-in is still reported as such.
+    if (failure instanceof SheetsApiError && failure.status === 401) throw failure;
   });
 }
 </script>

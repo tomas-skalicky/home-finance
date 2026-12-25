@@ -98,6 +98,8 @@ export class FakeSheets {
   readonly spreadsheets = new Map<string, FakeSpreadsheet>();
   // Set to make every call answer 401, like an expired token.
   expired = false;
+  // Set to make the requests that set dropdowns answer 429, like an exhausted quota.
+  dropdownsFail = false;
   private nextId = 1;
 
   // Creates a spreadsheet from a spreadsheets.create body (as the app sends it).
@@ -350,6 +352,7 @@ export class FakeSheets {
       if (!spreadsheet) throw new HttpError(404, "Requested entity was not found.");
 
       if (method === "POST" && action === "batchUpdate") {
+        if (this.dropdownsFail && body.requests.some((r: Record<string, unknown>) => r.setDataValidation)) throw new HttpError(429, "Quota exceeded");
         this.batchUpdate(spreadsheet, body.requests);
         return respond({ spreadsheetId, replies: [] });
       }

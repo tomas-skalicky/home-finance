@@ -13,7 +13,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | # | Proposal | Area | Size |
 |---|---|---|---|
 | 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
-| 11 | [Make the docs cheaper for AI to read](#11-make-the-docs-cheaper-for-ai-to-read) | AI | S |
 | 12 | [Tests that can simulate failures](#12-tests-that-can-simulate-failures) | Code quality | M |
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
 | 14 | [Tighten CI](#14-tighten-ci) | DX, security | S |
@@ -45,24 +44,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 | Also retry failed drafts the next day | Remember "alerted, draft missing" per template | The draft comes in the end | Needs another column or stored state; more cases to test | Only if drafts fail often |
 | Make the draft before notifying | Draft, notice, then period | One notice could cover both | A Gmail failure would hide the overdue payment itself | Rejected |
 | Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
-
-## AI guardrails
-
-### 11. Make the docs cheaper for AI to read
-
-- **Reasons:** [`docs/business-logic.md`](docs/business-logic.md) has 10,600 words, with lines up to 1,220 characters.
-- **Surface (S):** two lines in `CLAUDE.md`: find the `SCN-…` heading and read only that section.
-- **Benefits:** fewer tokens per session.
-- **Costs:** almost none.
-
-**Solution:** `CLAUDE.md` gets two lines: `docs/business-logic.md` is long, so find the scenario with `grep -n "SCN-…"` and read only that section; the test matrix is generated and is never read as a whole.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| A reading rule in `CLAUDE.md` | Two lines | No restructuring; works at once | Relies on the session following it | **Recommended** |
-| Split the file by area | `docs/business-logic/records.md`, `alerts.md`, … | Shorter files for people, too | Many links and the test-matrix script change; open branches conflict | If the file keeps growing |
-| Instructions per folder | A `CLAUDE.md` in `app/`, `apps-script/` and `packages/rules/` | Loaded only where needed | Several files to keep up to date; the scenarios stay in one file | Possible addition |
-| Shorten the scenarios | Remove reasons and examples | Fewer words | Loses why things are as they are, which prevents wrong changes | Rejected |
 
 ## Code quality and DX
 

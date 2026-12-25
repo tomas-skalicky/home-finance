@@ -95,6 +95,10 @@ An error is shown in the language of the app and says what the owner can do: sig
 
 **Reads are tried again** up to three times, after half a second, one and two seconds, when the error may pass by itself: an exhausted quota (429), an error of Google's servers (5xx) or a lost connection. **Writes never are**: Google may have written the change although its answer got lost, and repeating it would add a row twice. In that case the app says that it is not certain whether the change was written, and asks to look into the sheet before saving again. Code: [`errors.ts`](../app/src/errors.ts), [`google/sheets.ts`](../app/src/google/sheets.ts), texts in [`i18n/`](../app/src/i18n/).
 
+### SCN-ACCESSIBLE: Usable with a keyboard and a screen reader
+
+Every page follows the rules of WCAG 2.1, levels A and AA, that a tool can check: names of fields and buttons, roles, contrast. The end-to-end tests run axe on each page, with a form, a menu and a dialog open, in light and dark mode. What a tool cannot judge, such as the order of the focus or the wording, is described where it matters (SCN-ROW-MENU, SCN-CONFIRM, SCN-FORM-IN-VIEW).
+
 ## Overview
 
 ### SCN-OVERVIEW: What needs attention

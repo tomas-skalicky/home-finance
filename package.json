@@ -25,6 +25,7 @@
     "docs:test-matrix": "node scripts/generate-test-matrix.mjs"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
     "@types/node": "26.6.12",
@@ -44,7 +45,9 @@
     "native-run": "2.1.0",
     "plist": "6.0.0",
     "simple-plist": "1.4.0",
-    "xcode": "4.0.0"
+    "xcode": "4.0.0",
+    "glob": "14.0.7",
+    "minimatch": "11.0.10"
   },
   "allowScripts": {
     "esbuild": true

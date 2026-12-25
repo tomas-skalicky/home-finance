@@ -61,6 +61,7 @@ flowchart TB
     rules -->|npm run build:apps-script| bundle --> gas
     app -->|vite build --mode android, cap sync| android
     app -.tested by.-> e2e
+    app -.component tests.-> app
     gas -.tested by.-> harness
     rules -.unit tests.-> rules
 ```

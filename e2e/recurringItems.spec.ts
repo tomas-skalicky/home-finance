@@ -536,3 +536,25 @@ test("says that the payment is written when the receivable changed meanwhile", a
   await expect(page.getByRole("alert")).toContainText("Úhrada je zapsaná v „Příjmy a výdaje“ (řádek 10), ale řádek 14 se mezitím změnil.");
   await expect(sheetRow(page, 14)).toContainText("Jiný nájemce (demo)");
 });
+
+// covers: SCN-TEMPLATE-PAID, SCN-PAY-FORM
+test("says not to enter the payment again when its receivable could not be marked", async ({ page, app, sheets, demoId }) => {
+  await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
+  await open(page, app, "Pohledávky a závazky");
+  await rowAction(sheetRow(page, 14), "Uhrazeno");
+  await expect(field(page, "Úhrada řádku 14", "Částka")).toHaveValue("15000");
+  // Reading the receivable's row again fails, after the income row is written.
+  await page.context().route(
+    (url) => decodeURIComponent(url.pathname).includes("!A14:ZZ14"),
+    (route) => route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: { message: "Quota exceeded" } }) }),
+  );
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Úhrada je zapsaná" })).toContainText(
+    "(řádek 10), ale k řádku 14 se ji nepodařilo doplnit. Nezapisujte ji znovu, doplňte ji k řádku ručně.",
+  );
+  expect(sheets.row(demoId, "Příjmy a výdaje", 10).at(-1)).toBe(15000);
+  // Loading the list again does not hide it.
+  await page.getByRole("button", { name: "Načíst znovu" }).click();
+  await expect(page.getByText("12 řádků")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(1);
+});

@@ -42,8 +42,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 2 | — | ✅ 2 | — |
 | [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 2 | ✅ |
-| [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 4 | — | ✅ 6 | ✅ |
-| [SCN-PAY-FORM](business-logic.md#scn-pay-form-what-the-payment-form-holds): What the payment form holds | ✅ 9 | — | ✅ 2 | ✅ |
+| [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 4 | — | ✅ 7 | ✅ |
+| [SCN-PAY-FORM](business-logic.md#scn-pay-form-what-the-payment-form-holds): What the payment form holds | ✅ 9 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-AUTO](business-logic.md#scn-template-auto-daily-recording-of-fixed-amounts): Daily recording of fixed amounts | ✅ 1 | ✅ 6 | — | ✅ |
 | [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 4 | — | ✅ 4 | ✅ |
 | [SCN-TAX-DEPRECIATION](business-logic.md#scn-tax-depreciation-depreciation-from-zásoby-a-majetek): Depreciation from "Zásoby a majetek" | ✅ 2 | — | ✅ 3 | ✅ |
@@ -286,6 +286,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L452) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L514) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [says that the payment is written when the receivable changed meanwhile](../e2e/recurringItems.spec.ts#L529) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says not to enter the payment again when its receivable could not be marked](../e2e/recurringItems.spec.ts#L541) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-PAY-FORM: What the payment form holds
 
@@ -300,6 +301,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [the payment of an item](../packages/rules/src/templates.test.ts#L464) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L458) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says not to enter the payment again when its receivable could not be marked](../e2e/recurringItems.spec.ts#L541) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 

@@ -145,3 +145,21 @@ test("edits every field of a saved alert", async ({ page, app, sheets, demoId })
   await expect(card).toContainText("2026-03: upozornění už bylo odesláno.");
   await expect(card).toContainText("nová nájemní smlouva");
 });
+
+// covers: SCN-SESSION-EXPIRED, SCN-ALERT-ADD
+test("keeps the alert form when the sign-in expires", async ({ page, app, sheets }) => {
+  await openAlerts(page, app);
+  await page.getByRole("button", { name: "Přidat upozornění" }).click();
+  await field(page, "Odběratel (nájemce)").fill("Nájemce C (demo)");
+  await field(page, "Typ pohledávky").fill("Služby");
+  sheets.expired = true;
+  await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByRole("alert")).toHaveText("Platnost přihlášení vypršela. Přihlaste se znovu.");
+  sheets.expired = false;
+  await page.getByRole("button", { name: "Přihlásit se znovu" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(field(page, "Odběratel (nájemce)")).toHaveValue("Nájemce C (demo)");
+  await form(page).getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Upozornění pro Nájemce C (demo) bylo přidáno.")).toBeVisible();
+  await expect(form(page)).toHaveCount(0);
+});

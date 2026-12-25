@@ -22,6 +22,7 @@ import {
   propertiesOf,
   checkOverdue,
   detectExtraColumns,
+  formatAmountCs,
   isAlertable,
   parseDefinitionInput,
   proposeTemplateAlerts,
@@ -55,13 +56,13 @@ import SessionError from "../components/SessionError.vue";
 import { LOCALE_TAGS, currentLocale } from "../i18n";
 import { usePagination } from "../pagination";
 import { loadProperties, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
-import { useSession } from "../session";
+import { useReloadAfterSignIn, useSession } from "../session";
 import { type SavedTemplates, TemplateMovedError, loadTemplateLists, loadTemplates } from "../templates/templatesData";
 
 defineProps<{ title: string }>();
 
 const { t } = useI18n();
-const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+const { ready, showData, spreadsheet, spreadsheetVersion, busy, error, run, withToken } = useSession();
 
 const sheet = ref<ReceivablesSheet | null>(null);
 const extra = reactive<ExtraColumns>({ dueDate: null, amount: null, paid: null });
@@ -185,9 +186,17 @@ function onFormSave(definition: AlertDefinition) {
   if (!state || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   const original = state.kind === "edit" ? state.template : null;
-  formState.value = null;
   manage(
-    () => saveAlert(withToken, id, templates.value, definition, newTemplateContext(), original),
+    async () => {
+      try {
+        await saveAlert(withToken, id, templates.value, definition, newTemplateContext(), original);
+      } catch (e) {
+        // Anything but a moved row can be saved again, so the form stays open with its values.
+        if (e instanceof TemplateMovedError) formState.value = null;
+        throw e;
+      }
+      formState.value = null;
+    },
     t(original ? "alerts.updated" : "alerts.added", { tenant: definition.counterparty }),
   );
 }
@@ -257,7 +266,10 @@ function rebuildProposals() {
   }));
 }
 
+const stale = useReloadAfterSignIn(load);
+
 function load() {
+  stale.value = true;
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   return run(async () => {
@@ -287,10 +299,11 @@ function load() {
       problem.value = t("alerts.missingSheetHeaders", { headers: definitions.missingHeaders.join(", ") });
     }
     rebuildProposals();
+    stale.value = !ready.value;
   });
 }
 
-watch([() => token.value !== null, spreadsheetVersion], () => void load(), { immediate: true });
+watch(spreadsheetVersion, () => void load(), { immediate: true });
 watch(() => [extra.dueDate, extra.amount, extra.paid], rebuildProposals);
 
 function toDefinition(item: Editable): AlertDefinition | null {
@@ -342,6 +355,8 @@ function save() {
     for (const definition of definitions as AlertDefinition[]) {
       const header = await saveAlert(withToken, id, state, definition, context);
       state = { ...state, header };
+      // Saving the rest again would add this one twice: after a new sign-in the page is read again.
+      stale.value = true;
     }
     const count = definitions.length;
     await load();
@@ -359,6 +374,7 @@ function migrate() {
   formState.value = null;
   void run(async () => {
     let results: MigrationResult[];
+    stale.value = true;
     try {
       results = await migrateDefinitions(withToken, id, saved.value, templates.value, context);
     } catch (e) {
@@ -399,7 +415,13 @@ function alertStatus(template: SavedTemplate): { kind: string; text: string } {
   if (!result?.ok) return { kind: "unknown", text: "" };
   const check = checkOverdue(alertDefinitionOf(template), result.rows, today);
   const params = { period: check.periodKey, due: formatDate(check.dueDate) };
-  if (check.status === "overdue") return { kind: check.status, text: t("alerts.status.overdue", { ...params, days: check.daysOverdue }) };
+  if (check.status === "overdue") {
+    const remaining = check.row?.remaining;
+    const overdue = { ...params, days: check.daysOverdue };
+    const text =
+      remaining === undefined ? t("alerts.status.overdue", overdue) : t("alerts.status.overduePartly", { ...overdue, remaining: formatAmountCs(remaining) });
+    return { kind: check.status, text };
+  }
   return { kind: check.status, text: t(`alerts.status.${check.status}`, params) };
 }
 
@@ -410,8 +432,8 @@ const headerOptions = computed(() => sheet.value?.header.map((h, i) => ({ index:
   <h2>{{ title }}</h2>
 
   <!-- Shown in every state, so a sign-out caused by an expired token says why. -->
-  <SessionError v-if="!ready" :error="error" />
-  <p v-if="!ready" class="hint">
+  <SessionError v-if="!showData" :error="error" />
+  <p v-if="!showData" class="hint">
     {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
   </p>
 

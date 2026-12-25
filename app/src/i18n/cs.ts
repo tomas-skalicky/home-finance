@@ -35,6 +35,7 @@ export default {
   account: {
     title: "Účet Google",
     signIn: "Přihlásit se přes Google",
+    signInAgain: "Přihlásit se znovu",
     signedIn: "Přihlášeno, platnost do {time}.",
     signOut: "Odhlásit",
   },
@@ -62,7 +63,7 @@ export default {
     hint: "Data a částky pište tak, jak byste je psali přímo do tabulky.",
     editTitle: "Úprava řádku {row}",
     repeatTitle: "Nový řádek podle řádku {row}",
-    repeatHint: "Data jsou o měsíc dál, sloupec úhrady a číslo dokladu jsou prázdné. Zkontrolujte částku a uložte.",
+    repeatHint: "Data jsou o měsíc dál, údaje o úhradě a číslo dokladu jsou prázdné. Zkontrolujte částku a uložte.",
     formula: "Vzorec: hodnotu počítá tabulka, aplikace ji nemění.",
     notInList: "není v seznamu",
     conflict: "Řádek {row} se mezitím změnil, například vložením nebo smazáním řádků. Nic nebylo změněno; načtěte seznam znovu.",
@@ -169,9 +170,10 @@ export default {
   pay: {
     button: "Uhrazeno",
     title: "Úhrada řádku {row}",
-    hint: "Nový řádek v listu „{sheet}“. Zkontrolujte datum úhrady a částku a uložte; řádek pohledávky nebo závazku se označí jako uhrazený.",
+    hint: "Nový řádek v listu „{sheet}“. Zkontrolujte datum úhrady a částku a uložte; úhrada se zapíše i k řádku pohledávky nebo závazku.",
     done: "Úhrada je zapsaná v „Příjmy a výdaje“ (řádek {incomeRow}); řádek {row} je uhrazený ({date}).",
-    conflict: "Úhrada je zapsaná v „Příjmy a výdaje“ (řádek {incomeRow}), ale řádek {row} se mezitím změnil. Označte ho jako uhrazený ručně.",
+    donePartly: "Částečná úhrada je zapsaná v „Příjmy a výdaje“ (řádek {incomeRow}, {date}); na řádku {row} zbývá uhradit {remaining}.",
+    conflict: "Úhrada je zapsaná v „Příjmy a výdaje“ (řádek {incomeRow}), ale řádek {row} se mezitím změnil. Doplňte k němu úhradu ručně.",
   },
   alerts: {
     intro:
@@ -279,6 +281,7 @@ export default {
       paid: "{period}: zaplaceno.",
       "already-alerted": "{period}: upozornění už bylo odesláno.",
       overdue: "{period}: {days} dní po splatnosti {due}. Apps Script by dnes upozornil.",
+      overduePartly: "{period}: {days} dní po splatnosti {due}, zbývá uhradit {remaining}. Apps Script by dnes upozornil.",
     },
   },
   tax: {

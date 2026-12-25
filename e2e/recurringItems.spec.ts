@@ -397,6 +397,41 @@ test("marks a receivable as paid and writes the income row", async ({ page, app,
   expect(await rowActions(sheetRow(page, 14))).not.toContain("Uhrazeno");
 });
 
+// covers: SCN-TEMPLATE-PAID, SCN-PAY-FORM, SCN-OVERDUE-CHECK
+test("takes the payment of a receivable in two parts", async ({ page, app, sheets, demoId }) => {
+  await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));
+  // The demo lacks the columns of a payment in parts. Row 15, marked paid by hand, has only a shortfall.
+  sheets.setValues(demoId, "Pohledávky a závazky", "I6", [["Částka inkasa / úhrady", "Nedoplatek pohledávky / závazku"]]);
+  sheets.setValues(demoId, "Pohledávky a závazky", "J15", [[12000]]);
+  sheets.addSheet(demoId, "Opakované položky", [TEMPLATES_HEADER, [...rentTemplate("Nájemce A (demo)", 15000, 15), "", "ano", "", 0, ""]]);
+  await open(page, app, "Pohledávky a závazky");
+  expect(await rowActions(sheetRow(page, 15))).not.toContain("Uhrazeno");
+
+  const form = "Úhrada řádku 14";
+  await rowAction(sheetRow(page, 14), "Uhrazeno");
+  await expect(field(page, form, "Částka")).toHaveValue("15000");
+  await field(page, form, "Částka").fill("5000");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Částečná úhrada je zapsaná v „Příjmy a výdaje“ (řádek 10, 03.05.2026); na řádku 14 zbývá uhradit 10 000,00 Kč.")).toBeVisible();
+  expect(sheets.row(demoId, "Pohledávky a závazky", 14).slice(7)).toEqual([dateSerial("2026-05-03"), 5000, 10000]);
+
+  // The daily check would still alert.
+  await page.getByRole("navigation").getByRole("link", { name: "Upozornění" }).click();
+  await expect(page.locator(".cards li").filter({ hasText: "Nájemce A (demo)" })).toContainText(
+    "2026-04: 18 dní po splatnosti 15. 4. 2026, zbývá uhradit 10 000,00 Kč.",
+  );
+
+  // The second payment is prefilled with the rest and settles the row.
+  await page.getByRole("navigation").getByRole("link", { name: "Pohledávky a závazky" }).click();
+  await rowAction(sheetRow(page, 14), "Uhrazeno");
+  await expect(field(page, form, "Částka")).toHaveValue("10000");
+  await page.getByRole("button", { name: "Uložit", exact: true }).click();
+  await expect(page.getByText("Úhrada je zapsaná v „Příjmy a výdaje“ (řádek 11); řádek 14 je uhrazený (03.05.2026).")).toBeVisible();
+  expect(sheets.row(demoId, "Pohledávky a závazky", 14).slice(7)).toEqual([dateSerial("2026-05-03"), 15000, 0]);
+  expect([10, 11].map((row) => sheets.row(demoId, "Příjmy a výdaje", row)[6])).toEqual([5000, 10000]);
+  expect(await rowActions(sheetRow(page, 14))).not.toContain("Uhrazeno");
+});
+
 // covers: SCN-TEMPLATE-PAID
 test("takes the income side of a payment from the item's template", async ({ page, app, sheets, demoId }) => {
   await page.clock.setFixedTime(new Date("2026-05-03T10:00:00+02:00"));

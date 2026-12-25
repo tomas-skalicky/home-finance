@@ -6,8 +6,8 @@ Which business scenarios are covered by which automated tests, and which are che
 
 ```mermaid
 pie showData title Scenarios by automated test layers
-    "Two or more layers" : 38
-    "One layer" : 10
+    "Two or more layers" : 39
+    "One layer" : 9
     "Manual only" : 1
     "Not covered" : 0
 ```
@@ -20,7 +20,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-PICK-ANDROID](business-logic.md#scn-pick-android-choose-a-spreadsheet-on-android): Choose a spreadsheet on Android | — | — | ✅ 2 | ✅ |
 | [SCN-DEMO](business-logic.md#scn-demo-create-the-demo-spreadsheet): Create the demo spreadsheet | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-LANGUAGE](business-logic.md#scn-language-switch-language): Switch language | ✅ 1 | — | ✅ 1 | ✅ |
-| [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | — | — | ✅ 1 | ✅ |
+| [SCN-SESSION-EXPIRED](business-logic.md#scn-session-expired-expired-sign-in): Expired sign-in | ✅ 1 | — | ✅ 5 | ✅ |
 | [SCN-LIST](business-logic.md#scn-list-browse-and-search-a-sheet): Browse and search a sheet | — | — | ✅ 2 | ✅ |
 | [SCN-LIST-COLUMNS](business-logic.md#scn-list-columns-only-the-columns-of-the-records): Only the columns of the records | ✅ 1 | — | ✅ 1 | — |
 | [SCN-COLUMN-FILTER](business-logic.md#scn-column-filter-filter-by-columns): Filter by columns | ✅ 1 | — | ✅ 3 | — |
@@ -30,7 +30,7 @@ pie showData title Scenarios by automated test layers
 | [SCN-SHEET-STRUCTURE](business-logic.md#scn-sheet-structure-missing-sheet-or-column): Missing sheet or column | ✅ 3 | — | ✅ 2 | ✅ |
 | [SCN-VALIDATE-DATA](business-logic.md#scn-validate-data-validation-results): Validation results | ✅ 1 | — | ✅ 2 | ✅ |
 | [SCN-DUE-EXCEPTION](business-logic.md#scn-due-exception-approved-due-dates-that-are-not-dates): Approved due dates that are not dates | ✅ 1 | — | ✅ 1 | — |
-| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 7 | ✅ |
+| [SCN-ADD-ROW](business-logic.md#scn-add-row-add-a-row): Add a row | ✅ 5 | — | ✅ 9 | ✅ |
 | [SCN-EDIT-ROW](business-logic.md#scn-edit-row-edit-a-row): Edit a row | — | — | ✅ 4 | ✅ |
 | [SCN-REPEAT-ROW](business-logic.md#scn-repeat-row-repeat-a-row-a-month-later): Repeat a row a month later | ✅ 2 | — | ✅ 3 | ✅ |
 | [SCN-DELETE-ROW](business-logic.md#scn-delete-row-delete-a-row): Delete a row | — | — | ✅ 1 | ✅ |
@@ -42,8 +42,8 @@ pie showData title Scenarios by automated test layers
 | [SCN-TEMPLATE-VALUES](business-logic.md#scn-template-values-a-templates-name-and-the-values-of-its-rows): A template's name and the values of its rows | ✅ 2 | — | ✅ 2 | — |
 | [SCN-TEMPLATE-ORDER](business-logic.md#scn-template-order-templates-in-the-order-they-are-entered): Templates in the order they are entered | ✅ 6 | — | ✅ 3 | ✅ |
 | [SCN-TEMPLATE-RECORD](business-logic.md#scn-template-record-record-a-receivable-or-liability-from-its-template): Record a receivable or liability from its template | ✅ 2 | — | ✅ 2 | ✅ |
-| [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 2 | — | ✅ 5 | ✅ |
-| [SCN-PAY-FORM](business-logic.md#scn-pay-form-what-the-payment-form-holds): What the payment form holds | ✅ 6 | — | ✅ 1 | ✅ |
+| [SCN-TEMPLATE-PAID](business-logic.md#scn-template-paid-mark-a-receivable-or-liability-as-paid): Mark a receivable or liability as paid | ✅ 4 | — | ✅ 6 | ✅ |
+| [SCN-PAY-FORM](business-logic.md#scn-pay-form-what-the-payment-form-holds): What the payment form holds | ✅ 9 | — | ✅ 2 | ✅ |
 | [SCN-TEMPLATE-AUTO](business-logic.md#scn-template-auto-daily-recording-of-fixed-amounts): Daily recording of fixed amounts | ✅ 1 | ✅ 6 | — | ✅ |
 | [SCN-TAX-OVERVIEW](business-logic.md#scn-tax-overview-annual-totals-per-property): Annual totals per property | ✅ 4 | — | ✅ 4 | ✅ |
 | [SCN-TAX-DEPRECIATION](business-logic.md#scn-tax-depreciation-depreciation-from-zásoby-a-majetek): Depreciation from "Zásoby a majetek" | ✅ 2 | — | ✅ 3 | ✅ |
@@ -54,12 +54,12 @@ pie showData title Scenarios by automated test layers
 | [SCN-ALERT-TEMPLATE](business-logic.md#scn-alert-template-the-alert-as-a-flag-on-a-receivables-template): The alert as a flag on a receivable's template | ✅ 3 | ✅ 1 | ✅ 2 | ✅ |
 | [SCN-ALERT-PROPOSE](business-logic.md#scn-alert-propose-propose-alerts-for-recurring-receivables): Propose alerts for recurring receivables | ✅ 6 | — | ✅ 5 | ✅ |
 | [SCN-ALERT-SAVE](business-logic.md#scn-alert-save-save-alerts): Save alerts | ✅ 3 | — | ✅ 3 | ✅ |
-| [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert): Add an alert | ✅ 2 | — | ✅ 3 | ✅ |
+| [SCN-ALERT-ADD](business-logic.md#scn-alert-add-add-an-alert): Add an alert | ✅ 2 | — | ✅ 4 | ✅ |
 | [SCN-ALERT-EDIT](business-logic.md#scn-alert-edit-edit-an-alert): Edit an alert | ✅ 2 | — | ✅ 1 | ✅ |
 | [SCN-ALERT-MANAGE](business-logic.md#scn-alert-manage-switch-off-or-delete-an-alert): Switch off or delete an alert | — | — | ✅ 2 | ✅ |
 | [SCN-ALERT-REJECT](business-logic.md#scn-alert-reject-reject-a-proposal-and-list-the-rejected-ones): Reject a proposal and list the rejected ones | ✅ 4 | ✅ 1 | ✅ 3 | ✅ |
 | [SCN-ALERT-MIGRATE](business-logic.md#scn-alert-migrate-move-the-old-alert-definitions-onto-templates): Move the old alert definitions onto templates | ✅ 2 | ✅ 1 | ✅ 3 | ✅ |
-| [SCN-OVERDUE-CHECK](business-logic.md#scn-overdue-check-decide-whether-a-receivable-is-overdue): Decide whether a receivable is overdue | ✅ 6 | ✅ 1 | ✅ 1 | ✅ |
+| [SCN-OVERDUE-CHECK](business-logic.md#scn-overdue-check-decide-whether-a-receivable-is-overdue): Decide whether a receivable is overdue | ✅ 7 | ✅ 1 | ✅ 2 | ✅ |
 | [SCN-OVERDUE-NOTIFY](business-logic.md#scn-overdue-notify-daily-overdue-notifications-and-draft-to-the-tenant): Daily overdue notifications and draft to the tenant | ✅ 3 | ✅ 1 | — | ✅ |
 | [SCN-PUSH](business-logic.md#scn-push-push-notifications-instead-of-or-besides-e-mail): Push notifications instead of or besides e-mail | ✅ 1 | ✅ 3 | — | ✅ |
 | [SCN-DEP-POLICY](workflows.md#scn-dep-policy-dependency-policy): Dependency policy | ✅ 4 | — | — | — |
@@ -101,7 +101,12 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-SESSION-EXPIRED: Expired sign-in
 
+- Unit: [expired sign-in](../app/src/session.test.ts#L23) (`app/src/session.test.ts`)
+- End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
+- End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
+- End-to-end: [keeps the alert form when the sign-in expires](../e2e/alertDefinitions.spec.ts#L150) (`e2e/alertDefinitions.spec.ts`)
 - End-to-end: [asks to sign in again when the token expired](../e2e/lists.spec.ts#L82) (`e2e/lists.spec.ts`)
+- End-to-end: [loads the list after signing in again on the same page](../e2e/lists.spec.ts#L93) (`e2e/lists.spec.ts`)
 
 ### SCN-LIST: Browse and search a sheet
 
@@ -169,14 +174,16 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - End-to-end: [adds an expense through the whole dropdown chain](../e2e/addRow.spec.ts#L11) (`e2e/addRow.spec.ts`)
 - End-to-end: [changing the document type resets the dependent choices](../e2e/addRow.spec.ts#L40) (`e2e/addRow.spec.ts`)
 - End-to-end: [refuses to save without the required choices](../e2e/addRow.spec.ts#L54) (`e2e/addRow.spec.ts`)
-- End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
-- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L479) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [keeps a filled-in form when the sign-in expires, and saves it once after signing in again](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
+- End-to-end: [reads the choices of a dropdown again when the sign-in expired while changing it](../e2e/addRow.spec.ts#L101) (`e2e/addRow.spec.ts`)
+- End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L117) (`e2e/addRow.spec.ts`)
+- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L514) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [the row form lists only the columns of the entry](../e2e/rowFormFields.spec.ts#L22) (`e2e/rowFormFields.spec.ts`)
 - End-to-end: [the row form sizes each field by its column](../e2e/rowFormFields.spec.ts#L46) (`e2e/rowFormFields.spec.ts`)
 
 ### SCN-EDIT-ROW: Edit a row
 
-- End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L73) (`e2e/addRow.spec.ts`)
+- End-to-end: [counts a row as saved when only its dropdowns could not be set](../e2e/addRow.spec.ts#L117) (`e2e/addRow.spec.ts`)
 - End-to-end: [edits a row: the chain is prefilled, only changed cells are written, dropdowns are set again](../e2e/editDelete.spec.ts#L52) (`e2e/editDelete.spec.ts`)
 - End-to-end: [keeps formula cells read-only and unchanged](../e2e/editDelete.spec.ts#L70) (`e2e/editDelete.spec.ts`)
 - End-to-end: [refuses to save when the row changed meanwhile](../e2e/editDelete.spec.ts#L85) (`e2e/editDelete.spec.ts`)
@@ -217,7 +224,7 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-ITEM-IDENTITY: Which rows are one item
 
-- Unit: [writes and reads the properties of a rejected item in their column](../packages/rules/src/alerts.test.ts#L311) (`packages/rules/src/alerts.test.ts`)
+- Unit: [writes and reads the properties of a rejected item in their column](../packages/rules/src/alerts.test.ts#L375) (`packages/rules/src/alerts.test.ts`)
 - Unit: [the properties as part of an item](../packages/rules/src/itemIdentity.test.ts#L76) (`packages/rules/src/itemIdentity.test.ts`)
 - Unit: [the properties in the overdue alerts](../packages/rules/src/itemIdentity.test.ts#L164) (`packages/rules/src/itemIdentity.test.ts`)
 - Apps Script: [keeps two flats of one tenant apart and writes each row](../test/apps-script/recurring.test.ts#L168) (`test/apps-script/recurring.test.ts`)
@@ -229,12 +236,12 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 - Unit: [names the columns a sheet lacks](../packages/rules/src/templates.test.ts#L94) (`packages/rules/src/templates.test.ts`)
 - Unit: [checks a template the owner entered](../packages/rules/src/templates.test.ts#L100) (`packages/rules/src/templates.test.ts`)
 - Unit: [refuses a second template for the same item, but not the one being edited](../packages/rules/src/templates.test.ts#L118) (`packages/rules/src/templates.test.ts`)
-- Unit: [guesses the income side from the spreadsheet](../packages/rules/src/templates.test.ts#L331) (`packages/rules/src/templates.test.ts`)
-- Unit: [makes a template from a row and the item](../packages/rules/src/templates.test.ts#L344) (`packages/rules/src/templates.test.ts`)
-- Unit: [names the template after the counterparty and the kind, and takes the row](../packages/rules/src/templates.test.ts#L357) (`packages/rules/src/templates.test.ts`)
-- Unit: [turns the month in the row](../packages/rules/src/templates.test.ts#L368) (`packages/rules/src/templates.test.ts`)
-- Unit: [finds the months a note names, but not whole dates](../packages/rules/src/templates.test.ts#L379) (`packages/rules/src/templates.test.ts`)
-- Unit: [takes the payment side and the account from the payment with the same document number](../packages/rules/src/templates.test.ts#L389) (`packages/rules/src/templates.test.ts`)
+- Unit: [guesses the income side from the spreadsheet](../packages/rules/src/templates.test.ts#L370) (`packages/rules/src/templates.test.ts`)
+- Unit: [makes a template from a row and the item](../packages/rules/src/templates.test.ts#L383) (`packages/rules/src/templates.test.ts`)
+- Unit: [names the template after the counterparty and the kind, and takes the row](../packages/rules/src/templates.test.ts#L396) (`packages/rules/src/templates.test.ts`)
+- Unit: [turns the month in the row](../packages/rules/src/templates.test.ts#L407) (`packages/rules/src/templates.test.ts`)
+- Unit: [finds the months a note names, but not whole dates](../packages/rules/src/templates.test.ts#L418) (`packages/rules/src/templates.test.ts`)
+- Unit: [takes the payment side and the account from the payment with the same document number](../packages/rules/src/templates.test.ts#L428) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [saves a receivable as a template, with the repetition and the income side guessed](../e2e/recurringItems.spec.ts#L65) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L112) (`e2e/recurringItems.spec.ts`)
 - End-to-end: [tells two flats of one tenant apart by the column Týkající se těchto nemovitostí](../e2e/recurringItems.spec.ts#L163) (`e2e/recurringItems.spec.ts`)
@@ -244,9 +251,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-TEMPLATE-VALUES: A template's name and the values of its rows
 
 - Unit: [numbers the document in the year the row arose, not the year it is due](../packages/rules/src/templates.test.ts#L268) (`packages/rules/src/templates.test.ts`)
-- Unit: [values a template gives its rows](../packages/rules/src/templates.test.ts#L406) (`packages/rules/src/templates.test.ts`)
+- Unit: [values a template gives its rows](../packages/rules/src/templates.test.ts#L445) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [takes the note and number from the row as placeholders, the payment side and account from its payment](../e2e/recurringItems.spec.ts#L112) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L423) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L458) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-ORDER: Templates in the order they are entered
 
@@ -271,21 +278,28 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 - Unit: [finds the template a row belongs to](../packages/rules/src/templates.test.ts#L165) (`packages/rules/src/templates.test.ts`)
 - Unit: [prefills the income row of a payment from the template](../packages/rules/src/templates.test.ts#L279) (`packages/rules/src/templates.test.ts`)
+- Unit: [prefills the payment of a partly paid item with what remains](../packages/rules/src/templates.test.ts#L296) (`packages/rules/src/templates.test.ts`)
+- Unit: [settles an item with its second payment, with or without the amount paid in the sheet](../packages/rules/src/templates.test.ts#L341) (`packages/rules/src/templates.test.ts`)
 - End-to-end: [marks a receivable as paid and writes the income row](../e2e/recurringItems.spec.ts#L375) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L417) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L479) (`e2e/recurringItems.spec.ts`)
-- End-to-end: [says that the payment is written when the receivable changed meanwhile](../e2e/recurringItems.spec.ts#L494) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [takes the income side of a payment from the item](../e2e/recurringItems.spec.ts#L436) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [offers neither payment nor template on income and expenses](../e2e/recurringItems.spec.ts#L452) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [marks the receivable as paid also when the dropdowns of the income row could not be set](../e2e/recurringItems.spec.ts#L514) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [says that the payment is written when the receivable changed meanwhile](../e2e/recurringItems.spec.ts#L529) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-PAY-FORM: What the payment form holds
 
-- Unit: [tells the amount paid and the shortfall apart from the amount and paid columns](../packages/rules/src/alerts.test.ts#L54) (`packages/rules/src/alerts.test.ts`)
-- Unit: [takes the payment date column for the paid column, not for the amount paid](../packages/rules/src/alerts.test.ts#L62) (`packages/rules/src/alerts.test.ts`)
+- Unit: [tells the amount paid and the shortfall apart from the amount and paid columns](../packages/rules/src/alerts.test.ts#L59) (`packages/rules/src/alerts.test.ts`)
+- Unit: [takes the payment date column for the paid column, not for the amount paid](../packages/rules/src/alerts.test.ts#L67) (`packages/rules/src/alerts.test.ts`)
+- Unit: [readPaidState](../packages/rules/src/alerts.test.ts#L192) (`packages/rules/src/alerts.test.ts`)
 - Unit: [sheetDate](../packages/rules/src/dates.test.ts#L46) (`packages/rules/src/dates.test.ts`)
-- Unit: [reads the amount of a saved payment row](../packages/rules/src/templates.test.ts#L296) (`packages/rules/src/templates.test.ts`)
-- Unit: [writes the date, the amount paid and the shortfall to the paid item](../packages/rules/src/templates.test.ts#L306) (`packages/rules/src/templates.test.ts`)
-- Unit: [the payment of an item](../packages/rules/src/templates.test.ts#L425) (`packages/rules/src/templates.test.ts`)
-- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L423) (`e2e/recurringItems.spec.ts`)
+- Unit: [prefills the payment of a partly paid item with what remains](../packages/rules/src/templates.test.ts#L296) (`packages/rules/src/templates.test.ts`)
+- Unit: [reads the amount of a saved payment row](../packages/rules/src/templates.test.ts#L306) (`packages/rules/src/templates.test.ts`)
+- Unit: [writes the date, the amount paid and the shortfall to the paid item](../packages/rules/src/templates.test.ts#L316) (`packages/rules/src/templates.test.ts`)
+- Unit: [settles an item with its second payment, with or without the amount paid in the sheet](../packages/rules/src/templates.test.ts#L341) (`packages/rules/src/templates.test.ts`)
+- Unit: [the payment of an item](../packages/rules/src/templates.test.ts#L464) (`packages/rules/src/templates.test.ts`)
+- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
+- End-to-end: [gives a recorded item the template](../e2e/recurringItems.spec.ts#L458) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-TEMPLATE-AUTO: Daily recording of fixed amounts
 
@@ -363,9 +377,9 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-ALERT-PROPOSE: Propose alerts for recurring receivables
 
 - Unit: [demo for alerts](../app/src/demo/demoSpreadsheet.test.ts#L90) (`app/src/demo/demoSpreadsheet.test.ts`)
-- Unit: [detectExtraColumns and readReceivables](../packages/rules/src/alerts.test.ts#L46) (`packages/rules/src/alerts.test.ts`)
-- Unit: [proposeRecurring](../packages/rules/src/alerts.test.ts#L108) (`packages/rules/src/alerts.test.ts`)
-- Unit: [proposeAlerts](../packages/rules/src/alerts.test.ts#L321) (`packages/rules/src/alerts.test.ts`)
+- Unit: [detectExtraColumns and readReceivables](../packages/rules/src/alerts.test.ts#L51) (`packages/rules/src/alerts.test.ts`)
+- Unit: [proposeRecurring](../packages/rules/src/alerts.test.ts#L113) (`packages/rules/src/alerts.test.ts`)
+- Unit: [proposeAlerts](../packages/rules/src/alerts.test.ts#L385) (`packages/rules/src/alerts.test.ts`)
 - Unit: [proposeTemplateAlerts](../packages/rules/src/alertTemplates.test.ts#L263) (`packages/rules/src/alertTemplates.test.ts`)
 - Unit: [dates](../packages/rules/src/dates.test.ts#L5) (`packages/rules/src/dates.test.ts`)
 - End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L99) (`e2e/alertDefinitions.spec.ts`)
@@ -376,8 +390,8 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-ALERT-SAVE: Save alerts
 
-- Unit: [definitions sheet](../packages/rules/src/alerts.test.ts#L238) (`packages/rules/src/alerts.test.ts`)
-- Unit: [parseDefinitionInput](../packages/rules/src/alerts.test.ts#L430) (`packages/rules/src/alerts.test.ts`)
+- Unit: [definitions sheet](../packages/rules/src/alerts.test.ts#L302) (`packages/rules/src/alerts.test.ts`)
+- Unit: [parseDefinitionInput](../packages/rules/src/alerts.test.ts#L494) (`packages/rules/src/alerts.test.ts`)
 - Unit: [saving an alert onto a template](../packages/rules/src/alertTemplates.test.ts#L175) (`packages/rules/src/alertTemplates.test.ts`)
 - End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L36) (`e2e/alerts.spec.ts`)
 - End-to-end: [checks the entered numbers before saving](../e2e/alerts.spec.ts#L100) (`e2e/alerts.spec.ts`)
@@ -385,15 +399,16 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-ALERT-ADD: Add an alert
 
-- Unit: [parseDefinitionInput](../packages/rules/src/alerts.test.ts#L430) (`packages/rules/src/alerts.test.ts`)
+- Unit: [parseDefinitionInput](../packages/rules/src/alerts.test.ts#L494) (`packages/rules/src/alerts.test.ts`)
 - Unit: [saving an alert onto a template](../packages/rules/src/alertTemplates.test.ts#L175) (`packages/rules/src/alertTemplates.test.ts`)
 - End-to-end: [adds an alert with every field, checking the values first](../e2e/alertDefinitions.spec.ts#L23) (`e2e/alertDefinitions.spec.ts`)
 - End-to-end: [refuses a second alert for the same tenant and type](../e2e/alertDefinitions.spec.ts#L83) (`e2e/alertDefinitions.spec.ts`)
 - End-to-end: [opens a proposal in the form, prefilled](../e2e/alertDefinitions.spec.ts#L99) (`e2e/alertDefinitions.spec.ts`)
+- End-to-end: [keeps the alert form when the sign-in expires](../e2e/alertDefinitions.spec.ts#L150) (`e2e/alertDefinitions.spec.ts`)
 
 ### SCN-ALERT-EDIT: Edit an alert
 
-- Unit: [period keys](../packages/rules/src/alerts.test.ts#L502) (`packages/rules/src/alerts.test.ts`)
+- Unit: [period keys](../packages/rules/src/alerts.test.ts#L566) (`packages/rules/src/alerts.test.ts`)
 - Unit: [saving an alert onto a template](../packages/rules/src/alertTemplates.test.ts#L175) (`packages/rules/src/alertTemplates.test.ts`)
 - End-to-end: [edits every field of a saved alert](../e2e/alertDefinitions.spec.ts#L109) (`e2e/alertDefinitions.spec.ts`)
 
@@ -404,11 +419,11 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 
 ### SCN-ALERT-REJECT: Reject a proposal and list the rejected ones
 
-- Unit: [rejected proposals in the definitions sheet](../packages/rules/src/alerts.test.ts#L263) (`packages/rules/src/alerts.test.ts`)
-- Unit: [proposeAlerts with approved, pending and rejected items](../packages/rules/src/alerts.test.ts#L377) (`packages/rules/src/alerts.test.ts`)
-- Unit: [refuses a definition for a rejected item, saying it is rejected](../packages/rules/src/alerts.test.ts#L487) (`packages/rules/src/alerts.test.ts`)
+- Unit: [rejected proposals in the definitions sheet](../packages/rules/src/alerts.test.ts#L327) (`packages/rules/src/alerts.test.ts`)
+- Unit: [proposeAlerts with approved, pending and rejected items](../packages/rules/src/alerts.test.ts#L441) (`packages/rules/src/alerts.test.ts`)
+- Unit: [refuses a definition for a rejected item, saying it is rejected](../packages/rules/src/alerts.test.ts#L551) (`packages/rules/src/alerts.test.ts`)
 - Unit: [proposeTemplateAlerts](../packages/rules/src/alertTemplates.test.ts#L263) (`packages/rules/src/alertTemplates.test.ts`)
-- Apps Script: [reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows](../test/apps-script/overdue.test.ts#L329) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows](../test/apps-script/overdue.test.ts#L355) (`test/apps-script/overdue.test.ts`)
 - End-to-end: [rejects a proposal, keeps it rejected after a reload and restores it](../e2e/alertRejections.spec.ts#L18) (`e2e/alertRejections.spec.ts`)
 - End-to-end: [never proposes an item that is approved or rejected, and refuses to add a rejected one by hand](../e2e/alertRejections.spec.ts#L55) (`e2e/alertRejections.spec.ts`)
 - End-to-end: [adds the column Stav to an alerts sheet made before it existed when a proposal is rejected](../e2e/alertRejections.spec.ts#L78) (`e2e/alertRejections.spec.ts`)
@@ -416,36 +431,38 @@ No automated test; checked by hand ([manual testing](manual-testing.md)).
 ### SCN-ALERT-MIGRATE: Move the old alert definitions onto templates
 
 - Unit: [migrateDefinition](../packages/rules/src/alertTemplates.test.ts#L224) (`packages/rules/src/alertTemplates.test.ts`)
-- Unit: [names the definitions still waiting for the migration](../packages/rules/src/messages.test.ts#L66) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows](../test/apps-script/overdue.test.ts#L329) (`test/apps-script/overdue.test.ts`)
+- Unit: [names the definitions still waiting for the migration](../packages/rules/src/messages.test.ts#L69) (`packages/rules/src/messages.test.ts`)
+- Apps Script: [reports definitions still in the old Upozornění instead of checking them, and ignores rejected rows](../test/apps-script/overdue.test.ts#L355) (`test/apps-script/overdue.test.ts`)
 - End-to-end: [adds the column Stav to an alerts sheet made before it existed when a proposal is rejected](../e2e/alertRejections.spec.ts#L78) (`e2e/alertRejections.spec.ts`)
 - End-to-end: [adds the e-mail column to an alerts sheet made before it existed, so its definitions can be migrated](../e2e/alerts.spec.ts#L150) (`e2e/alerts.spec.ts`)
 - End-to-end: [moves the definitions of the old Upozornění onto templates, keeping the rejected proposals](../e2e/alertTemplates.spec.ts#L74) (`e2e/alertTemplates.spec.ts`)
 
 ### SCN-OVERDUE-CHECK: Decide whether a receivable is overdue
 
-- Unit: [takes the payment date column for the paid column, not for the amount paid](../packages/rules/src/alerts.test.ts#L62) (`packages/rules/src/alerts.test.ts`)
-- Unit: [periods and due dates](../packages/rules/src/alerts.test.ts#L172) (`packages/rules/src/alerts.test.ts`)
-- Unit: [checkOverdue](../packages/rules/src/alerts.test.ts#L187) (`packages/rules/src/alerts.test.ts`)
+- Unit: [takes the payment date column for the paid column, not for the amount paid](../packages/rules/src/alerts.test.ts#L67) (`packages/rules/src/alerts.test.ts`)
+- Unit: [periods and due dates](../packages/rules/src/alerts.test.ts#L177) (`packages/rules/src/alerts.test.ts`)
+- Unit: [readPaidState](../packages/rules/src/alerts.test.ts#L192) (`packages/rules/src/alerts.test.ts`)
+- Unit: [checkOverdue](../packages/rules/src/alerts.test.ts#L240) (`packages/rules/src/alerts.test.ts`)
 - Unit: [which templates are alerted](../packages/rules/src/alertTemplates.test.ts#L153) (`packages/rules/src/alertTemplates.test.ts`)
 - Unit: [dates](../packages/rules/src/dates.test.ts#L5) (`packages/rules/src/dates.test.ts`)
 - Unit: [the properties in the overdue alerts](../packages/rules/src/itemIdentity.test.ts#L164) (`packages/rules/src/itemIdentity.test.ts`)
 - Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L238) (`test/apps-script/overdue.test.ts`)
 - End-to-end: [saves confirmed proposals and shows today](../e2e/alerts.spec.ts#L36) (`e2e/alerts.spec.ts`)
+- End-to-end: [takes the payment of a receivable in two parts](../e2e/recurringItems.spec.ts#L401) (`e2e/recurringItems.spec.ts`)
 
 ### SCN-OVERDUE-NOTIFY: Daily overdue notifications and draft to the tenant
 
-- Unit: [period keys](../packages/rules/src/alerts.test.ts#L502) (`packages/rules/src/alerts.test.ts`)
-- Unit: [formatting](../packages/rules/src/messages.test.ts#L39) (`packages/rules/src/messages.test.ts`)
-- Unit: [overdue e-mails](../packages/rules/src/messages.test.ts#L49) (`packages/rules/src/messages.test.ts`)
+- Unit: [period keys](../packages/rules/src/alerts.test.ts#L566) (`packages/rules/src/alerts.test.ts`)
+- Unit: [formatting](../packages/rules/src/messages.test.ts#L42) (`packages/rules/src/messages.test.ts`)
+- Unit: [overdue e-mails](../packages/rules/src/messages.test.ts#L52) (`packages/rules/src/messages.test.ts`)
 - Apps Script: [daily overdue check](../test/apps-script/overdue.test.ts#L238) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-PUSH: Push notifications instead of or besides e-mail
 
-- Unit: [push notifications](../packages/rules/src/messages.test.ts#L88) (`packages/rules/src/messages.test.ts`)
-- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L383) (`test/apps-script/overdue.test.ts`)
-- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L456) (`test/apps-script/overdue.test.ts`)
-- Apps Script: [finding the Telegram chat ID](../test/apps-script/overdue.test.ts#L471) (`test/apps-script/overdue.test.ts`)
+- Unit: [push notifications](../packages/rules/src/messages.test.ts#L111) (`packages/rules/src/messages.test.ts`)
+- Apps Script: [push notifications](../test/apps-script/overdue.test.ts#L409) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [test notification](../test/apps-script/overdue.test.ts#L482) (`test/apps-script/overdue.test.ts`)
+- Apps Script: [finding the Telegram chat ID](../test/apps-script/overdue.test.ts#L497) (`test/apps-script/overdue.test.ts`)
 
 ### SCN-DEP-POLICY: Dependency policy
 

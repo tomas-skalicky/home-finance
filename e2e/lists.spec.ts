@@ -84,6 +84,19 @@ test("asks to sign in again when the token expired", async ({ page, app, sheets 
   sheets.expired = true;
   await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
   await expect(page.getByRole("alert")).toHaveText("Platnost přihlášení vypršela. Přihlaste se znovu.");
+  await expect(page.getByRole("button", { name: "Přihlásit se znovu" })).toBeVisible();
   await page.getByRole("navigation").getByRole("link", { name: "Nastavení" }).click();
   await expect(page.getByRole("button", { name: "Přihlásit se přes Google" })).toBeVisible();
+});
+
+// covers: SCN-SESSION-EXPIRED
+test("loads the list after signing in again on the same page", async ({ page, app, sheets }) => {
+  await app.ready();
+  sheets.expired = true;
+  await page.getByRole("navigation").getByRole("link", { name: "Příjmy a výdaje" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  sheets.expired = false;
+  await page.getByRole("button", { name: "Přihlásit se znovu" }).click();
+  await expect(page.getByText("6 řádků")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });

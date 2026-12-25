@@ -23,11 +23,11 @@ import { useI18n } from "vue-i18n";
 import SessionError from "../components/SessionError.vue";
 import { a1Range, getRawValues, getSheetTitles } from "../google/sheets";
 import { loadProperties, propertyClass, propertyStyle, rememberProperties } from "../propertyColours";
-import { useSession } from "../session";
+import { useReloadAfterSignIn, useSession } from "../session";
 
 defineProps<{ title: string }>();
 const { t } = useI18n();
-const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+const { ready, showData, spreadsheet, spreadsheetVersion, busy, error, run, withToken } = useSession();
 
 const data = ref<TaxRows | null>(null);
 // "Zásoby a majetek": "missing" when the spreadsheet has no such sheet.
@@ -46,7 +46,10 @@ const SKIP_KEYS: Record<SkipReason, string> = { "no-date": "tax.skipped.noDate",
 const ASSET_SKIP_KEYS: Record<DepreciationSkipReason, string> = { "no-date": "tax.assets.skipped.noDate", "no-amount": "tax.assets.skipped.noAmount" };
 const DEPRECIATION_COLUMNS = ["closingRows", "assets", "assetsNonDeductible"] as const;
 
+const stale = useReloadAfterSignIn(load);
+
 function load() {
+  stale.value = true;
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   void run(async () => {
@@ -65,18 +68,19 @@ function load() {
     await loadProperties(withToken, id);
     rememberProperties(entries.value.map((entry) => entry.property));
     if (year.value === null || !years.value.includes(year.value)) year.value = years.value[0] ?? null;
+    stale.value = !ready.value;
   });
 }
 
 const money = (value: number) => value.toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-watch([() => token.value !== null, spreadsheetVersion], load, { immediate: true });
+watch(spreadsheetVersion, load, { immediate: true });
 </script>
 
 <template>
   <h2>{{ title }}</h2>
-  <SessionError v-if="!ready" :error="error" />
-  <p v-if="!ready" class="hint">
+  <SessionError v-if="!showData" :error="error" />
+  <p v-if="!showData" class="hint">
     {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
   </p>
   <template v-else>

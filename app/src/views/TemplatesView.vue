@@ -29,7 +29,7 @@ import SelectionBar from "../components/SelectionBar.vue";
 import SessionError from "../components/SessionError.vue";
 import TemplateForm from "../components/TemplateForm.vue";
 import { useSelection } from "../selection";
-import { useSession } from "../session";
+import { useReloadAfterSignIn, useSession } from "../session";
 import {
   type Items,
   type Recording,
@@ -49,7 +49,7 @@ import { loadProperties, propertyClass, propertyStyle, rememberProperties } from
 
 defineProps<{ title: string }>();
 const { t } = useI18n();
-const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+const { ready, showData, spreadsheet, spreadsheetVersion, busy, error, run, withToken } = useSession();
 
 const saved = ref<SavedTemplates | null>(null);
 const items = ref<Items | null>(null);
@@ -89,7 +89,10 @@ const selection = useSelection(shownRows, shownRows);
 // The selected templates "Zapsat vybrané" writes: switched-off ones cannot be recorded, as in their menu.
 const selectedActive = computed(() => ordered.value.filter((s) => s.template.active && selection.isSelected(s.template.rowNumber)));
 
+const stale = useReloadAfterSignIn(load);
+
 function load() {
+  stale.value = true;
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   return run(async () => {
@@ -103,6 +106,7 @@ function load() {
     payments.value = await loadPayments(withToken, id).catch(() => ({ header: [], rows: [] }));
     await properties;
     rememberProperties(saved.value.templates.map((template) => template.property ?? ""));
+    stale.value = !ready.value;
   });
 }
 
@@ -136,6 +140,8 @@ function record(schedules: TemplateSchedule<SavedTemplate>[], note: string | nul
     const recordings: Recording[] = schedules
       .filter((s) => !isRecorded(s.template, fresh.items, s.next.periodKey))
       .map((s) => ({ template: s.template, occurrence: s.next, amount: amountOf(s.template) }));
+    // Some rows may be written before the sign-in expires.
+    stale.value = true;
     const rows = await recordOccurrences(withToken, id, fresh.header, recordings, fresh.items);
     for (const s of schedules) delete amounts[s.template.rowNumber];
     await load();
@@ -238,7 +244,7 @@ const repetition = (template: Template) =>
 const amountText = (template: Template) => (template.amount === null ? t("templates.amountVaries") : template.amount.toLocaleString("cs-CZ"));
 
 watch(
-  [() => token.value !== null, spreadsheetVersion],
+  spreadsheetVersion,
   () => {
     closeForms();
     status.value = null;
@@ -250,8 +256,8 @@ watch(
 
 <template>
   <h2>{{ title }}</h2>
-  <SessionError v-if="!ready" :error="error" />
-  <p v-if="!ready" class="hint">
+  <SessionError v-if="!showData" :error="error" />
+  <p v-if="!showData" class="hint">
     {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
   </p>
   <template v-else>

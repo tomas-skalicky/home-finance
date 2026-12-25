@@ -21,12 +21,12 @@ import { type NamedRange, SheetsApiError, a1Range, batchUpdate, getFormulas, get
 import { usePagination } from "../pagination";
 import { useSelection } from "../selection";
 import { useStoredFilters } from "../storedFilters";
-import { useSession } from "../session";
+import { useReloadAfterSignIn, useSession } from "../session";
 
 defineProps<{ title: string }>();
 
 const { t } = useI18n();
-const { ready, spreadsheet, spreadsheetVersion, token, busy, error, run, withToken } = useSession();
+const { ready, showData, spreadsheet, spreadsheetVersion, busy, error, run, withToken } = useSession();
 
 // A list: its named range, with 1-based rows and column. `cells` are all cells of the range, so an
 // empty cell inside it can take a new item; `items` are the filled ones.
@@ -85,7 +85,10 @@ async function readCells(list: List): Promise<{ cells: string[]; hasFormula: boo
   };
 }
 
+const stale = useReloadAfterSignIn(() => load());
+
 function load(keepStatus = false) {
+  stale.value = true;
   if (!ready.value || !spreadsheet.value) return;
   const id = spreadsheet.value.id;
   return run(async () => {
@@ -116,6 +119,7 @@ function load(keepStatus = false) {
     const read = chosen.value ? await readCells(chosen.value) : { cells: [], hasFormula: false };
     cells.value = read.cells;
     computedList.value = read.hasFormula;
+    stale.value = !ready.value;
   });
 }
 
@@ -294,11 +298,13 @@ function choose() {
   confirmBulk.value = null;
   newItemError.value = null;
   pagination.goLast();
+  // Not signed in, the chosen list cannot be read: do not show the previous one under its name.
+  if (!ready.value) cells.value = [];
   void load();
 }
 
 watch(
-  [() => token.value !== null, spreadsheetVersion],
+  spreadsheetVersion,
   () => {
     chosenName.value = "";
     choose();
@@ -310,8 +316,8 @@ watch(
 <template>
   <h2>{{ title }}</h2>
 
-  <SessionError v-if="!ready" :error="error" />
-  <p v-if="!ready" class="hint">
+  <SessionError v-if="!showData" :error="error" />
+  <p v-if="!showData" class="hint">
     {{ t("errors.needSpreadsheet") }} <a href="#/nastaveni">{{ t("nav.settings") }}</a>
   </p>
 

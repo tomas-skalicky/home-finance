@@ -12,7 +12,6 @@ Only open proposals are listed: a pull request that implements one removes it fr
 
 | # | Proposal | Area | Size |
 |---|---|---|---|
-| 4 | [One failed Gmail draft stops the whole overdue check](#4-one-failed-gmail-draft-stops-the-whole-overdue-check) | Bug | S |
 | 13 | [Split the largest views and share helpers](#13-split-the-largest-views-and-share-helpers) | Code quality | L |
 | 14 | [Tighten CI](#14-tighten-ci) | DX, security | S |
 | 15 | [Refresh TODOs.md](#15-refresh-todosmd) | TODOs | S |
@@ -20,29 +19,11 @@ Only open proposals are listed: a pull request that implements one removes it fr
 
 **Sizes** are estimates: **S** is up to about 5 files, **M** about 5–15, **L** more.
 
-**Recommended order:** 4 first, then 9 and 10.
+**Recommended order:** 14 and 16, then 15 and the rest of 13.
 
 **In the tables** of options, "recommended" is what is proposed.
 
-**What was checked:** bug 4 was reproduced with a throwaway test against the Apps Script harness of `test/apps-script`. The Android build and a real spreadsheet were not tested. The other proposals come from reading the code and the configuration.
-
-## Bugs
-
-### 4. One failed Gmail draft stops the whole overdue check
-
-- **Reasons:** the alerted period is saved only after the draft is made ([`overdue-alerts.js`](apps-script/overdue-alerts.js#L146)). With Gmail failing for three simulated days, the owner got the same e-mail three times and the second tenant was never checked.
-- **Surface (S):** one script, a test and a `clasp push`. Also report problems found by the daily recording (`recurring-items.js`), which only logs them now.
-- **Benefits:** each tenant is checked independently.
-- **Costs:** a failed draft is not retried, so the e-mail must say so.
-
-**Solution:** In `overdue-alerts.js`, handle each tenant in its own `try`/`catch`, and write "Upozorněno za období" right after the owner has been notified, before the draft is made. If the draft fails, the owner gets an e-mail that names the tenant and says that no draft was made. Errors of one tenant are logged and collected into one message at the end. `recurring-items.js` reports missing sheets and columns through the same `Notifier` instead of only logging them. Tests: a failing draft, and a tenant after it that is still checked.
-
-| Option | How it works | For | Against | Verdict |
-|---|---|---|---|---|
-| Handle each tenant separately, save the period first | `try`/`catch` per tenant; period, then draft | No repeated e-mails; the other tenants are checked; the owner learns what failed | A failed draft is not made again | **Recommended** |
-| Also retry failed drafts the next day | Remember "alerted, draft missing" per template | The draft comes in the end | Needs another column or stored state; more cases to test | Only if drafts fail often |
-| Make the draft before notifying | Draft, notice, then period | One notice could cover both | A Gmail failure would hide the overdue payment itself | Rejected |
-| Rely on Google's failure e-mails | No change; Apps Script reports failed triggers | No work | Generic text; the other tenants stay unchecked | Rejected |
+**What was checked:** The Android build and a real spreadsheet were not tested. The other proposals come from reading the code and the configuration.
 
 ## Code quality and DX
 

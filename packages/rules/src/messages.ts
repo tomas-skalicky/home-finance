@@ -84,6 +84,59 @@ export function draftNotice(definition: AlertDefinition, result: Overdue, contex
   };
 }
 
+// The draft could not be made, after the owner was alerted. The period counts as alerted, so the check
+// does not try again: the owner is told once and writes to the tenant.
+export function draftFailed(definition: AlertDefinition, result: Overdue): Email {
+  return {
+    subject: `Koncept e-mailu nájemci se nepodařilo vytvořit: ${definition.counterparty}, ${result.periodKey}`,
+    body: [
+      `Gmail nevytvořil koncept připomenutí platby pro ${definition.counterparty} (${itemLabel(definition)}, ${result.periodKey}).`,
+      "Za toto období se to už znovu nezkusí. Napište nájemci prosím sami.",
+    ].join("\n"),
+  };
+}
+
+export function draftFailedPush(definition: AlertDefinition, result: Overdue, context: { details: boolean }): Push {
+  return {
+    emoji: "✉️",
+    title: "Koncept připomenutí se nepodařil",
+    message: `${context.details ? `Pro ${definition.counterparty}` : "Pro nájemce"} za ${result.periodKey} se v Gmailu nepodařilo vytvořit koncept. Napište mu prosím sami.`,
+    silent: false,
+  };
+}
+
+// What went wrong in a daily job, as the subject and the end of the owner's message.
+export const PROBLEMS = {
+  check: {
+    subject: "Kontrola plateb po splatnosti neproběhla",
+    title: "Kontrola plateb neproběhla",
+    advice: "Opravte prosím tabulku; kontrola se zopakuje zítra.",
+  },
+  checkPartly: {
+    subject: "Kontrola plateb po splatnosti proběhla jen zčásti",
+    title: "Kontrola plateb proběhla jen zčásti",
+    advice: "Ostatní položky jsou zkontrolované. Zítra se to zkusí znovu.",
+  },
+  record: {
+    subject: "Zápis opakovaných položek neproběhl",
+    title: "Zápis opakovaných položek neproběhl",
+    advice: "Opravte prosím tabulku; zápis se zopakuje zítra.",
+  },
+  recordPartly: {
+    subject: "Zápis opakovaných položek proběhl jen zčásti",
+    title: "Zápis opakovaných položek proběhl jen zčásti",
+    advice: "Ostatní položky jsou zapsané. Podívejte se prosím do tabulky; co chybí, zkusí se zapsat znovu zítra.",
+  },
+} as const;
+export type ProblemKind = keyof typeof PROBLEMS;
+
+// The items a daily job could not finish, each as "tenant / type: error". A push names them only with
+// details, because Telegram sees the text.
+export function failedItems(items: readonly string[], context: { details: boolean }): { text: string; pushText: string } {
+  const text = `Nepodařilo se zpracovat: ${items.join("; ")}.`;
+  return { text, pushText: context.details ? text : `Nepodařilo se zpracovat položky: ${items.length}. Podrobnosti jsou v záznamu spuštění v Apps Scriptu.` };
+}
+
 // Why the daily check skips the definitions still in the old "Upozornění" (SCN-ALERT-MIGRATE): they wait for
 // "Převést do šablon" in the app. `items` are "tenant (type)".
 export function legacyDefinitionsProblem(items: readonly string[]): string {
@@ -120,8 +173,12 @@ export function draftPush(definition: AlertDefinition, result: Overdue, context:
   };
 }
 
-export function problemPush(message: string): Push {
-  return { emoji: "🚨", title: "Kontrola plateb neproběhla", message, silent: false };
+export function problemEmail(text: string, kind: ProblemKind = "check"): Email {
+  return { subject: PROBLEMS[kind].subject, body: `${text}\n\n${PROBLEMS[kind].advice}` };
+}
+
+export function problemPush(message: string, kind: ProblemKind = "check"): Push {
+  return { emoji: "🚨", title: PROBLEMS[kind].title, message, silent: false };
 }
 
 function escapeHtml(text: string): string {

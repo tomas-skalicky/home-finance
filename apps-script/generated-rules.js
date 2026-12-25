@@ -46,6 +46,7 @@ var HomeFinanceRules = (() => {
     LISTS: () => LISTS,
     PAYMENT_MAPPING_RANGES: () => PAYMENT_MAPPING_RANGES,
     PERIODS: () => PERIODS,
+    PROBLEMS: () => PROBLEMS,
     PROPERTY_HEADER: () => PROPERTY_HEADER,
     RECEIVABLE: () => RECEIVABLE,
     RECEIVABLES_PAYABLES: () => RECEIVABLES_PAYABLES,
@@ -85,11 +86,14 @@ var HomeFinanceRules = (() => {
     detectPaymentColumns: () => detectPaymentColumns,
     detectPaymentDateColumn: () => detectPaymentDateColumn,
     detectPropertyColumn: () => detectPropertyColumn,
+    draftFailed: () => draftFailed,
+    draftFailedPush: () => draftFailedPush,
     draftNotice: () => draftNotice,
     draftPush: () => draftPush,
     dueDateInPeriod: () => dueDateInPeriod,
     dueForAutoRecording: () => dueForAutoRecording,
     extraColumnIndexes: () => extraColumnIndexes,
+    failedItems: () => failedItems,
     fillPlaceholders: () => fillPlaceholders,
     finalDependentRanges: () => finalDependentRanges,
     findAlertColumns: () => findAlertColumns,
@@ -142,6 +146,7 @@ var HomeFinanceRules = (() => {
     paymentValuesOf: () => paymentValuesOf,
     periodFromText: () => periodFromText,
     periodKey: () => periodKey,
+    problemEmail: () => problemEmail,
     problemPush: () => problemPush,
     propertiesOf: () => propertiesOf,
     proposeAlerts: () => proposeAlerts,
@@ -1639,6 +1644,49 @@ var HomeFinanceRules = (() => {
       ].join("\n")
     };
   }
+  function draftFailed(definition, result) {
+    return {
+      subject: `Koncept e-mailu nájemci se nepodařilo vytvořit: ${definition.counterparty}, ${result.periodKey}`,
+      body: [
+        `Gmail nevytvořil koncept připomenutí platby pro ${definition.counterparty} (${itemLabel(definition)}, ${result.periodKey}).`,
+        "Za toto období se to už znovu nezkusí. Napište nájemci prosím sami."
+      ].join("\n")
+    };
+  }
+  function draftFailedPush(definition, result, context) {
+    return {
+      emoji: "✉️",
+      title: "Koncept připomenutí se nepodařil",
+      message: `${context.details ? `Pro ${definition.counterparty}` : "Pro nájemce"} za ${result.periodKey} se v Gmailu nepodařilo vytvořit koncept. Napište mu prosím sami.`,
+      silent: false
+    };
+  }
+  var PROBLEMS = {
+    check: {
+      subject: "Kontrola plateb po splatnosti neproběhla",
+      title: "Kontrola plateb neproběhla",
+      advice: "Opravte prosím tabulku; kontrola se zopakuje zítra."
+    },
+    checkPartly: {
+      subject: "Kontrola plateb po splatnosti proběhla jen zčásti",
+      title: "Kontrola plateb proběhla jen zčásti",
+      advice: "Ostatní položky jsou zkontrolované. Zítra se to zkusí znovu."
+    },
+    record: {
+      subject: "Zápis opakovaných položek neproběhl",
+      title: "Zápis opakovaných položek neproběhl",
+      advice: "Opravte prosím tabulku; zápis se zopakuje zítra."
+    },
+    recordPartly: {
+      subject: "Zápis opakovaných položek proběhl jen zčásti",
+      title: "Zápis opakovaných položek proběhl jen zčásti",
+      advice: "Ostatní položky jsou zapsané. Podívejte se prosím do tabulky; co chybí, zkusí se zapsat znovu zítra."
+    }
+  };
+  function failedItems(items, context) {
+    const text = `Nepodařilo se zpracovat: ${items.join("; ")}.`;
+    return { text, pushText: context.details ? text : `Nepodařilo se zpracovat položky: ${items.length}. Podrobnosti jsou v záznamu spuštění v Apps Scriptu.` };
+  }
   function legacyDefinitionsProblem(items) {
     return [
       `V listu „${ALERTS.sheetName}“ jsou upozornění, která ještě nejsou převedená do šablon: ${items.join(", ")}.`,
@@ -1664,8 +1712,13 @@ var HomeFinanceRules = (() => {
       link: { label: "Otevřít koncept", url: context.draftUrl }
     };
   }
-  function problemPush(message) {
-    return { emoji: "🚨", title: "Kontrola plateb neproběhla", message, silent: false };
+  function problemEmail(text, kind = "check") {
+    return { subject: PROBLEMS[kind].subject, body: `${text}
+
+${PROBLEMS[kind].advice}` };
+  }
+  function problemPush(message, kind = "check") {
+    return { emoji: "🚨", title: PROBLEMS[kind].title, message, silent: false };
   }
   function escapeHtml(text) {
     return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");

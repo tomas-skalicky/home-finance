@@ -327,6 +327,32 @@ describe("daily overdue check", () => {
     expect(partly.mails).toHaveLength(2);
   });
 
+  it("alerts once and goes on to the next tenant when a draft cannot be made, and tells the owner", () => {
+    runInContext("Gmail.Users.Drafts.create = () => { throw new Error('Gmail API down'); }", env.context);
+    env.run(d(2026, 4, 25));
+    expect(env.mails.map((m) => m.subject)).toEqual([
+      "Platba po splatnosti: Nájemce A, Nájemné 2026-04",
+      "Koncept e-mailu nájemci se nepodařilo vytvořit: Nájemce A, 2026-04",
+      "Platba po splatnosti: Nájemce C, Nájemné 2026-04",
+    ]);
+    env.run(d(2026, 4, 26));
+    expect(env.mails).toHaveLength(3);
+  });
+
+  it("checks the others when one item fails, and reports it at the end", () => {
+    runInContext(
+      `const send = MailApp.sendEmail;
+       MailApp.sendEmail = (to, subject, body) => { if (subject.includes("Nájemce A, Nájemné")) throw new Error("Service unavailable"); send(to, subject, body); };`,
+      env.context,
+    );
+    env.run(d(2026, 4, 25));
+    expect(env.mails.map((m) => m.subject)).toEqual(["Platba po splatnosti: Nájemce C, Nájemné 2026-04", "Kontrola plateb po splatnosti proběhla jen zčásti"]);
+    expect(env.mails[1]!.body).toContain("Nájemce A / Nájemné: Service unavailable");
+    // Not alerted, so it is tried again tomorrow.
+    const templates = env.sheets["Opakované položky"]!;
+    expect([templates[1]![ALERTED], templates[3]![ALERTED]]).toEqual(["", "2026-04"]);
+  });
+
   it("tells the owner when the templates sheet has some alert columns but not all", () => {
     const partial = setup();
     partial.sheets["Opakované položky"] = partial.sheets["Opakované položky"]!.map((r) => r.filter((_, i) => i !== EMAIL));

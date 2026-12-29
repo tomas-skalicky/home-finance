@@ -41,7 +41,7 @@
     "vue-eslint-parser": "10.5.1"
   },
   "overrides": {
-    "tar": "8.1.2",
+    "tar": "8.2.3",
     "native-run": "2.1.0",
     "plist": "6.0.0",
     "simple-plist": "1.4.0",
